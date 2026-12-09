@@ -586,7 +586,10 @@
       cursor: pointer;
       box-shadow: 5px 5px 0 var(--ink), 0 12px 28px rgba(37, 99, 235, 0.4);
       transition: left 0.42s cubic-bezier(0.22, 1, 0.36, 1), top 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
-      white-space: nowrap;
+      max-width: min(88vw, 360px);
+      white-space: normal;
+      text-align: center;
+      line-height: 1.28;
     }
 
     #btn-yes:active { box-shadow: 2px 2px 0 var(--ink); }
@@ -732,8 +735,9 @@
         line-height: 1.25;
       }
       #btn-yes {
-        padding: 12px 18px;
-        font-size: 14.5px;
+        max-width: calc(100vw - 32px);
+        padding: 11px 16px;
+        font-size: 14px;
       }
       .evade-btn {
         padding: 10px 15px;
@@ -2711,6 +2715,7 @@
         resizeAll();
         refreshLayoutCache();
         clampNoPosition();
+        clampYesPosition();
       });
 
       // --- Sakuga Impact Frame & Cutscene VFX Engine ---
@@ -3441,6 +3446,7 @@
       let victoryLoopTimer = null;
       let disguiseTriggered = false;
       let yesClickLockUntil = 0;
+      let currentYesScale = 1;
       let yesUnlockTimer = null;
       let flightCycleTimer = null;
       let notifTimer = null;
@@ -3790,15 +3796,48 @@
         spawnBurst(targetX, targetY, ['#ffffff', '#38bdf8', '#facc15'], isMobile ? 18 : 26);
       }
 
+      function clampYesPosition(scale = currentYesScale, desiredX = null, desiredY = null) {
+        const w = btnYes.offsetWidth || 210;
+        const h = btnYes.offsetHeight || 50;
+        const halfW = (w * scale) / 2 + 14;
+        const halfH = (h * scale) / 2 + 14;
+        const minX = Math.min(vw / 2, halfW);
+        const maxX = Math.max(vw / 2, vw - halfW);
+        const minY = Math.min(vh - halfH, (cachedLayout.missionBottom || 180) + halfH + 10);
+        const maxY = Math.max(minY, vh - halfH - 12);
+
+        const parseCoord = (val, dim, fallback) => {
+          if (typeof val !== 'string' || !val) return fallback;
+          if (val.endsWith('%')) return (parseFloat(val) / 100) * dim;
+          const num = parseFloat(val);
+          return Number.isFinite(num) ? num : fallback;
+        };
+
+        const rawX = desiredX !== null ? desiredX : parseCoord(btnYes.style.left, vw, vw * 0.5);
+        const rawY = desiredY !== null ? desiredY : parseCoord(btnYes.style.top, vh, vh * 0.52);
+        const cx = Math.max(minX, Math.min(maxX, rawX));
+        const cy = Math.max(minY, Math.min(maxY, rawY));
+
+        btnYes.style.left = `${cx.toFixed(1)}px`;
+        btnYes.style.top = `${cy.toFixed(1)}px`;
+        cachedLayout.yesCx = cx;
+        cachedLayout.yesCy = cy;
+      }
+
       function updateYesPower() {
-        const scale = Math.min(1.36, 1 + dodges * 0.032);
-        btnYes.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(3)})`;
         if (dodges >= 3) btnYes.classList.add('super-glow');
         if (dodges === 0) btnYes.textContent = 'Thôi làm huề kb nè 💙';
         else if (dodges <= 3) btnYes.textContent = 'Bấm đây làm huề cho lẹ nè 💙';
         else if (dodges <= 7) btnYes.textContent = 'Chịu rồi, nhất quyết không kb thì chịu rầu 💙';
         else if (dodges <= 10) btnYes.textContent = 'Vẫn không thèm bấm, cay thậc 🥺';
         else btnYes.textContent = 'Em chạy nữa đi, dậy múa nữa đi 💙';
+
+        const rawScale = Math.min(isMobile ? 1.16 : 1.32, 1 + dodges * (isMobile ? 0.016 : 0.03));
+        const maxFitScale = (vw - 24) / Math.max(1, btnYes.offsetWidth || 200);
+        currentYesScale = Math.min(rawScale, Math.max(0.84, maxFitScale));
+
+        btnYes.style.transform = `translate(-50%, -50%) scale(${currentYesScale.toFixed(3)})`;
+        clampYesPosition(currentYesScale);
         requestAnimationFrame(refreshLayoutCache);
       }
 
@@ -3856,7 +3895,7 @@
         playTiredPuffSound();
         vibrate(25);
         showBubble('Hộc… hộc… bay nhanh quá hết hơi rồi, nghỉ xíu đã… 😮‍💨💦', noPos.x, noPos.y, 2300);
-        statusLine.textContent = '😮‍💨 Đệ Boss MỆT LỬ RỒI! Tranh thủ bấm ngay lúc nó đang thở dốc đi!! 🎯';
+        statusLine.textContent = '😮‍💨 Đệ Boss MỆT LỬ RỒI! 🎯';
 
         const restMs = Math.min(4200, 3000 + noPos.flightCycleCount * 300);
         noPos.flightCycleCount += 1;
@@ -3890,7 +3929,7 @@
                 type: 'blue',
                 app: 'Tin nhắn mới • Thế Duyệt',
                 time: 'bây giờ',
-                text: 'Đố em bấm được đệ anh lúc đang bật tăng tốc đó 😜💨',
+                text: 'Ha hahh đố em thắng được đệ anh đấy 😜💨',
                 duration: 4000,
               });
             }
@@ -3899,7 +3938,7 @@
           showBubble('Khỏe lại rồi, bật tăng tốc bay tiếp!! 💨🦋', noPos.x, noPos.y, 2000);
         }
 
-        statusLine.textContent = '💨 Đệ Boss đang BAY SIÊU TỐC! Chờ nó hết hơi mệt lử là bấm ngay!';
+        statusLine.textContent = '💨 Đệ Boss đang BAY SIÊU TỐC!';
         const flyMs = noPos.flightCycleCount === 0 ? 3800 : 3200;
         flightCycleTimer = setTimeout(enterTiredPhase, flyMs);
       }
@@ -4051,10 +4090,7 @@
             btnYes.style.pointerEvents = '';
           }, 520);
 
-          btnYes.style.left = `${oldNoX.toFixed(1)}px`;
-          btnYes.style.top = `${oldNoY.toFixed(1)}px`;
-          cachedLayout.yesCx = oldNoX;
-          cachedLayout.yesCy = oldNoY;
+          clampYesPosition(currentYesScale, oldNoX, oldNoY);
           setTimeout(refreshLayoutCache, 440);
           noPos.targetX = oldYesX;
           noPos.targetY = oldYesY;
@@ -4100,7 +4136,7 @@
                 type: 'blue',
                 app: 'Tin nhắn mới • Thế Duyệt',
                 time: 'bây giờ',
-                text: 'Ê bấm nhanh tay dữ vậy Hà ơi, đệ anh mới khởi động nhẹ thôi đó 😈',
+                text: 'Ê em bấm hơi vội rồi ấy Hà, quyết tâm quá he 😈',
               });
             }
           }, 480);
@@ -4128,7 +4164,7 @@
             line1: 'Hự… mất hơn nửa cây máu rồi!! Chóng mặt quá đi mất!! 😵‍💫',
             kicker2: '🧋 CHIÊU HỐI LỘ TRÀ SỮA',
             pose2: 'bribe',
-            line2: 'Khoan!! Sếp Duyệt nhắn hối lộ em 1 ly trà sữa full topping, fullll topppinggg nè, chốt kèo đi 🧋😎',
+            line2: 'Khoan!! Sếp Duyệt em nhắn hối lộ chị 1 ly trà sữa full topping, fullll topppinggg nè, chốt kèo đi 🧋😎',
             beat2Ms: 5400,
             popEmoji: '🧋 Full topping luôn!',
           }, () => {
@@ -4885,12 +4921,14 @@
         btnNo.style.display = '';
         btnYes.style.display = '';
         btnYes.style.pointerEvents = '';
+        currentYesScale = 1;
         btnYes.style.left = '50%';
         btnYes.style.top = '52%';
         btnNo.className = 'evade-btn';
         noLabel.textContent = 'Không cho đâu';
         btnYes.classList.remove('super-glow');
         updateYesPower();
+        clampYesPosition(currentYesScale);
         updateHpHud(MAX_HP, false);
 
         stagePill.textContent = '🔥 BOSS • ĐẤU TRƯỜNG';
