@@ -3073,6 +3073,8 @@
       let fireworkTimers = [];
       let victoryLoopTimer = null;
       let disguiseTriggered = false;
+      let yesClickLockUntil = 0;
+      let yesUnlockTimer = null;
       let bubbleTimer = null;
       let warpTimer = null;
 
@@ -3453,6 +3455,7 @@
         }
 
         vibrate([45]);
+        yesClickLockUntil = Math.max(yesClickLockUntil, performance.now() + 380);
         dodges += 1;
         const nextHp = HP_SEQUENCE[Math.min(dodges, HP_SEQUENCE.length - 1)];
         updateHpHud(nextHp, true);
@@ -3482,6 +3485,13 @@
           addShake(6);
           spawnBurst(oldYesX, oldYesY, ['#38bdf8', '#facc15'], 18);
           spawnBurst(oldNoX, oldNoY, ['#f97316', '#ec4899'], 18);
+
+          btnYes.style.pointerEvents = 'none';
+          clearTimeout(yesUnlockTimer);
+          yesClickLockUntil = performance.now() + 850;
+          yesUnlockTimer = setTimeout(() => {
+            btnYes.style.pointerEvents = '';
+          }, 520);
 
           btnYes.style.left = `${oldNoX.toFixed(1)}px`;
           btnYes.style.top = `${oldNoY.toFixed(1)}px`;
@@ -3932,7 +3942,14 @@
         }, 1150));
       }
 
-      btnYes.addEventListener('click', (e) => triggerVictory(e.clientX || vw / 2, e.clientY || vh / 2));
+      btnYes.addEventListener('click', (e) => {
+        if (performance.now() < yesClickLockUntil) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        triggerVictory(e.clientX || vw / 2, e.clientY || vh / 2);
+      });
 
       // 3D Tilt Hologram Card
       holoCard.addEventListener('pointermove', (e) => {
@@ -3955,6 +3972,9 @@
         clearInterval(victoryLoopTimer);
         victoryLoopTimer = null;
         disguiseTriggered = false;
+        clearTimeout(yesUnlockTimer);
+        yesUnlockTimer = null;
+        yesClickLockUntil = 0;
         clearTimeout(warpTimer);
         clearClones();
 
@@ -3978,6 +3998,7 @@
         shieldBadge.classList.remove('active');
         btnNo.style.display = '';
         btnYes.style.display = '';
+        btnYes.style.pointerEvents = '';
         btnYes.style.left = '50%';
         btnYes.style.top = '52%';
         btnNo.className = 'evade-btn';
