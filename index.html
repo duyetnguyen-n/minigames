@@ -729,6 +729,157 @@
       box-shadow: 5px 5px 0 var(--ink), 0 0 32px rgba(56, 189, 248, 0.7);
     }
 
+    .evade-btn.taped::before,
+    .evade-btn.taped::after {
+      content: '';
+      position: absolute;
+      width: 68%;
+      height: 11px;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(253, 224, 71, 0.92) 0 6px,
+        rgba(245, 158, 11, 0.92) 6px 10px
+      );
+      border: 1.5px solid rgba(24, 24, 27, 0.55);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      pointer-events: none;
+      z-index: 4;
+      opacity: 0.9;
+    }
+
+    .evade-btn.taped::before {
+      top: 50%;
+      left: 16%;
+      transform: translateY(-50%) rotate(-14deg);
+    }
+
+    .evade-btn.taped::after {
+      top: 50%;
+      left: 16%;
+      transform: translateY(-50%) rotate(13deg);
+    }
+
+    /* Fake Phone Push Notification */
+    .fake-notif {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 50%;
+      z-index: 55;
+      width: min(92vw, 370px);
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 11px 14px;
+      border-radius: 18px;
+      background: rgba(20, 20, 32, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(56, 189, 248, 0.14);
+      color: #ffffff;
+      cursor: pointer;
+      transform: translate(-50%, -150%);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+
+    .fake-notif.show {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .notif-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.24);
+    }
+
+    .notif-icon.blue { background: linear-gradient(135deg, #0ea5e9, #2563eb); }
+    .notif-icon.warn { background: linear-gradient(135deg, #f97316, #ef4444); }
+
+    .notif-body { min-width: 0; flex: 1; }
+
+    .notif-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 2px;
+    }
+
+    .notif-app {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #93c5fd;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .notif-time {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #a1a1aa;
+      flex-shrink: 0;
+    }
+
+    .notif-text {
+      font-size: 12.5px;
+      line-height: 1.35;
+      font-weight: 600;
+      color: #f4f4f5;
+    }
+
+    /* Floating Sticker Rain */
+    .sticker-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    @keyframes stickerFloat {
+      0% { transform: translate3d(0, -60px, 0) rotate(-6deg) scale(0.85); opacity: 0; }
+      12% { opacity: 1; }
+      50% { transform: translate3d(18px, 46vh, 0) rotate(5deg) scale(1); }
+      88% { opacity: 1; }
+      100% { transform: translate3d(-14px, 102vh, 0) rotate(-8deg) scale(0.92); opacity: 0; }
+    }
+
+    .float-sticker {
+      position: absolute;
+      top: 0;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fffdf7, #fef3c7);
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 900;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      user-select: none;
+      will-change: transform, opacity;
+      animation: stickerFloat 4.2s linear forwards;
+    }
+
+    .float-sticker.popping {
+      transition: transform 0.2s ease, opacity 0.2s ease;
+      transform: scale(1.45) rotate(12deg) !important;
+      opacity: 0 !important;
+      pointer-events: none;
+    }
+
     .clone-btn { z-index: 7; background: #f4f4f5; opacity: 0.95; }
 
     .eyes-wrap {
@@ -1605,7 +1756,7 @@
     .qr-frame img {
       display: block;
       width: 100%;
-      max-height: 270px;
+      max-height: min(230px, 30vh);
       object-fit: cover;
       border-radius: 11px;
     }
@@ -1644,7 +1795,63 @@
       font-size: 11px;
       font-weight: 700;
       color: #71717a;
-      margin-bottom: 11px;
+      margin-bottom: 8px;
+    }
+
+    .scratch-box {
+      position: relative;
+      height: 62px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 2px dashed #d97706;
+      margin-bottom: 10px;
+      background: linear-gradient(135deg, #fef9c3, #fde68a 55%, #fce7f3);
+      box-shadow: inset 0 1px 4px rgba(217, 119, 6, 0.16);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transform: translateZ(22px);
+    }
+
+    .scratch-prize {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      padding: 4px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .scratch-prize-title {
+      font-size: 11.5px;
+      font-weight: 900;
+      color: #92400e;
+      line-height: 1.25;
+    }
+
+    .scratch-prize-sub {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #3f3f46;
+      margin-top: 2px;
+    }
+
+    #scratch-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      cursor: grab;
+      transition: opacity 0.45s ease;
+    }
+
+    #scratch-canvas.revealed {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .card-actions {
@@ -1675,13 +1882,13 @@
     .action-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 
     .btn-save { background: linear-gradient(135deg, #38bdf8, #60a5fa); color: var(--ink); }
+    .btn-trophy { background: linear-gradient(135deg, #f472b6, #fb7185); color: #ffffff; }
     .btn-reset { background: linear-gradient(135deg, #fde047, #facc15); color: var(--ink); }
     .btn-story-replay {
-      grid-column: 1 / -1;
       background: #f4f4f5;
       color: var(--ink);
-      padding: 9px 10px;
-      font-size: 12px;
+      padding: 11px 10px;
+      font-size: 12.5px;
     }
   </style>
 </head>
@@ -1690,6 +1897,17 @@
     <input id="ios-haptic-switch" type="checkbox" switch />
   </label>
   <div class="comic-backdrop"></div>
+  <div class="fake-notif" id="fake-notif" role="status" aria-live="polite">
+    <div class="notif-icon blue" id="notif-icon">💬</div>
+    <div class="notif-body">
+      <div class="notif-head">
+        <span class="notif-app" id="notif-app">Tin nhắn mới</span>
+        <span class="notif-time" id="notif-time">bây giờ</span>
+      </div>
+      <div class="notif-text" id="notif-text"></div>
+    </div>
+  </div>
+  <div class="sticker-layer" id="sticker-layer"></div>
   <div class="danger-vignette" id="danger-vignette"></div>
   <div class="electric-rim" id="electric-rim"></div>
   <div class="electric-flash" id="electric-flash"></div>
@@ -2090,7 +2308,7 @@
           <span class="card-sparkle sp-4">✦</span>
           <div class="title-badge" id="title-badge">🏆 DANH HIỆU: HƯ THÂN CẤP 1</div>
           <div class="stats-sub" id="stats-sub">0 lần từ chối • 0.0 giây</div>
-          <h2 class="card-heading">Đòi nhắn tin zalo nhưng lại không cho sđt! 💙</h2>
+          <h2 class="card-heading">Đòi nhắn tin zalo nhưng lại không cho sđt! Tài thậc 💙</h2>
           <p class="card-caption">
             Quét mã QR bên dưới để kết bạn với <strong>Thế Duyệt</strong> ngay nhé 😄
           </p>
@@ -2103,10 +2321,18 @@
             <img src="assets/zalo-qr.jpg" alt="Mã QR Zalo Thế Duyệt" />
           </div>
           <div class="tilt-tip">✨ Chúc mừng e nhận được quà nhé</div>
+          <div class="scratch-box" id="scratch-box">
+            <div class="scratch-prize">
+              <div class="scratch-prize-title">🎟️ VOUCHER 1 LY TRÀ SỮA FULL TOPPING 🧋</div>
+              <div class="scratch-prize-sub">Hiệu lực ngay khi kết bạn Zalo với Thế Duyệt ✨</div>
+            </div>
+            <canvas id="scratch-canvas"></canvas>
+          </div>
           <div class="card-actions">
             <a href="assets/zalo-qr.jpg" download="zalo-the-duyet.jpg" class="action-btn btn-save">⬇ Lưu mã QR</a>
+            <button type="button" class="action-btn btn-trophy" id="btn-save-trophy">📸 Lưu thẻ kết quả</button>
             <button type="button" class="action-btn btn-reset" id="btn-reset">🔄 Chơi lại</button>
-            <button type="button" class="action-btn btn-story-replay" id="btn-story-replay">🎬 Xem lại hoạt cảnh từ đầu</button>
+            <button type="button" class="action-btn btn-story-replay" id="btn-story-replay">🎬 Xem lại đầu</button>
           </div>
         </div>
       </div>
@@ -2247,14 +2473,68 @@
         setTimeout(() => playTone(2637.02, 0.55, 'sine', 0.055), 520);
       }
 
+      function playNotifSound() {
+        playTone(880, 0.08, 'sine', 0.055);
+        setTimeout(() => playTone(1318.51, 0.16, 'sine', 0.055), 85);
+      }
+
+      // --- Procedural 8-bit/Anime Boss Battle BGM (speeds up under 30 HP) ---
+      let bgmTimer = null;
+      let bgmStep = 0;
+      let bgmRunning = false;
+      const BGM_BASS = [130.81, 0, 130.81, 164.81, 196.0, 0, 174.61, 164.81, 146.83, 0, 146.83, 196.0, 174.61, 0, 164.81, 146.83];
+      const BGM_LEAD = [523.25, 0, 659.25, 0, 783.99, 659.25, 587.33, 523.25, 659.25, 0, 783.99, 880.0, 783.99, 659.25, 587.33, 493.88];
+
+      function stopBgm() {
+        bgmRunning = false;
+        clearTimeout(bgmTimer);
+        bgmTimer = null;
+      }
+
+      function bgmTick() {
+        if (!bgmRunning || !soundOn || document.hidden || inCutscene || won) {
+          stopBgm();
+          return;
+        }
+        const ctx = ensureAudio();
+        if (ctx && ctx.state === 'running') {
+          const idx = bgmStep % 16;
+          const pinchMul = bossHp <= 30 ? 1.06 : 1;
+          const bassF = BGM_BASS[idx];
+          const leadF = BGM_LEAD[idx];
+          if (bassF > 0) playTone(bassF * pinchMul, 0.11, 'triangle', 0.020);
+          if (leadF > 0) playTone(leadF * pinchMul, 0.09, 'square', 0.013);
+        }
+        bgmStep += 1;
+        const interval = bossHp <= 30 ? 135 : 175;
+        bgmTimer = setTimeout(bgmTick, interval);
+      }
+
+      function startBgm() {
+        if (!soundOn || bgmRunning || inCutscene || won || document.hidden) return;
+        bgmRunning = true;
+        bgmTick();
+      }
+
       soundBtn.addEventListener('click', () => {
         soundOn = !soundOn;
         soundBtn.textContent = soundOn ? '🔊 Tiếng' : '🔇 Tắt';
-        if (soundOn) playTone(520, 0.08, 'sine', 0.06);
+        if (soundOn) {
+          playTone(520, 0.08, 'sine', 0.06);
+          if (!inCutscene && !won && startGate.classList.contains('hidden')) startBgm();
+        } else {
+          stopBgm();
+        }
       });
 
       // --- DOM Refs ---
       const iosHapticLabel = document.getElementById('ios-haptic-label');
+      const fakeNotif = document.getElementById('fake-notif');
+      const notifIcon = document.getElementById('notif-icon');
+      const notifApp = document.getElementById('notif-app');
+      const notifTime = document.getElementById('notif-time');
+      const notifText = document.getElementById('notif-text');
+      const stickerLayer = document.getElementById('sticker-layer');
       const startGate = document.getElementById('start-gate');
       const startGateBtn = document.getElementById('start-gate-btn');
       const goldenFlash = document.getElementById('golden-flash');
@@ -2317,6 +2597,9 @@
       const titleBadge = document.getElementById('title-badge');
       const statsSub = document.getElementById('stats-sub');
       const holoCard = document.getElementById('holo-card');
+      const scratchBox = document.getElementById('scratch-box');
+      const scratchCanvas = document.getElementById('scratch-canvas');
+      const btnSaveTrophy = document.getElementById('btn-save-trophy');
       const btnReset = document.getElementById('btn-reset');
       const btnStoryReplay = document.getElementById('btn-story-replay');
 
@@ -2784,11 +3067,15 @@
           cutsceneOverlay.classList.add('hidden');
           cutsceneOverlay.classList.remove('wipe-out');
           refreshLayoutCache();
+          if (!won) startBgm();
           if (onDone) onDone();
         }, 520);
       }
 
       function playFullIntroStory() {
+        stopBgm();
+        clearStickers();
+        hideFakeNotif();
         clearCutsceneTimers();
         inCutscene = true;
         vfxMode = 'none';
@@ -2859,7 +3146,7 @@
             setActorPose('monster');
             vfxMode = 'slash';
             spawnCutsceneSlash('#facc15', 'BOSS XUẤT HIỆN!');
-            setDialogueBubble('GÀOOO! Muốn từ chối hả? Bước qua 150 máu của anh trước đã!! 🔥', 4800, 'shout', 260);
+            setDialogueBubble('GÀOOO! Muốn từ chối hả? Bước qua anh trước đã!! 🔥', 4800, 'shout', 260);
             activeBeatAdvance = enterArenaFromIntro;
             cutsceneTimers.push(setTimeout(enterArenaFromIntro, 4800));
           };
@@ -2880,6 +3167,8 @@
 
       // Two-beat Emotional Hit Cutscene (Shout on impact -> Thought on pleading/bribe)
       function playTwoBeatHitCutscene(cfg, onFinished) {
+        stopBgm();
+        clearStickers();
         clearCutsceneTimers();
         inCutscene = true;
         vfxMode = 'slash';
@@ -2923,6 +3212,8 @@
 
       // Emotional K.O. & Sad Surrender Cutscene
       function playSadDefeatCutscene(onFinished) {
+        stopBgm();
+        clearStickers();
         clearCutsceneTimers();
         inCutscene = true;
         vfxMode = 'ko';
@@ -3041,7 +3332,14 @@
       });
 
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) lastT = performance.now();
+        if (document.hidden) {
+          stopBgm();
+        } else {
+          lastT = performance.now();
+          if (soundOn && !inCutscene && !won && startGate.classList.contains('hidden')) {
+            startBgm();
+          }
+        }
       });
 
       const noPos = {
@@ -3075,8 +3373,80 @@
       let disguiseTriggered = false;
       let yesClickLockUntil = 0;
       let yesUnlockTimer = null;
+      let notifTimer = null;
+      let stickerTimers = [];
+      let scratchRevealed = false;
+      let scratchDrawing = false;
+      let scratchMoveCount = 0;
+      let lastVictoryStats = {
+        title: '🏆 DANH HIỆU: HƯ THÂN GIAI ĐOẠN CUỐI 👑🔥',
+        dodges: 0,
+        elapsedSec: '0.5',
+        bossHp: 150,
+      };
       let bubbleTimer = null;
       let warpTimer = null;
+
+      function hideFakeNotif() {
+        clearTimeout(notifTimer);
+        fakeNotif.classList.remove('show');
+      }
+
+      function showFakeNotif({ icon = '💬', type = 'blue', app = 'Tin nhắn mới', time = 'bây giờ', text = '', duration = 3900 }) {
+        clearTimeout(notifTimer);
+        notifIcon.textContent = icon;
+        notifIcon.className = `notif-icon ${type}`;
+        notifApp.textContent = app;
+        notifTime.textContent = time;
+        notifText.textContent = text;
+        fakeNotif.classList.add('show');
+        playNotifSound();
+        vibrate(28);
+        notifTimer = setTimeout(() => fakeNotif.classList.remove('show'), duration);
+      }
+
+      fakeNotif.addEventListener('click', hideFakeNotif);
+
+      function clearStickers() {
+        stickerTimers.forEach(clearTimeout);
+        stickerTimers = [];
+        stickerLayer.innerHTML = '';
+      }
+
+      function spawnStickerRain(items, count = 7) {
+        clearStickers();
+        for (let i = 0; i < count; i++) {
+          const delay = i * 150 + Math.random() * 140;
+          const t = setTimeout(() => {
+            if (inCutscene || won) return;
+            const el = document.createElement('div');
+            el.className = 'float-sticker';
+            el.textContent = items[i % items.length];
+            const xPct = 6 + (i / count) * 74 + (Math.random() - 0.5) * 12;
+            el.style.left = `${Math.max(4, Math.min(72, xPct)).toFixed(1)}%`;
+            el.style.animationDuration = `${(3.6 + Math.random() * 1.1).toFixed(2)}s`;
+
+            const popSticker = (e) => {
+              e.stopPropagation();
+              ensureAudio();
+              playPoofSound();
+              vibrate(20);
+              const rect = el.getBoundingClientRect();
+              spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, ['#facc15', '#f472b6', '#38bdf8'], 10);
+              el.classList.add('popping');
+              setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 210);
+            };
+            el.addEventListener('pointerdown', popSticker);
+            stickerLayer.appendChild(el);
+
+            const rmT = setTimeout(() => {
+              if (el.parentNode) el.parentNode.removeChild(el);
+            }, 4800);
+            stickerTimers.push(rmT);
+          }, delay);
+          stickerTimers.push(t);
+        }
+      }
 
       function spawnFloatingDamage(dmg, customText = null) {
         if (dmg <= 0 && !customText) return;
@@ -3389,7 +3759,7 @@
       }
 
       function stripModeClasses() {
-        btnNo.classList.remove('tiny-mode', 'real-cue', 'winged', 'ghost', 'boss', 'shiver', 'disguised');
+        btnNo.classList.remove('tiny-mode', 'real-cue', 'winged', 'ghost', 'boss', 'shiver', 'disguised', 'taped');
       }
 
       function triggerNoEvolution(e) {
@@ -3535,6 +3905,17 @@
             showBubble('Thu nhỏ bằng hạt tiêu rồi 🔍');
           });
           statusLine.textContent = `Aigu phải trốn phải trốn thôi! 🔍`;
+          setTimeout(() => {
+            if (!inCutscene && !won && dodges === 4) {
+              showFakeNotif({
+                icon: '💬',
+                type: 'blue',
+                app: 'Tin nhắn mới • Thế Duyệt',
+                time: 'bây giờ',
+                text: 'Ê bấm mạnh tay quá rồi đó Hà ơi, tha cho con Boss đi 😭',
+              });
+            }
+          }, 480);
         } else if (dodges === 5) {
           stripModeClasses();
           currentStage = 4;
@@ -3574,6 +3955,7 @@
             noPos.vx = 230;
             noPos.vy = -170;
             statusLine.textContent = `Boss còn ${nextHp} HP — phải chạy chạy thôi! 🦋`;
+            spawnStickerRain(['🧋 Trà sữa nè!', '😭 Tha anh đi!', '🏳️ Đầu hàng!', '🧋 Full topping!', '🥺 Đừng bấm!'], isMobile ? 7 : 9);
           });
         } else if (dodges === 7) {
           stripModeClasses();
@@ -3586,6 +3968,17 @@
             showBubble('Ẩn thân chi thuật 👻');
           });
           statusLine.textContent = `Boss còn ${nextHp} HP — Ẩn thân chi thuật! 👻`;
+          setTimeout(() => {
+            if (!inCutscene && !won && dodges === 7) {
+              showFakeNotif({
+                icon: '⚠️',
+                type: 'warn',
+                app: 'Cảnh báo hệ thống',
+                time: 'vừa xong',
+                text: 'Phát hiện đối tượng quá cứng đầu — nâng cấp độ Hư Thân!! 🔥',
+              });
+            }
+          }, 520);
         } else if (dodges === 8) {
           stripModeClasses();
           currentStage = 7;
@@ -3628,11 +4021,15 @@
             popEmoji: '⚠️ Sắp sập nguồn!',
           }, () => {
             showStageBanner('ĐỒ HƯ THÂN CẤP ĐỘ 8 • 22 HP BÁO ĐỘNG! ⚠️');
+            btnNo.classList.add('taped');
+            noLabel.textContent = 'Hỏng rồi đừng bấm 🩹';
             noPos.x = dest.x;
             noPos.y = dest.y;
             noPos.targetX = dest.x;
             noPos.targetY = dest.y;
-            statusLine.textContent = '⚠️ Boss chỉ còn 22 HP! Màn hình đang nứt vỡ rồi!';
+            showBubble('Dán băng dính rồi, nút hỏng rồi nha 🩹😜', dest.x, dest.y, 2800);
+            spawnStickerRain(['⚠️ 22 HP!', '🩹 Nút hỏng rồi!', '😵‍💫 Sắp xỉu!', '💢 Hư thân quá!'], 5);
+            statusLine.textContent = '⚠️ Boss chỉ còn 22 HP! Dán băng dính cố thủ rồi!';
           });
         } else if (dodges === 10) {
           electricRim.classList.remove('active');
@@ -3857,6 +4254,9 @@
       function triggerVictory(originX = vw / 2, originY = vh / 2) {
         if (won || inCutscene) return;
         won = true;
+        stopBgm();
+        clearStickers();
+        hideFakeNotif();
         ensureAudio();
         playVictoryChimes();
         vibrate([65, 35, 95, 35, 180], true);
@@ -3878,10 +4278,17 @@
         victoryFanfare.classList.add('active');
 
         const elapsedSec = Math.max(0.5, (performance.now() - startTime) / 1000).toFixed(1);
-        titleBadge.textContent = computeAchievementTitle(dodges, Number(elapsedSec));
+        const rankTitle = computeAchievementTitle(dodges, Number(elapsedSec));
+        titleBadge.textContent = rankTitle;
         statsSub.textContent = dodges === 0
           ? `Chốt đơn ngay sau ${elapsedSec} giây — nhanh gọn lẹ! ⚡`
           : `Từ chối ${dodges} lần trong ${elapsedSec} giây (Boss còn ${bossHp} HP)`;
+        lastVictoryStats = {
+          title: rankTitle,
+          dodges,
+          elapsedSec,
+          bossHp,
+        };
 
         [
           { maxR: 220, color: '#facc15' },
@@ -3931,6 +4338,8 @@
           spawnConfettiWave();
           vibrate([45, 30, 90], false);
           victoryOverlay.classList.add('active');
+          requestAnimationFrame(initScratchCard);
+          setTimeout(initScratchCard, 120);
 
           victoryLoopTimer = setInterval(() => {
             if (!won || document.hidden) return;
@@ -3966,6 +4375,293 @@
         holoCard.style.setProperty('--gy', '0px');
       });
 
+      // --- Scratch-Off Silver Foil Voucher ---
+      function initScratchCard() {
+        const w = scratchBox.offsetWidth || 310;
+        const h = scratchBox.offsetHeight || 62;
+        const sDpr = Math.min(window.devicePixelRatio || 1, 2);
+        scratchCanvas.width = Math.floor(w * sDpr);
+        scratchCanvas.height = Math.floor(h * sDpr);
+        const sCtx = scratchCanvas.getContext('2d');
+        sCtx.setTransform(sDpr, 0, 0, sDpr, 0, 0);
+
+        const grad = sCtx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, '#cbd5e1');
+        grad.addColorStop(0.32, '#f8fafc');
+        grad.addColorStop(0.58, '#94a3b8');
+        grad.addColorStop(0.84, '#e2e8f0');
+        grad.addColorStop(1, '#94a3b8');
+        sCtx.fillStyle = grad;
+        sCtx.fillRect(0, 0, w, h);
+
+        sCtx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        sCtx.lineWidth = 2;
+        for (let x = -h; x < w + h; x += 18) {
+          sCtx.beginPath();
+          sCtx.moveTo(x, h);
+          sCtx.lineTo(x + h, 0);
+          sCtx.stroke();
+        }
+
+        sCtx.fillStyle = '#1e293b';
+        sCtx.font = '800 12.5px "Be Vietnam Pro", system-ui, sans-serif';
+        sCtx.textAlign = 'center';
+        sCtx.textBaseline = 'middle';
+        sCtx.fillText('🎁 Dùng ngón tay cào nhận quà đi kèm ✨', w / 2, h / 2);
+
+        scratchCanvas.classList.remove('revealed');
+        scratchRevealed = false;
+        scratchDrawing = false;
+        scratchMoveCount = 0;
+      }
+
+      function revealScratchPrize() {
+        if (scratchRevealed) return;
+        scratchRevealed = true;
+        scratchDrawing = false;
+        scratchCanvas.classList.add('revealed');
+        ensureAudio();
+        playTone(880, 0.14, 'triangle', 0.08, 1318.5);
+        setTimeout(() => playTone(1318.5, 0.24, 'sine', 0.08, 1760), 90);
+        vibrate([40, 30, 80]);
+        spawnConfettiWave();
+      }
+
+      function scratchAtPointer(e) {
+        if (scratchRevealed) return;
+        const rect = scratchCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const sDpr = scratchCanvas.width / Math.max(1, rect.width);
+        const sCtx = scratchCanvas.getContext('2d');
+        sCtx.save();
+        sCtx.setTransform(sDpr, 0, 0, sDpr, 0, 0);
+        sCtx.globalCompositeOperation = 'destination-out';
+        sCtx.beginPath();
+        sCtx.arc(x, y, 18, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.restore();
+
+        if (Math.random() < 0.35) {
+          spawnBurst(e.clientX, e.clientY, ['#facc15', '#ffffff', '#f472b6'], 3);
+        }
+
+        scratchMoveCount += 1;
+        if (scratchMoveCount % 6 === 0) {
+          const pixels = sCtx.getImageData(0, 0, scratchCanvas.width, scratchCanvas.height).data;
+          let cleared = 0;
+          let total = 0;
+          for (let i = 3; i < pixels.length; i += 64) {
+            total += 1;
+            if (pixels[i] < 40) cleared += 1;
+          }
+          if (total > 0 && cleared / total >= 0.42) {
+            revealScratchPrize();
+          }
+        }
+      }
+
+      scratchCanvas.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        scratchDrawing = true;
+        if (scratchCanvas.setPointerCapture) {
+          try { scratchCanvas.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        scratchAtPointer(e);
+      });
+
+      scratchCanvas.addEventListener('pointermove', (e) => {
+        e.stopPropagation();
+        if (scratchDrawing) scratchAtPointer(e);
+      });
+
+      scratchCanvas.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        scratchDrawing = false;
+      });
+
+      scratchCanvas.addEventListener('pointercancel', () => {
+        scratchDrawing = false;
+      });
+
+      // --- HD Trophy Card Generator (PNG Download / Share) ---
+      function drawRoundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+      }
+
+      function generateTrophyCardImage() {
+        ensureAudio();
+        vibrate(30);
+        const origLabel = btnSaveTrophy.textContent;
+        const c = document.createElement('canvas');
+        c.width = 900;
+        c.height = 1200;
+        const g = c.getContext('2d');
+
+        // Dark indigo radial backdrop
+        const bg = g.createRadialGradient(450, 420, 40, 450, 600, 760);
+        bg.addColorStop(0, '#2c2250');
+        bg.addColorStop(0.55, '#17132a');
+        bg.addColorStop(1, '#0d0b1a');
+        g.fillStyle = bg;
+        g.fillRect(0, 0, 900, 1200);
+
+        // Subtle sunburst rays
+        g.save();
+        g.translate(450, 380);
+        for (let i = 0; i < 18; i++) {
+          g.rotate((Math.PI * 2) / 18);
+          g.fillStyle = i % 2 === 0 ? 'rgba(250, 204, 21, 0.06)' : 'rgba(56, 189, 248, 0.04)';
+          g.beginPath();
+          g.moveTo(0, 0);
+          g.lineTo(-42, -720);
+          g.lineTo(42, -720);
+          g.closePath();
+          g.fill();
+        }
+        g.restore();
+
+        // Halftone dots
+        g.fillStyle = 'rgba(255, 255, 255, 0.05)';
+        for (let x = 35; x < 900; x += 42) {
+          for (let y = 35; y < 1200; y += 42) {
+            g.beginPath();
+            g.arc(x, y, 2, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+
+        // Gold double border
+        drawRoundRect(g, 36, 36, 828, 1128, 36);
+        g.lineWidth = 6;
+        g.strokeStyle = '#facc15';
+        g.stroke();
+        drawRoundRect(g, 52, 52, 796, 1096, 28);
+        g.lineWidth = 2;
+        g.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+        g.stroke();
+
+        // Crown & header
+        g.textAlign = 'center';
+        g.font = '88px sans-serif';
+        g.fillText('👑', 450, 172);
+        g.fillStyle = '#fde047';
+        g.font = '900 26px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText('THẾ CHIẾN THỨ 3 • CHỨNG NHẬN CHÍNH THỨC', 450, 232);
+
+        g.fillStyle = '#ffffff';
+        g.font = '900 44px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText('BẢNG THÀNH TÍCH CHIẾN ĐẤU', 450, 298);
+
+        // Golden Rank Badge
+        drawRoundRect(g, 92, 354, 716, 118, 28);
+        const badgeGrad = g.createLinearGradient(92, 354, 808, 472);
+        badgeGrad.addColorStop(0, '#fef08a');
+        badgeGrad.addColorStop(0.5, '#facc15');
+        badgeGrad.addColorStop(1, '#f59e0b');
+        g.fillStyle = badgeGrad;
+        g.fill();
+        g.lineWidth = 4;
+        g.strokeStyle = '#18181b';
+        g.stroke();
+
+        g.fillStyle = '#18181b';
+        g.font = '900 30px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText(lastVictoryStats.title, 450, 424);
+
+        // 3 Rounded Stat Pills
+        const stats = [
+          { label: 'SỐ LẦN TỪ CHỐI', val: `${lastVictoryStats.dodges} lần`, color: '#38bdf8' },
+          { label: 'THỜI GIAN', val: `${lastVictoryStats.elapsedSec} giây`, color: '#f472b6' },
+          { label: 'HP BOSS CÒN LẠI', val: `${lastVictoryStats.bossHp} HP`, color: '#facc15' },
+        ];
+        stats.forEach((st, idx) => {
+          const sx = 86 + idx * 252;
+          drawRoundRect(g, sx, 526, 224, 178, 24);
+          g.fillStyle = 'rgba(255, 255, 255, 0.08)';
+          g.fill();
+          g.lineWidth = 2.5;
+          g.strokeStyle = st.color;
+          g.stroke();
+
+          g.fillStyle = '#cbd5e1';
+          g.font = '800 18px "Be Vietnam Pro", system-ui, sans-serif';
+          g.fillText(st.label, sx + 112, 578);
+
+          g.fillStyle = st.color;
+          g.font = '900 40px "Be Vietnam Pro", system-ui, sans-serif';
+          g.fillText(st.val, sx + 112, 650);
+        });
+
+        // Victory Quote + Voucher Banner
+        drawRoundRect(g, 86, 756, 728, 210, 26);
+        g.fillStyle = 'rgba(254, 243, 199, 0.12)';
+        g.fill();
+        g.lineWidth = 2.5;
+        g.strokeStyle = 'rgba(250, 204, 21, 0.5)';
+        g.stroke();
+
+        g.fillStyle = '#ffffff';
+        g.font = '800 28px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText('🎭 Đã chinh phục Quái Vật Duyệt & chốt kèo Zalo!', 450, 822);
+
+        g.fillStyle = '#fde047';
+        g.font = '900 26px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText('🎁 Kèm 01 Voucher Trà Sữa Full Topping 🧋', 450, 882);
+
+        g.fillStyle = '#93c5fd';
+        g.font = '700 22px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText('Gửi ảnh này qua Zalo để nhận quà ngay nhé ✨', 450, 932);
+
+        // Footer
+        g.fillStyle = '#a1a1aa';
+        g.font = '700 21px "Be Vietnam Pro", system-ui, sans-serif';
+        g.fillText('Thế Duyệt • duyetnguyen-n.github.io/minigames', 450, 1085);
+
+        c.toBlob(async (blob) => {
+          if (!blob) return;
+          const filename = 'the-thanh-tich-the-chien-3.png';
+          let shared = false;
+          try {
+            const file = new File([blob], filename, { type: 'image/png' });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+              await navigator.share({
+                files: [file],
+                title: 'Thành tích Thế chiến thứ 3 🔥',
+                text: lastVictoryStats.title,
+              });
+              shared = true;
+            }
+          } catch (err) {}
+
+          if (!shared) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+          }
+
+          btnSaveTrophy.textContent = '✅ Đã lưu thẻ!';
+          setTimeout(() => { btnSaveTrophy.textContent = origLabel; }, 2200);
+        }, 'image/png');
+      }
+
+      btnSaveTrophy.addEventListener('click', generateTrophyCardImage);
+
       function resetBattleState() {
         fireworkTimers.forEach(clearTimeout);
         fireworkTimers = [];
@@ -3975,6 +4671,10 @@
         clearTimeout(yesUnlockTimer);
         yesUnlockTimer = null;
         yesClickLockUntil = 0;
+        clearStickers();
+        hideFakeNotif();
+        scratchRevealed = false;
+        scratchCanvas.classList.remove('revealed');
         clearTimeout(warpTimer);
         clearClones();
 
@@ -4023,6 +4723,7 @@
         refreshLayoutCache();
         setTimeout(refreshLayoutCache, 440);
         clampNoPosition();
+        if (!inCutscene) startBgm();
       }
 
       btnReset.addEventListener('click', resetBattleState);
