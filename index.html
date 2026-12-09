@@ -872,6 +872,36 @@
 
     .cutscene-overlay.hidden { display: none; }
 
+    @keyframes cutsceneRumble {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      15% { transform: translate3d(-6px, 4px, 0); }
+      30% { transform: translate3d(6px, -5px, 0); }
+      45% { transform: translate3d(-5px, -3px, 0); }
+      60% { transform: translate3d(5px, 4px, 0); }
+      75% { transform: translate3d(-4px, 3px, 0); }
+      90% { transform: translate3d(3px, -2px, 0); }
+    }
+
+    @keyframes cutsceneRumbleHeavy {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      10% { transform: translate3d(-12px, 8px, 0) scale(1.015); }
+      20% { transform: translate3d(12px, -9px, 0) scale(1.02); }
+      30% { transform: translate3d(-10px, -7px, 0) scale(1.01); }
+      40% { transform: translate3d(11px, 8px, 0) scale(1.02); }
+      50% { transform: translate3d(-9px, 6px, 0) scale(1.01); }
+      65% { transform: translate3d(8px, -6px, 0) scale(1.01); }
+      80% { transform: translate3d(-6px, 4px, 0) scale(1.005); }
+      90% { transform: translate3d(4px, -3px, 0) scale(1); }
+    }
+
+    .cutscene-overlay.rumble {
+      animation: cutsceneRumble 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .cutscene-overlay.rumble-heavy {
+      animation: cutsceneRumbleHeavy 0.62s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
     #vfx-canvas {
       position: fixed;
       inset: 0;
@@ -1213,6 +1243,145 @@
     /* ============================================================
        VICTORY MODAL & 3D HOLOGRAPHIC COLLECTOR CARD
        ============================================================ */
+    /* ============================================================
+       GRAND VICTORY FANFARE & LUXURY VIP HOLOGRAPHIC QR CARD
+       ============================================================ */
+    .golden-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 49;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, rgba(254, 240, 138, 0.92) 38%, rgba(250, 204, 21, 0.45) 75%, transparent 100%);
+    }
+
+    .golden-flash.flash {
+      animation: goldenFlashAnim 0.46s ease-out forwards;
+    }
+
+    @keyframes goldenFlashAnim {
+      0% { opacity: 0.96; }
+      100% { opacity: 0; }
+    }
+
+    .victory-fanfare {
+      position: fixed;
+      inset: 0;
+      z-index: 48;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+      overflow: hidden;
+    }
+
+    .victory-fanfare.active {
+      opacity: 1;
+    }
+
+    @keyframes spinSlow {
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spinBorder {
+      to { transform: rotate(360deg); }
+    }
+
+    .fanfare-rays {
+      position: absolute;
+      width: 155vmax;
+      height: 155vmax;
+      border-radius: 50%;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(250, 204, 21, 0.24) 0deg 12deg,
+        transparent 12deg 22deg,
+        rgba(236, 72, 153, 0.16) 22deg 30deg,
+        transparent 30deg 42deg,
+        rgba(56, 189, 248, 0.18) 42deg 50deg,
+        transparent 50deg 60deg
+      );
+      mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 45%, transparent 74%);
+      -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,0.95) 0%, rgba(0,0,0,0.5) 45%, transparent 74%);
+      animation: spinSlow 9s linear infinite;
+    }
+
+    .fanfare-ring {
+      position: absolute;
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      border: 4px solid rgba(250, 204, 21, 0.9);
+      box-shadow: 0 0 32px rgba(250, 204, 21, 0.75), inset 0 0 24px rgba(56, 189, 248, 0.5);
+      opacity: 0;
+    }
+
+    .victory-fanfare.active .fanfare-ring {
+      animation: fanfareRingOut 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes fanfareRingOut {
+      0% { transform: scale(0.35); opacity: 1; }
+      100% { transform: scale(4.2); opacity: 0; }
+    }
+
+    .fanfare-emblem {
+      position: relative;
+      z-index: 2;
+      padding: 18px 26px;
+      border-radius: 24px;
+      text-align: center;
+      background: linear-gradient(145deg, #fffef6 0%, #fef3c7 48%, #fce7f3 100%);
+      border: 3.5px solid #d97706;
+      box-shadow: 0 0 42px rgba(250, 204, 21, 0.65), 0 18px 40px rgba(0, 0, 0, 0.55);
+      transform: scale(0.55) translateY(18px);
+      opacity: 0;
+      overflow: hidden;
+    }
+
+    .fanfare-emblem::after {
+      content: '';
+      position: absolute;
+      inset: -40% auto -40% -65%;
+      width: 55%;
+      background: linear-gradient(110deg, transparent, rgba(255, 255, 255, 0.78), transparent);
+      transform: skewX(-20deg);
+      animation: sheenSweep 1.2s ease-in-out infinite;
+    }
+
+    .victory-fanfare.active .fanfare-emblem {
+      animation: fanfareEmblemPop 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes fanfareEmblemPop {
+      0% { transform: scale(0.45) translateY(24px); opacity: 0; }
+      68% { transform: scale(1.06) translateY(-4px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .fanfare-crown {
+      font-size: 38px;
+      line-height: 1;
+      margin-bottom: 6px;
+      filter: drop-shadow(0 4px 10px rgba(217, 119, 6, 0.45));
+    }
+
+    .fanfare-title {
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+
+    .fanfare-sub {
+      margin-top: 4px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #b45309;
+    }
+
     .victory-overlay {
       position: fixed;
       inset: 0;
@@ -1221,33 +1390,82 @@
       align-items: center;
       justify-content: center;
       padding: 18px;
-      background: rgba(15, 13, 25, 0.88);
+      background: radial-gradient(circle at 50% 42%, rgba(250, 204, 21, 0.22) 0%, rgba(236, 72, 153, 0.14) 34%, rgba(10, 10, 24, 0.76) 78%);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.45s ease;
+      transition: opacity 0.48s ease;
       overflow-y: auto;
     }
 
     .victory-overlay.active { opacity: 1; pointer-events: auto; }
 
-    .card-wrapper {
-      width: 100%;
-      max-width: 364px;
-      perspective: 1100px;
-      transform: scale(0.75) translateY(24px);
+    .victory-sunburst {
+      position: fixed;
+      width: min(145vw, 760px);
+      height: min(145vw, 760px);
+      border-radius: 50%;
+      pointer-events: none;
+      background: repeating-conic-gradient(
+        from 0deg,
+        rgba(250, 204, 21, 0.16) 0deg 14deg,
+        transparent 14deg 28deg,
+        rgba(56, 189, 248, 0.12) 28deg 38deg,
+        transparent 38deg 54deg
+      );
+      mask-image: radial-gradient(circle, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.35) 48%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.35) 48%, transparent 72%);
       opacity: 0;
-      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+      transition: opacity 0.6s ease;
+      animation: spinSlow 24s linear infinite;
     }
 
-    .victory-overlay.active .card-wrapper { transform: scale(1) translateY(0); opacity: 1; }
+    .victory-overlay.active .victory-sunburst { opacity: 1; }
+
+    .card-wrapper {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 370px;
+      perspective: 1200px;
+      transform: scale(0.48) translateY(54px) rotateY(-160deg);
+      opacity: 0;
+      transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.48s ease;
+    }
+
+    .victory-overlay.active .card-wrapper { transform: scale(1) translateY(0) rotateY(0deg); opacity: 1; }
+
+    .card-gold-border {
+      position: relative;
+      padding: 3.5px;
+      border-radius: 27px;
+      overflow: hidden;
+      box-shadow: 0 0 38px rgba(250, 204, 21, 0.42), 0 22px 58px rgba(0, 0, 0, 0.65);
+    }
+
+    .card-gold-border::before {
+      content: '';
+      position: absolute;
+      inset: -45%;
+      background: conic-gradient(
+        from 0deg,
+        #fde047 0deg,
+        #f59e0b 55deg,
+        #ec4899 125deg,
+        #38bdf8 205deg,
+        #fef08a 275deg,
+        #f97316 325deg,
+        #fde047 360deg
+      );
+      animation: spinBorder 5s linear infinite;
+    }
 
     .holo-card {
       position: relative;
       border-radius: 24px;
       padding: 18px;
-      background: var(--paper);
-      border: 3.5px solid var(--ink);
-      box-shadow: 8px 8px 0 var(--accent), 0 28px 60px rgba(0, 0, 0, 0.65);
+      background: linear-gradient(155deg, #fffdf7 0%, #fff7e6 52%, #fef2f8 100%);
+      border: 2px solid rgba(217, 119, 6, 0.45);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95);
       transform-style: preserve-3d;
       transition: transform 0.14s ease-out;
       overflow: hidden;
@@ -1263,7 +1481,7 @@
         transparent 22%,
         rgba(56, 189, 248, 0.22) 36%,
         rgba(236, 72, 153, 0.22) 48%,
-        rgba(250, 204, 21, 0.24) 60%,
+        rgba(250, 204, 21, 0.26) 60%,
         transparent 76%
       );
       mix-blend-mode: multiply;
@@ -1271,20 +1489,70 @@
       transform: translate(var(--gx, 0px), var(--gy, 0px));
     }
 
+    @keyframes sheenSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); }
+      55%, 100% { transform: translateX(340%) skewX(-22deg); }
+    }
+
+    .card-auto-sheen {
+      position: absolute;
+      top: -35%;
+      left: 0;
+      width: 48%;
+      height: 170%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.56), transparent);
+      pointer-events: none;
+      z-index: 4;
+      animation: sheenSweep 3.2s ease-in-out infinite;
+    }
+
+    @keyframes starTwinkle {
+      0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.45; }
+      50% { transform: scale(1.22) rotate(22deg); opacity: 1; }
+    }
+
+    .card-sparkle {
+      position: absolute;
+      z-index: 5;
+      pointer-events: none;
+      font-size: 13px;
+      color: #f59e0b;
+      text-shadow: 0 0 8px rgba(250, 204, 21, 0.85);
+      animation: starTwinkle 2.1s ease-in-out infinite;
+    }
+
+    .card-sparkle.sp-1 { top: 10px; right: 14px; animation-delay: 0s; }
+    .card-sparkle.sp-2 { top: 44px; right: 32px; font-size: 10px; color: #ec4899; animation-delay: 0.5s; }
+    .card-sparkle.sp-3 { bottom: 118px; left: 10px; font-size: 11px; color: #38bdf8; animation-delay: 1.0s; }
+    .card-sparkle.sp-4 { bottom: 120px; right: 12px; animation-delay: 1.5s; }
+
     .title-badge {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       padding: 5px 12px;
       border-radius: 999px;
-      background: var(--gold);
+      background: linear-gradient(135deg, #fde047, #f59e0b);
       border: 2px solid var(--ink);
-      box-shadow: 2px 2px 0 var(--ink);
+      box-shadow: 2px 2px 0 var(--ink), 0 0 14px rgba(250, 204, 21, 0.45);
       color: var(--ink);
       font-size: 11px;
       font-weight: 900;
       margin-bottom: 8px;
       transform: translateZ(20px);
+    }
+
+    .title-badge::after,
+    .btn-save::after {
+      content: '';
+      position: absolute;
+      inset: -30% auto -30% 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      pointer-events: none;
+      animation: sheenSweep 2.8s ease-in-out infinite;
     }
 
     .stats-sub {
@@ -1312,14 +1580,25 @@
       transform: translateZ(14px);
     }
 
+    @keyframes qrHaloPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25), 0 0 18px rgba(250, 204, 21, 0.35), 4px 4px 0 var(--ink); }
+      50% { box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 0 26px rgba(250, 204, 21, 0.62), 4px 4px 0 var(--ink); }
+    }
+
+    @keyframes qrScanMove {
+      0%, 100% { top: 8%; opacity: 0.28; }
+      50% { top: 86%; opacity: 0.58; }
+    }
+
     .qr-frame {
+      position: relative;
       border-radius: 16px;
       overflow: hidden;
       background: #fff;
-      border: 2.5px solid var(--ink);
-      padding: 5px;
+      border: 2.5px solid #d97706;
+      padding: 6px;
       margin-bottom: 10px;
-      box-shadow: 4px 4px 0 var(--ink);
+      animation: qrHaloPulse 2.6s ease-in-out infinite;
       transform: translateZ(24px);
     }
 
@@ -1329,6 +1608,35 @@
       max-height: 270px;
       object-fit: cover;
       border-radius: 11px;
+    }
+
+    .qr-corner {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-color: #f59e0b;
+      border-style: solid;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .qr-corner.tl { top: 8px; left: 8px; border-width: 3px 0 0 3px; border-top-left-radius: 6px; }
+    .qr-corner.tr { top: 8px; right: 8px; border-width: 3px 3px 0 0; border-top-right-radius: 6px; }
+    .qr-corner.bl { bottom: 8px; left: 8px; border-width: 0 0 3px 3px; border-bottom-left-radius: 6px; }
+    .qr-corner.br { bottom: 8px; right: 8px; border-width: 0 3px 3px 0; border-bottom-right-radius: 6px; }
+
+    .qr-scan-line {
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.9), rgba(56, 189, 248, 0.85), rgba(250, 204, 21, 0.9), transparent);
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
+      pointer-events: none;
+      z-index: 3;
+      opacity: 0.55;
+      animation: qrScanMove 2.8s ease-in-out infinite;
     }
 
     .tilt-tip {
@@ -1347,6 +1655,8 @@
     }
 
     .action-btn {
+      position: relative;
+      overflow: hidden;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -1364,8 +1674,8 @@
 
     .action-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
 
-    .btn-save { background: #38bdf8; color: var(--ink); }
-    .btn-reset { background: var(--gold); color: var(--ink); }
+    .btn-save { background: linear-gradient(135deg, #38bdf8, #60a5fa); color: var(--ink); }
+    .btn-reset { background: linear-gradient(135deg, #fde047, #facc15); color: var(--ink); }
     .btn-story-replay {
       grid-column: 1 / -1;
       background: #f4f4f5;
@@ -1376,6 +1686,9 @@
   </style>
 </head>
 <body>
+  <label id="ios-haptic-label" for="ios-haptic-switch" style="position:fixed;left:-9999px;top:-9999px;opacity:0;pointer-events:none;" aria-hidden="true">
+    <input id="ios-haptic-switch" type="checkbox" switch />
+  </label>
   <div class="comic-backdrop"></div>
   <div class="danger-vignette" id="danger-vignette"></div>
   <div class="electric-rim" id="electric-rim"></div>
@@ -1751,25 +2064,50 @@
     <div class="speech-bubble" id="speech-bubble">Hụt rồi nha 😜</div>
   </div>
 
-  <!-- Victory Modal & 3D Holographic QR Card -->
+  <!-- Golden Celebration Flash & Fanfare Stage -->
+  <div class="golden-flash" id="golden-flash"></div>
+  <div class="victory-fanfare" id="victory-fanfare" aria-hidden="true">
+    <div class="fanfare-rays"></div>
+    <div class="fanfare-ring"></div>
+    <div class="fanfare-emblem">
+      <div class="fanfare-crown">👑</div>
+      <div class="fanfare-title">CHỐT KÈO THÀNH CÔNG! ✨</div>
+      <div class="fanfare-sub">Đang mở thẻ VIP Zalo… 💎</div>
+    </div>
+  </div>
+
+  <!-- Victory Modal & 3D Luxury VIP Holographic QR Card -->
   <div class="victory-overlay" id="victory-overlay">
+    <div class="victory-sunburst" aria-hidden="true"></div>
     <div class="card-wrapper">
-      <div class="holo-card" id="holo-card">
-        <div class="holo-foil"></div>
-        <div class="title-badge" id="title-badge">🏆 DANH HIỆU: HƯ THÂN CẤP 1</div>
-        <div class="stats-sub" id="stats-sub">0 lần từ chối • 0.0 giây</div>
-        <h2 class="card-heading">Đòi nhắn tin zalo nhưng lại không cho sđt! 💙</h2>
-        <p class="card-caption">
-          Quét mã QR bên dưới để kết bạn với <strong>Thế Duyệt</strong> ngay nhé 😄
-        </p>
-        <div class="qr-frame">
-          <img src="assets/zalo-qr.jpg" alt="Mã QR Zalo Thế Duyệt" />
-        </div>
-        <div class="tilt-tip">✨ Chúc mừng e nhận được quà nhé</div>
-        <div class="card-actions">
-          <a href="assets/zalo-qr.jpg" download="zalo-the-duyet.jpg" class="action-btn btn-save">⬇ Lưu mã QR</a>
-          <button type="button" class="action-btn btn-reset" id="btn-reset">🔄 Chơi lại</button>
-          <button type="button" class="action-btn btn-story-replay" id="btn-story-replay">🎬 Xem lại hoạt cảnh từ đầu</button>
+      <div class="card-gold-border">
+        <div class="holo-card" id="holo-card">
+          <div class="holo-foil"></div>
+          <div class="card-auto-sheen"></div>
+          <span class="card-sparkle sp-1">✦</span>
+          <span class="card-sparkle sp-2">✦</span>
+          <span class="card-sparkle sp-3">✦</span>
+          <span class="card-sparkle sp-4">✦</span>
+          <div class="title-badge" id="title-badge">🏆 DANH HIỆU: HƯ THÂN CẤP 1</div>
+          <div class="stats-sub" id="stats-sub">0 lần từ chối • 0.0 giây</div>
+          <h2 class="card-heading">Đòi nhắn tin zalo nhưng lại không cho sđt! 💙</h2>
+          <p class="card-caption">
+            Quét mã QR bên dưới để kết bạn với <strong>Thế Duyệt</strong> ngay nhé 😄
+          </p>
+          <div class="qr-frame">
+            <span class="qr-corner tl"></span>
+            <span class="qr-corner tr"></span>
+            <span class="qr-corner bl"></span>
+            <span class="qr-corner br"></span>
+            <div class="qr-scan-line"></div>
+            <img src="assets/zalo-qr.jpg" alt="Mã QR Zalo Thế Duyệt" />
+          </div>
+          <div class="tilt-tip">✨ Chúc mừng e nhận được quà nhé</div>
+          <div class="card-actions">
+            <a href="assets/zalo-qr.jpg" download="zalo-the-duyet.jpg" class="action-btn btn-save">⬇ Lưu mã QR</a>
+            <button type="button" class="action-btn btn-reset" id="btn-reset">🔄 Chơi lại</button>
+            <button type="button" class="action-btn btn-story-replay" id="btn-story-replay">🎬 Xem lại hoạt cảnh từ đầu</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1777,13 +2115,55 @@
 
   <script>
     (function () {
-      // --- Safe Phone Vibration (Android Chrome / supported browsers; safe no-op on iOS/Desktop) ---
-      function vibrate(pattern) {
+      // --- Multi-Layer Phone Vibration & Rumble (Android Vibrate + iOS 17.4+ Taptic Switch + Sub-Bass + Screen Rumble) ---
+      let cutsceneRumbleTimer = null;
+
+      function playSubBassThump(dur = 0.32, vol = 0.22) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(62, now);
+        osc.frequency.exponentialRampToValueAtTime(34, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function triggerCutsceneRumble(heavy = false) {
+        if (typeof cutsceneOverlay === 'undefined' || !cutsceneOverlay) return;
+        clearTimeout(cutsceneRumbleTimer);
+        cutsceneOverlay.classList.remove('rumble', 'rumble-heavy');
+        void cutsceneOverlay.offsetWidth;
+        cutsceneOverlay.classList.add(heavy ? 'rumble-heavy' : 'rumble');
+        cutsceneRumbleTimer = setTimeout(() => {
+          cutsceneOverlay.classList.remove('rumble', 'rumble-heavy');
+        }, heavy ? 640 : 440);
+      }
+
+      function vibrate(pattern, heavy = false) {
         try {
           if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
             navigator.vibrate(pattern);
+          } else if (typeof iosHapticLabel !== 'undefined' && iosHapticLabel) {
+            iosHapticLabel.click();
           }
         } catch (err) {}
+
+        const intensity = Array.isArray(pattern)
+          ? pattern.reduce((a, b) => a + b, 0)
+          : (Number(pattern) || 0);
+        if (heavy || intensity >= 140) {
+          playSubBassThump(heavy ? 0.42 : 0.24, heavy ? 0.24 : 0.16);
+        }
+        if (typeof inCutscene !== 'undefined' && inCutscene) {
+          triggerCutsceneRumble(heavy || intensity >= 240);
+        }
       }
 
       // --- Web Audio Synth ---
@@ -1859,10 +2239,12 @@
       }
 
       function playVictoryChimes() {
-        const chord = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5];
+        playSubBassThump(0.45, 0.24);
+        const chord = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.5, 1567.98, 2093.0];
         chord.forEach((f, i) => {
-          setTimeout(() => playTone(f, 0.45, 'triangle', 0.08), i * 80);
+          setTimeout(() => playTone(f, 0.5, 'triangle', 0.085), i * 65);
         });
+        setTimeout(() => playTone(2637.02, 0.55, 'sine', 0.055), 520);
       }
 
       soundBtn.addEventListener('click', () => {
@@ -1872,8 +2254,11 @@
       });
 
       // --- DOM Refs ---
+      const iosHapticLabel = document.getElementById('ios-haptic-label');
       const startGate = document.getElementById('start-gate');
       const startGateBtn = document.getElementById('start-gate-btn');
+      const goldenFlash = document.getElementById('golden-flash');
+      const victoryFanfare = document.getElementById('victory-fanfare');
       const dangerVignette = document.getElementById('danger-vignette');
       const electricRim = document.getElementById('electric-rim');
       const electricFlash = document.getElementById('electric-flash');
@@ -2457,7 +2842,7 @@
             setActorPose('goku');
             vfxMode = 'goku';
             playPowerUpSound();
-            vibrate([50, 40, 80, 40, 120, 40, 180, 30, 360]);
+            vibrate([50, 40, 80, 40, 120, 40, 180, 30, 360], true);
             setDialogueBubble('HAAAAAA!! TĂNG TỐC KI LỰC… BIẾN HÌIIINH!! ⚡🔥', 5200, 'shout', 320);
             spawnCutscenePopText('⚡ KI ĐANG TĂNG!', '#facc15');
             cutsceneTimers.push(setTimeout(() => spawnCutscenePopText('🔥 SUPER SAIYAN!', '#f97316'), 1800));
@@ -2469,7 +2854,7 @@
             clearCutsceneTimers();
             triggerSakugaImpact();
             playHitImpactSound();
-            vibrate([200, 45, 140, 40, 420]);
+            vibrate([200, 45, 140, 40, 420], true);
             cutsceneKicker.textContent = '🔥 QUÁI VẬT DUYỆT XUẤT HIỆN! 🔥';
             setActorPose('monster');
             vfxMode = 'slash';
@@ -2516,7 +2901,7 @@
         setActorPose('hit');
         triggerSakugaImpact();
         playHitImpactSound();
-        vibrate([110, 35, 160]);
+        vibrate([110, 35, 160], true);
         spawnCutsceneSlash('#ef4444', cfg.slashLabel);
         setDialogueBubble(cfg.line1, 2800, 'shout', 340);
 
@@ -2558,7 +2943,7 @@
         setActorPose('hit');
         triggerSakugaImpact();
         playHitImpactSound();
-        vibrate([160, 50, 240]);
+        vibrate([160, 50, 240], true);
         spawnCutsceneSlash('#ef4444', 'K.O • 0 HP!');
         setDialogueBubble('BÙMMM!! Hết sạch máu rồi… 😵', 2600, 'shout', 300);
 
@@ -2567,7 +2952,7 @@
           vfxMode = 'goku';
           triggerSakugaImpact();
           playPowerUpSound();
-          vibrate([80, 40, 180]);
+          vibrate([80, 40, 180], true);
           cutsceneKicker.textContent = '👑 HƯ THÂN GIAI ĐOẠN CUỐI!!';
           nextBeatBtn.textContent = 'Đỡ chiêu cuối ▶';
           setActorPose('goku');
@@ -2597,6 +2982,7 @@
       nextBeatBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         ensureAudio();
+        vibrate(25);
         if (activeBeatAdvance) activeBeatAdvance();
       });
 
@@ -2609,7 +2995,7 @@
       // Start Gate Button (unlocks Audio + Vibration smoothly)
       startGateBtn.addEventListener('click', () => {
         ensureAudio();
-        vibrate([35]);
+        vibrate([50, 35, 90], false);
         playTone(620, 0.14, 'triangle', 0.08, 880);
         startGate.classList.add('fade-out');
         setTimeout(() => {
@@ -2685,6 +3071,8 @@
       const confetti = [];
       const victoryLasers = [];
       let fireworkTimers = [];
+      let victoryLoopTimer = null;
+      let disguiseTriggered = false;
       let bubbleTimer = null;
       let warpTimer = null;
 
@@ -3005,10 +3393,13 @@
       function triggerNoEvolution(e) {
         if (inCutscene || won) return;
         if (noPos.disguised) {
+          if (disguiseTriggered) return;
+          disguiseTriggered = true;
           ensureAudio();
+          vibrate([65, 35, 95, 35, 180], true);
           showBubble('Bị lừa rồi nha! Đó là nút mở Zalo đó 😄💙');
           spawnBurst(noPos.x, noPos.y, ['#38bdf8', '#facc15', '#ec4899'], 28);
-          setTimeout(triggerVictory, 340);
+          setTimeout(() => triggerVictory(noPos.x, noPos.y), 240);
           return;
         }
         const now = performance.now();
@@ -3453,13 +3844,13 @@
         }
       }
 
-      function triggerVictory() {
+      function triggerVictory(originX = vw / 2, originY = vh / 2) {
         if (won || inCutscene) return;
         won = true;
         ensureAudio();
         playVictoryChimes();
-        vibrate([45, 40, 45, 40, 120]);
-        addShake(14);
+        vibrate([65, 35, 95, 35, 180], true);
+        addShake(16);
         clearClones();
         dangerVignette.classList.remove('active');
         electricRim.classList.remove('active');
@@ -3471,43 +3862,77 @@
         btnYes.style.display = 'none';
         speechBubble.classList.remove('show');
 
+        goldenFlash.classList.remove('flash');
+        void goldenFlash.offsetWidth;
+        goldenFlash.classList.add('flash');
+        victoryFanfare.classList.add('active');
+
         const elapsedSec = Math.max(0.5, (performance.now() - startTime) / 1000).toFixed(1);
         titleBadge.textContent = computeAchievementTitle(dodges, Number(elapsedSec));
         statsSub.textContent = dodges === 0
           ? `Chốt đơn ngay sau ${elapsedSec} giây — nhanh gọn lẹ! ⚡`
           : `Từ chối ${dodges} lần trong ${elapsedSec} giây (Boss còn ${bossHp} HP)`;
 
-        for (let i = 0; i < 16; i++) {
+        [
+          { maxR: 220, color: '#facc15' },
+          { maxR: 360, color: '#ffffff' },
+          { maxR: 500, color: '#38bdf8' },
+        ].forEach((cfg) => {
+          ripples.push({ x: originX, y: originY, r: 10, maxR: cfg.maxR, alpha: 0.95, color: cfg.color });
+        });
+
+        for (let i = 0; i < 32; i++) {
           victoryLasers.push({
-            angle: (i / 16) * Math.PI * 2,
+            angle: (i / 32) * Math.PI * 2,
             len: Math.max(vw, vh),
             alpha: 1,
-            color: i % 2 === 0 ? '#facc15' : '#38bdf8',
+            color: i % 3 === 0 ? '#facc15' : (i % 3 === 1 ? '#ec4899' : '#38bdf8'),
           });
         }
 
+        clearInterval(victoryLoopTimer);
+        victoryLoopTimer = null;
         fireworkTimers.forEach(clearTimeout);
         fireworkTimers = [];
-        launchFirework(vw * 0.5, vh * 0.34, false);
-        spawnConfettiWave();
 
-        [320, 700, 1100, 1550].forEach((delay, idx) => {
+        launchFirework(vw * 0.5, vh * 0.30, true);
+        launchFirework(originX, originY, false);
+        spawnConfettiWave();
+        spawnConfettiWave();
+        spawnBurst(vw * 0.16, vh * 0.22, ['#facc15', '#ffffff'], 12, '✨');
+        spawnBurst(vw * 0.84, vh * 0.22, ['#38bdf8', '#facc15'], 12, '💎');
+        spawnBurst(vw * 0.2, vh * 0.78, ['#ec4899', '#facc15'], 12, '🎉');
+        spawnBurst(vw * 0.8, vh * 0.78, ['#facc15', '#34d399'], 12, '💛');
+
+        [240, 560, 880].forEach((delay, idx) => {
           fireworkTimers.push(setTimeout(() => {
             launchFirework(
-              vw * (0.2 + ((idx * 0.23) % 0.65)),
-              vh * (0.18 + ((idx * 0.17) % 0.35)),
-              false
+              vw * (0.18 + ((idx * 0.31) % 0.64)),
+              vh * (0.18 + ((idx * 0.21) % 0.34)),
+              idx === 1
             );
-            playTone(640 + idx * 90, 0.24, 'triangle', 0.06);
+            playTone(680 + idx * 110, 0.26, 'triangle', 0.065);
           }, delay));
         });
 
         fireworkTimers.push(setTimeout(() => {
+          victoryFanfare.classList.remove('active');
+          launchFirework(vw * 0.5, vh * 0.24, false);
+          spawnConfettiWave();
+          vibrate([45, 30, 90], false);
           victoryOverlay.classList.add('active');
-        }, 480));
+
+          victoryLoopTimer = setInterval(() => {
+            if (!won || document.hidden) return;
+            const sideLeft = Math.random() < 0.5;
+            const fx = sideLeft ? vw * (0.08 + Math.random() * 0.16) : vw * (0.76 + Math.random() * 0.16);
+            const fy = vh * (0.14 + Math.random() * 0.55);
+            launchFirework(fx, fy, false);
+          }, 2400);
+        }, 1150));
       }
 
-      btnYes.addEventListener('click', triggerVictory);
+      btnYes.addEventListener('click', (e) => triggerVictory(e.clientX || vw / 2, e.clientY || vh / 2));
 
       // 3D Tilt Hologram Card
       holoCard.addEventListener('pointermove', (e) => {
@@ -3527,6 +3952,9 @@
       function resetBattleState() {
         fireworkTimers.forEach(clearTimeout);
         fireworkTimers = [];
+        clearInterval(victoryLoopTimer);
+        victoryLoopTimer = null;
+        disguiseTriggered = false;
         clearTimeout(warpTimer);
         clearClones();
 
@@ -3544,6 +3972,8 @@
         victoryLasers.length = 0;
 
         victoryOverlay.classList.remove('active');
+        victoryFanfare.classList.remove('active');
+        goldenFlash.classList.remove('flash');
         electricRim.classList.remove('active');
         shieldBadge.classList.remove('active');
         btnNo.style.display = '';
