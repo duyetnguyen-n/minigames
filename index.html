@@ -652,11 +652,11 @@
       color: #18181b;
       border-color: #18181b;
       box-shadow: 4px 4px 0 var(--ink), 0 0 26px rgba(56, 189, 248, 0.9), 0 0 46px rgba(250, 204, 21, 0.72);
-      transform: translate(-50%, -50%) rotate(var(--fly-rot, 0deg));
+      transform: translate(-50%, -50%) rotate(var(--fly-rot, 0deg)) scaleX(1.12) scaleY(0.9);
     }
 
-    .evade-btn.turbo-fly .wing-left { animation-duration: 0.075s; }
-    .evade-btn.turbo-fly .wing-right { animation-duration: 0.075s; }
+    .evade-btn.turbo-fly .wing-left { animation-duration: 0.055s; }
+    .evade-btn.turbo-fly .wing-right { animation-duration: 0.055s; }
 
     @keyframes pantBreath {
       0%, 100% { transform: translate(-50%, -50%) scale(1.03, 0.96); }
@@ -3858,7 +3858,7 @@
         showBubble('Hộc… hộc… bay nhanh quá hết hơi rồi, nghỉ xíu đã… 😮‍💨💦', noPos.x, noPos.y, 2300);
         statusLine.textContent = '😮‍💨 Đệ Boss MỆT LỬ RỒI! Tranh thủ bấm ngay lúc nó đang thở dốc đi!! 🎯';
 
-        const restMs = Math.min(3600, 2600 + noPos.flightCycleCount * 250);
+        const restMs = Math.min(4200, 3000 + noPos.flightCycleCount * 300);
         noPos.flightCycleCount += 1;
         flightCycleTimer = setTimeout(enterTurboPhase, restMs);
       }
@@ -3873,7 +3873,7 @@
         btnNo.classList.remove('tired');
         noLabel.textContent = 'Bay siêu tốc 💨🦋';
 
-        const sp = isMobile ? 540 : 660;
+        const sp = isMobile ? 1020 : 1220;
         const ang = (Math.random() < 0.5 ? 0.55 : -0.55) + (Math.random() - 0.5) * 0.45;
         const dir = Math.random() < 0.5 ? 1 : -1;
         noPos.vx = Math.cos(ang) * sp * dir;
@@ -3900,7 +3900,7 @@
         }
 
         statusLine.textContent = '💨 Đệ Boss đang BAY SIÊU TỐC! Chờ nó hết hơi mệt lử là bấm ngay!';
-        const flyMs = noPos.flightCycleCount === 0 ? 3400 : 2900;
+        const flyMs = noPos.flightCycleCount === 0 ? 3800 : 3200;
         flightCycleTimer = setTimeout(enterTiredPhase, flyMs);
       }
 
@@ -3930,6 +3930,45 @@
         if (e && e.clientX) {
           pointerX = e.clientX;
           pointerY = e.clientY;
+        }
+
+        // Ultra Instinct Auto-Dodge during Turbo Flight (untouchable until minion gets tired!)
+        if (noPos.turbo && !noPos.tired) {
+          if (e && e.stopPropagation) e.stopPropagation();
+          yesClickLockUntil = Math.max(yesClickLockUntil, performance.now() + 380);
+          playTurboBoostSound();
+          vibrate(22);
+          spawnFloatingDamage(0, 'HỤT RỒI!! ⚡💨');
+
+          const oldX = noPos.x;
+          const oldY = noPos.y;
+          const dash = pickFarPosition();
+          for (let g = 0; g < 4; g++) {
+            const t = g / 4;
+            if (flightGhosts.length < 18) {
+              flightGhosts.push({
+                x: oldX + (dash.x - oldX) * t,
+                y: oldY + (dash.y - oldY) * t,
+                w: cachedLayout.noHalfW * 2,
+                h: cachedLayout.noHalfH * 2,
+                rot: 0,
+                alpha: 0.55 - t * 0.2,
+                color: g % 2 === 0 ? '#38bdf8' : '#fde047',
+              });
+            }
+          }
+          noPos.x = dash.x;
+          noPos.y = dash.y;
+          noPos.targetX = dash.x;
+          noPos.targetY = dash.y;
+          const reSp = isMobile ? 1050 : 1240;
+          const reAng = Math.random() * Math.PI * 2;
+          noPos.vx = Math.cos(reAng) * reSp;
+          noPos.vy = Math.sin(reAng) * reSp;
+          ripples.push({ x: oldX, y: oldY, r: 8, maxR: 62, alpha: 0.9, color: '#fde047' });
+          spawnBurst(oldX, oldY, ['#fde047', '#38bdf8', '#fb7185'], 12, '💨');
+          showBubble('Quá nhanh quá nguy hiểm, bấm hụt rồi nha!! ⚡😜', dash.x, dash.y, 1700);
+          return;
         }
 
         // Functional Stage 7 Shield: blocks 1 click with 0 HP damage & erupts in lightning!
@@ -5000,19 +5039,19 @@
                 const dx = noPos.x - pointerX;
                 const dy = noPos.y - pointerY;
                 const d = Math.hypot(dx, dy);
-                if (d < 185 && d > 1) {
-                  const push = ((185 - d) / 185) * 1450;
+                if (d < 210 && d > 1) {
+                  const push = ((210 - d) / 210) * 2800;
                   noPos.vx += (dx / d) * push * dt;
                   noPos.vy += (dy / d) * push * dt;
                 }
               }
-              const weave = Math.sin(now * 0.014) * 320 * dt;
-              noPos.vy += weave;
+              noPos.vx += Math.cos(now * 0.019) * 650 * dt;
+              noPos.vy += Math.sin(now * 0.024) * 950 * dt;
 
-              const minSp = isMobile ? 430 : 480;
-              const maxSp = isMobile ? 580 : 700;
+              const minSp = isMobile ? 920 : 1100;
+              const maxSp = isMobile ? 1180 : 1380;
               let curSp = Math.hypot(noPos.vx, noPos.vy);
-              if (curSp < 1) { noPos.vx = minSp; noPos.vy = -140; curSp = minSp; }
+              if (curSp < 1) { noPos.vx = minSp; noPos.vy = -260; curSp = minSp; }
               if (curSp < minSp) {
                 noPos.vx = (noPos.vx / curSp) * minSp;
                 noPos.vy = (noPos.vy / curSp) * minSp;
@@ -5029,34 +5068,34 @@
               if (noPos.y < b.minY) { noPos.y = b.minY; noPos.vy = Math.abs(noPos.vy); bounced = true; }
               if (noPos.y > b.maxY) { noPos.y = b.maxY; noPos.vy = -Math.abs(noPos.vy); bounced = true; }
               if (bounced) {
-                ripples.push({ x: noPos.x, y: noPos.y, r: 6, maxR: 48, alpha: 0.75, color: '#38bdf8' });
-                spawnBurst(noPos.x, noPos.y, ['#fde047', '#38bdf8', '#ffffff'], 5);
+                ripples.push({ x: noPos.x, y: noPos.y, r: 6, maxR: 54, alpha: 0.85, color: '#38bdf8' });
+                spawnBurst(noPos.x, noPos.y, ['#fde047', '#38bdf8', '#ffffff'], 6);
               }
 
-              const tilt = Math.max(-14, Math.min(14, (noPos.vx / 600) * 14));
+              const tilt = Math.max(-16, Math.min(16, (noPos.vx / 1100) * 16));
               btnNo.style.setProperty('--fly-rot', `${tilt.toFixed(1)}deg`);
 
-              if (flightGhosts.length < 14 && Math.random() < 0.72) {
+              if (flightGhosts.length < 18 && Math.random() < 0.95) {
                 flightGhosts.push({
                   x: noPos.x,
                   y: noPos.y,
                   w: cachedLayout.noHalfW * 2,
                   h: cachedLayout.noHalfH * 2,
                   rot: (tilt * Math.PI) / 180,
-                  alpha: 0.44,
+                  alpha: 0.5,
                   color: Math.random() < 0.5 ? '#38bdf8' : '#fde047',
                 });
               }
 
-              if (Math.random() < 0.75) {
+              if (Math.random() < 0.9) {
                 trailParticles.push({
-                  x: noPos.x + (Math.random() - 0.5) * 28,
-                  y: noPos.y + (Math.random() - 0.5) * 16,
-                  vx: -noPos.vx * 0.004 + (Math.random() - 0.5) * 0.8,
-                  vy: -noPos.vy * 0.004 + (Math.random() - 0.5) * 0.8,
-                  r: 2.2 + Math.random() * 2.2,
+                  x: noPos.x + (Math.random() - 0.5) * 32,
+                  y: noPos.y + (Math.random() - 0.5) * 18,
+                  vx: -noPos.vx * 0.005 + (Math.random() - 0.5) * 1.1,
+                  vy: -noPos.vy * 0.005 + (Math.random() - 0.5) * 1.1,
+                  r: 2.4 + Math.random() * 2.4,
                   life: 1,
-                  decay: 0.055,
+                  decay: 0.06,
                   color: Math.random() < 0.5 ? '#fde047' : '#fb7185',
                 });
               }
@@ -5373,7 +5412,7 @@
         // Turbo Flight Sonic Afterimages
         for (let i = flightGhosts.length - 1; i >= 0; i--) {
           const fg = flightGhosts[i];
-          fg.alpha -= dt * 2.1;
+          fg.alpha -= dt * 2.5;
           if (fg.alpha <= 0) {
             flightGhosts.splice(i, 1);
             continue;
