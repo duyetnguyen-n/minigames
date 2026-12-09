@@ -647,6 +647,56 @@
 
     .evade-btn.winged { background: #fecdd3; color: #881337; }
 
+    .evade-btn.turbo-fly {
+      background: linear-gradient(135deg, #fde047, #fb7185 52%, #38bdf8);
+      color: #18181b;
+      border-color: #18181b;
+      box-shadow: 4px 4px 0 var(--ink), 0 0 26px rgba(56, 189, 248, 0.9), 0 0 46px rgba(250, 204, 21, 0.72);
+      transform: translate(-50%, -50%) rotate(var(--fly-rot, 0deg));
+    }
+
+    .evade-btn.turbo-fly .wing-left { animation-duration: 0.075s; }
+    .evade-btn.turbo-fly .wing-right { animation-duration: 0.075s; }
+
+    @keyframes pantBreath {
+      0%, 100% { transform: translate(-50%, -50%) scale(1.03, 0.96); }
+      50% { transform: translate(-50%, calc(-50% + 4px)) scale(0.96, 1.05); }
+    }
+
+    .evade-btn.tired {
+      background: linear-gradient(135deg, #e0f2fe, #e2e8f0);
+      color: #334155;
+      border-color: #64748b;
+      box-shadow: 4px 4px 0 var(--ink), 0 0 24px rgba(34, 197, 94, 0.55);
+      animation: pantBreath 0.68s ease-in-out infinite;
+    }
+
+    .evade-btn.tired .eye {
+      height: 9px;
+      border-radius: 999px;
+      border-color: #475569;
+    }
+
+    @keyframes droopLeft {
+      from { transform: translateY(-28%) rotate(22deg); }
+      to { transform: translateY(-18%) rotate(38deg); }
+    }
+
+    @keyframes droopRight {
+      from { transform: translateY(-28%) scaleX(-1) rotate(22deg); }
+      to { transform: translateY(-18%) scaleX(-1) rotate(38deg); }
+    }
+
+    .evade-btn.tired .wing-left {
+      opacity: 0.78;
+      animation: droopLeft 0.7s ease-in-out infinite alternate;
+    }
+
+    .evade-btn.tired .wing-right {
+      opacity: 0.78;
+      animation: droopRight 0.7s ease-in-out infinite alternate;
+    }
+
     .evade-btn.ghost {
       background: rgba(237, 233, 254, 0.85);
       color: #4c1d95;
@@ -967,6 +1017,8 @@
     }
 
     .evade-btn.winged .wing-svg,
+    .evade-btn.turbo-fly .wing-svg,
+    .evade-btn.tired .wing-svg,
     .evade-btn.ghost .wing-svg,
     .evade-btn.boss .wing-svg { opacity: 1; }
 
@@ -2105,7 +2157,7 @@
           </g>
         </svg>
 
-        <!-- Studio-Quality SVG Rig 2: Quái Vật Duyệt (Chibi Kaiju Demon King) -->
+        <!-- Studio-Quality SVG Rig 2: Đệ Ruột Thế Duyệt (Chibi Kaiju Minion) -->
         <svg class="actor-svg hidden" id="monster-svg" viewBox="0 0 260 220">
           <defs>
             <linearGradient id="armorGrad" x1="0" y1="0" x2="0" y2="1">
@@ -2243,7 +2295,7 @@
           </div>
           <div class="hp-info">
             <div class="hp-meta">
-              <span>🔥 QUÁI VẬT DUYỆT</span>
+              <span>🔥 ĐỆ RUỘT THẾ DUYỆT</span>
               <span class="hp-right">
                 <span class="shield-badge" id="shield-badge">🛡️ KHIÊN</span>
                 <span class="hp-num" id="hp-num">150 / 150 HP</span>
@@ -2476,6 +2528,16 @@
       function playNotifSound() {
         playTone(880, 0.08, 'sine', 0.055);
         setTimeout(() => playTone(1318.51, 0.16, 'sine', 0.055), 85);
+      }
+
+      function playTurboBoostSound() {
+        playTone(260, 0.16, 'sawtooth', 0.055, 840);
+        setTimeout(() => playTone(520, 0.18, 'triangle', 0.06, 1240), 70);
+      }
+
+      function playTiredPuffSound() {
+        playTone(260, 0.14, 'triangle', 0.045, 130);
+        setTimeout(() => playTone(220, 0.16, 'triangle', 0.04, 110), 190);
       }
 
       // --- Procedural 8-bit/Anime Boss Battle BGM (speeds up under 30 HP) ---
@@ -3074,6 +3136,7 @@
 
       function playFullIntroStory() {
         stopBgm();
+        stopFlightCycle();
         clearStickers();
         hideFakeNotif();
         clearCutsceneTimers();
@@ -3117,22 +3180,22 @@
             setActorPose('angry');
             vfxMode = 'none';
             playTone(300, 0.16, 'triangle', 0.08, 460);
-            setDialogueBubble('Hừ hừ đồ hư thân… đừng có ép anh phải tung tuyệt chiêu cuối!! 😤', 5200, 'shout', 400);
-            spawnCutscenePopText('💢 Đừng ép anh!', '#fb923c');
+            setDialogueBubble('Hừ hừ đồ hư thân… đừng có ép anh phải triệu hồi Đệ Ruột ra tiếp chiêu!! 😤', 5200, 'shout', 400);
+            spawnCutscenePopText('💢 Triệu hồi Đệ!', '#fb923c');
             activeBeatAdvance = runBeat2C;
             cutsceneTimers.push(setTimeout(runBeat2C, 5200));
           };
 
           const runBeat2C = () => {
             clearCutsceneTimers();
-            cutsceneKicker.textContent = 'CẢNH 3 • GỒNG SỨC MẠNH SUPER SAIYAN ⚡';
+            cutsceneKicker.textContent = 'CẢNH 3 • GỒNG SỨC MẠNH TRIỆU HỒI ⚡';
             setActorPose('goku');
             vfxMode = 'goku';
             playPowerUpSound();
             vibrate([50, 40, 80, 40, 120, 40, 180, 30, 360], true);
-            setDialogueBubble('HAAAAAA!! TĂNG TỐC KI LỰC… BIẾN HÌIIINH!! ⚡🔥', 5200, 'shout', 320);
-            spawnCutscenePopText('⚡ KI ĐANG TĂNG!', '#facc15');
-            cutsceneTimers.push(setTimeout(() => spawnCutscenePopText('🔥 SUPER SAIYAN!', '#f97316'), 1800));
+            setDialogueBubble('HAAAAAA!! TRIỆU HỒI ĐỆ RUỘT… RA ĐÂYYY!! ⚡🔥', 5200, 'shout', 320);
+            spawnCutscenePopText('⚡ CỔNG TRIỆU HỒI!', '#facc15');
+            cutsceneTimers.push(setTimeout(() => spawnCutscenePopText('🔥 ĐỆ RUỘT XUẤT TRẬN!', '#f97316'), 1800));
             activeBeatAdvance = runBeat2D;
             cutsceneTimers.push(setTimeout(runBeat2D, 5200));
           };
@@ -3142,11 +3205,11 @@
             triggerSakugaImpact();
             playHitImpactSound();
             vibrate([200, 45, 140, 40, 420], true);
-            cutsceneKicker.textContent = '🔥 QUÁI VẬT DUYỆT XUẤT HIỆN! 🔥';
+            cutsceneKicker.textContent = '🔥 ĐỆ RUỘT THẾ DUYỆT XUẤT HIỆN! 🔥';
             setActorPose('monster');
             vfxMode = 'slash';
-            spawnCutsceneSlash('#facc15', 'BOSS XUẤT HIỆN!');
-            setDialogueBubble('GÀOOO! Muốn từ chối hả? Bước qua anh trước đã!! 🔥', 4800, 'shout', 260);
+            spawnCutsceneSlash('#facc15', 'ĐỆ BOSS XUẤT TRẬN!');
+            setDialogueBubble('GÀOOO! Muốn từ chối sếp Duyệt hả? Bước qua đệ trước đã!! 🔥', 4800, 'shout', 260);
             activeBeatAdvance = enterArenaFromIntro;
             cutsceneTimers.push(setTimeout(enterArenaFromIntro, 4800));
           };
@@ -3168,6 +3231,7 @@
       // Two-beat Emotional Hit Cutscene (Shout on impact -> Thought on pleading/bribe)
       function playTwoBeatHitCutscene(cfg, onFinished) {
         stopBgm();
+        stopFlightCycle();
         clearStickers();
         clearCutsceneTimers();
         inCutscene = true;
@@ -3213,6 +3277,7 @@
       // Emotional K.O. & Sad Surrender Cutscene
       function playSadDefeatCutscene(onFinished) {
         stopBgm();
+        stopFlightCycle();
         clearStickers();
         clearCutsceneTimers();
         inCutscene = true;
@@ -3259,7 +3324,7 @@
           playSadSound();
           cutsceneKicker.textContent = '🥺 TÔI XIN ĐẦU HÀNG';
           setActorPose('sad');
-          setDialogueBubble('Aisssss… thôi anh chịu thua em Hà ạ 🥺 Em thắng rồi đó…', 4800, 'thought', 440);
+          setDialogueBubble('Aisssss… thôi đệ chịu thua rồi sếp Duyệt ơi 🥺 Em Hà thắng đệ rồi đó…', 4800, 'thought', 440);
           spawnCutscenePopText('🏳️ Thua rồi…', '#7dd3fc');
           cutsceneTimers.push(setTimeout(() => spawnCutscenePopText('Thuaaa 🥺', '#facc15'), 2000));
           activeBeatAdvance = launchFinalUltBeat;
@@ -3350,6 +3415,9 @@
         vx: 190,
         vy: 140,
         flying: false,
+        turbo: false,
+        tired: false,
+        flightCycleCount: 0,
         boss: false,
         shieldHits: 0,
         shivering: false,
@@ -3358,6 +3426,7 @@
       };
 
       const portals = [];
+      const flightGhosts = [];
       const trailParticles = [];
       const ripples = [];
       const shards = [];
@@ -3373,6 +3442,7 @@
       let disguiseTriggered = false;
       let yesClickLockUntil = 0;
       let yesUnlockTimer = null;
+      let flightCycleTimer = null;
       let notifTimer = null;
       let stickerTimers = [];
       let scratchRevealed = false;
@@ -3759,7 +3829,85 @@
       }
 
       function stripModeClasses() {
-        btnNo.classList.remove('tiny-mode', 'real-cue', 'winged', 'ghost', 'boss', 'shiver', 'disguised', 'taped');
+        btnNo.classList.remove('tiny-mode', 'real-cue', 'winged', 'turbo-fly', 'tired', 'ghost', 'boss', 'shiver', 'disguised', 'taped');
+        btnNo.style.removeProperty('--fly-rot');
+      }
+
+      function stopFlightCycle() {
+        clearTimeout(flightCycleTimer);
+        flightCycleTimer = null;
+        noPos.turbo = false;
+        noPos.tired = false;
+        btnNo.classList.remove('turbo-fly', 'tired');
+        btnNo.style.removeProperty('--fly-rot');
+      }
+
+      function enterTiredPhase() {
+        clearTimeout(flightCycleTimer);
+        if (won || inCutscene || currentStage !== 5) return;
+        noPos.turbo = false;
+        noPos.tired = true;
+        noPos.vx *= 0.08;
+        noPos.vy *= 0.08;
+        btnNo.classList.remove('turbo-fly');
+        btnNo.classList.add('tired');
+        btnNo.style.removeProperty('--fly-rot');
+        noLabel.textContent = 'Hộc… mệt quá 😮‍💨💦';
+        playTiredPuffSound();
+        vibrate(25);
+        showBubble('Hộc… hộc… bay nhanh quá hết hơi rồi, nghỉ xíu đã… 😮‍💨💦', noPos.x, noPos.y, 2300);
+        statusLine.textContent = '😮‍💨 Đệ Boss MỆT LỬ RỒI! Tranh thủ bấm ngay lúc nó đang thở dốc đi!! 🎯';
+
+        const restMs = Math.min(3600, 2600 + noPos.flightCycleCount * 250);
+        noPos.flightCycleCount += 1;
+        flightCycleTimer = setTimeout(enterTurboPhase, restMs);
+      }
+
+      function enterTurboPhase() {
+        clearTimeout(flightCycleTimer);
+        if (won || inCutscene || currentStage !== 5) return;
+        noPos.flying = true;
+        noPos.turbo = true;
+        noPos.tired = false;
+        btnNo.classList.add('winged', 'turbo-fly');
+        btnNo.classList.remove('tired');
+        noLabel.textContent = 'Bay siêu tốc 💨🦋';
+
+        const sp = isMobile ? 540 : 660;
+        const ang = (Math.random() < 0.5 ? 0.55 : -0.55) + (Math.random() - 0.5) * 0.45;
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        noPos.vx = Math.cos(ang) * sp * dir;
+        noPos.vy = Math.sin(ang) * sp;
+
+        playTurboBoostSound();
+        spawnBurst(noPos.x, noPos.y, ['#fde047', '#38bdf8', '#fb7185'], 14, '💨');
+
+        if (noPos.flightCycleCount === 0) {
+          setTimeout(() => {
+            if (!inCutscene && !won && noPos.turbo) {
+              showFakeNotif({
+                icon: '💬',
+                type: 'blue',
+                app: 'Tin nhắn mới • Thế Duyệt',
+                time: 'bây giờ',
+                text: 'Đố em bấm được đệ anh lúc đang bật tăng tốc đó 😜💨',
+                duration: 4000,
+              });
+            }
+          }, 420);
+        } else {
+          showBubble('Khỏe lại rồi, bật tăng tốc bay tiếp!! 💨🦋', noPos.x, noPos.y, 2000);
+        }
+
+        statusLine.textContent = '💨 Đệ Boss đang BAY SIÊU TỐC! Chờ nó hết hơi mệt lử là bấm ngay!';
+        const flyMs = noPos.flightCycleCount === 0 ? 3400 : 2900;
+        flightCycleTimer = setTimeout(enterTiredPhase, flyMs);
+      }
+
+      function startTurboFlightCycle() {
+        stopFlightCycle();
+        noPos.flightCycleCount = 0;
+        enterTurboPhase();
       }
 
       function triggerNoEvolution(e) {
@@ -3827,6 +3975,7 @@
         vibrate([45]);
         yesClickLockUntil = Math.max(yesClickLockUntil, performance.now() + 380);
         dodges += 1;
+        if (dodges !== 6) stopFlightCycle();
         const nextHp = HP_SEQUENCE[Math.min(dodges, HP_SEQUENCE.length - 1)];
         updateHpHud(nextHp, true);
         updateYesPower();
@@ -3912,7 +4061,7 @@
                 type: 'blue',
                 app: 'Tin nhắn mới • Thế Duyệt',
                 time: 'bây giờ',
-                text: 'Ê bấm mạnh tay quá rồi đó Hà ơi, tha cho con Boss đi 😭',
+                text: 'Ê bấm nhanh tay dữ vậy Hà ơi, đệ anh mới khởi động nhẹ thôi đó 😈',
               });
             }
           }, 480);
@@ -3940,22 +4089,17 @@
             line1: 'Hự… mất hơn nửa cây máu rồi!! Chóng mặt quá đi mất!! 😵‍💫',
             kicker2: '🧋 CHIÊU HỐI LỘ TRÀ SỮA',
             pose2: 'bribe',
-            line2: 'Thôi đừng đánh nữa mà… anh hối lộ 1 ly trà sữa full topping, fullll topppinggg đó 🥺🧋',
+            line2: 'Khoan!! Sếp Duyệt nhắn hối lộ em 1 ly trà sữa full topping, fullll topppinggg nè, chốt kèo đi 🧋😎',
             beat2Ms: 5400,
             popEmoji: '🧋 Full topping luôn!',
           }, () => {
-            showStageBanner('ĐỒ HƯ THÂN CẤP ĐỘ 5 • MỌC CÁNH 🦋');
-            noPos.flying = true;
-            btnNo.classList.add('winged');
-            noLabel.textContent = 'Bay luôn 🦋';
+            showStageBanner('ĐỒ HƯ THÂN CẤP ĐỘ 5 • MỌC CÁNH SIÊU TỐC 🦋');
             noPos.x = dest.x;
             noPos.y = dest.y;
             noPos.targetX = dest.x;
             noPos.targetY = dest.y;
-            noPos.vx = 230;
-            noPos.vy = -170;
-            statusLine.textContent = `Boss còn ${nextHp} HP — phải chạy chạy thôi! 🦋`;
-            spawnStickerRain(['🧋 Trà sữa nè!', '😭 Tha anh đi!', '🏳️ Đầu hàng!', '🧋 Full topping!', '🥺 Đừng bấm!'], isMobile ? 7 : 9);
+            startTurboFlightCycle();
+            spawnStickerRain(['🧋 Trà sữa nè!', '💨 Bay siêu tốc!', '😜 Đố bắt được!', '🧋 Full topping!', '🦋 Vèo vèo!'], isMobile ? 7 : 9);
           });
         } else if (dodges === 7) {
           stripModeClasses();
@@ -4069,7 +4213,7 @@
               spawnBurst(noPos.x, noPos.y, ['#38bdf8', '#facc15', '#ec4899'], 28, '💙');
               showBubble('Ủa sao biến thành nút Zalo luôn rồi? 🎭');
             });
-            statusLine.textContent = 'Quái Vật hết máu & tự hóa trang thành nút làm huề luôn! 🎭💙';
+            statusLine.textContent = 'Đệ Boss hết máu & tự hóa trang thành nút làm huề luôn! 🎭💙';
           });
         }
       }
@@ -4255,6 +4399,7 @@
         if (won || inCutscene) return;
         won = true;
         stopBgm();
+        stopFlightCycle();
         clearStickers();
         hideFakeNotif();
         ensureAudio();
@@ -4613,7 +4758,7 @@
 
         g.fillStyle = '#ffffff';
         g.font = '800 28px "Be Vietnam Pro", system-ui, sans-serif';
-        g.fillText('🎭 Đã chinh phục Quái Vật Duyệt & chốt kèo Zalo!', 450, 822);
+        g.fillText('🎭 Đã hạ gục Đệ Ruột Thế Duyệt & chốt kèo Zalo!', 450, 822);
 
         g.fillStyle = '#fde047';
         g.font = '900 26px "Be Vietnam Pro", system-ui, sans-serif';
@@ -4671,6 +4816,7 @@
         clearTimeout(yesUnlockTimer);
         yesUnlockTimer = null;
         yesClickLockUntil = 0;
+        stopFlightCycle();
         clearStickers();
         hideFakeNotif();
         scratchRevealed = false;
@@ -4684,6 +4830,7 @@
         startTime = performance.now();
         shards.length = 0;
         portals.length = 0;
+        flightGhosts.length = 0;
         fireworks.length = 0;
         confetti.length = 0;
         electricArcs.length = 0;
@@ -4711,6 +4858,9 @@
         statusLine.textContent = 'Em dám bấm "Không cho đâu" xem 👀';
 
         noPos.flying = false;
+        noPos.turbo = false;
+        noPos.tired = false;
+        noPos.flightCycleCount = 0;
         noPos.boss = false;
         noPos.shieldHits = 0;
         noPos.shivering = false;
@@ -4811,41 +4961,142 @@
         if (!won && !inCutscene) {
           const b = getSafeBounds();
           if (noPos.flying && !noPos.warping) {
-            if (pointerActive) {
-              const dx = noPos.x - pointerX;
-              const dy = noPos.y - pointerY;
-              const d = Math.hypot(dx, dy);
-              if (d < 160 && d > 1) {
-                const push = ((160 - d) / 160) * (noPos.boss ? 840 : 620);
-                noPos.vx += (dx / d) * push * dt;
-                noPos.vy += (dy / d) * push * dt;
+            if (noPos.tired) {
+              noPos.vx *= 0.88;
+              noPos.vy *= 0.88;
+              noPos.x += noPos.vx * dt;
+              noPos.y += noPos.vy * dt + Math.sin(now * 0.01) * 0.25;
+              if (noPos.x < b.minX) noPos.x = b.minX;
+              if (noPos.x > b.maxX) noPos.x = b.maxX;
+              if (noPos.y < b.minY) noPos.y = b.minY;
+              if (noPos.y > b.maxY) noPos.y = b.maxY;
+
+              if (Math.random() < 0.14) {
+                trailParticles.push({
+                  x: noPos.x + (Math.random() - 0.5) * 44,
+                  y: noPos.y - 8 + (Math.random() - 0.5) * 12,
+                  vx: (Math.random() - 0.5) * 0.8,
+                  vy: -0.9 - Math.random() * 0.7,
+                  r: 3,
+                  life: 1,
+                  decay: 0.025,
+                  emoji: Math.random() < 0.6 ? '💦' : '😮‍💨',
+                });
               }
-            }
-            const maxSp = noPos.boss ? 345 : 260;
-            const curSp = Math.hypot(noPos.vx, noPos.vy);
-            if (curSp > maxSp) {
-              noPos.vx = (noPos.vx / curSp) * maxSp;
-              noPos.vy = (noPos.vy / curSp) * maxSp;
-            }
-            noPos.x += noPos.vx * dt;
-            noPos.y += noPos.vy * dt;
 
-            if (noPos.x < b.minX) { noPos.x = b.minX; noPos.vx = Math.abs(noPos.vx); }
-            if (noPos.x > b.maxX) { noPos.x = b.maxX; noPos.vx = -Math.abs(noPos.vx); }
-            if (noPos.y < b.minY) { noPos.y = b.minY; noPos.vy = Math.abs(noPos.vy); }
-            if (noPos.y > b.maxY) { noPos.y = b.maxY; noPos.vy = -Math.abs(noPos.vy); }
+              const ringPulse = 1 + 0.08 * Math.sin(now * 0.012);
+              ctx.save();
+              ctx.translate(noPos.x, noPos.y);
+              ctx.rotate(now * 0.003);
+              ctx.strokeStyle = 'rgba(34, 197, 94, 0.85)';
+              ctx.lineWidth = 2.6;
+              ctx.setLineDash([10, 7]);
+              ctx.beginPath();
+              ctx.ellipse(0, 0, (cachedLayout.noHalfW + 18) * ringPulse, (cachedLayout.noHalfH + 14) * ringPulse, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.restore();
+            } else if (noPos.turbo) {
+              if (pointerActive) {
+                const dx = noPos.x - pointerX;
+                const dy = noPos.y - pointerY;
+                const d = Math.hypot(dx, dy);
+                if (d < 185 && d > 1) {
+                  const push = ((185 - d) / 185) * 1450;
+                  noPos.vx += (dx / d) * push * dt;
+                  noPos.vy += (dy / d) * push * dt;
+                }
+              }
+              const weave = Math.sin(now * 0.014) * 320 * dt;
+              noPos.vy += weave;
 
-            if (btnNo.classList.contains('ghost') && Math.random() < 0.35) {
-              trailParticles.push({
-                x: noPos.x + (Math.random() - 0.5) * 26,
-                y: noPos.y + (Math.random() - 0.5) * 14,
-                vx: (Math.random() - 0.5) * 0.8,
-                vy: -0.9 - Math.random(),
-                r: 2.5 + Math.random() * 2.5,
-                life: 1,
-                decay: 0.032,
-                color: '#a78bfa',
-              });
+              const minSp = isMobile ? 430 : 480;
+              const maxSp = isMobile ? 580 : 700;
+              let curSp = Math.hypot(noPos.vx, noPos.vy);
+              if (curSp < 1) { noPos.vx = minSp; noPos.vy = -140; curSp = minSp; }
+              if (curSp < minSp) {
+                noPos.vx = (noPos.vx / curSp) * minSp;
+                noPos.vy = (noPos.vy / curSp) * minSp;
+              } else if (curSp > maxSp) {
+                noPos.vx = (noPos.vx / curSp) * maxSp;
+                noPos.vy = (noPos.vy / curSp) * maxSp;
+              }
+              noPos.x += noPos.vx * dt;
+              noPos.y += noPos.vy * dt;
+
+              let bounced = false;
+              if (noPos.x < b.minX) { noPos.x = b.minX; noPos.vx = Math.abs(noPos.vx); bounced = true; }
+              if (noPos.x > b.maxX) { noPos.x = b.maxX; noPos.vx = -Math.abs(noPos.vx); bounced = true; }
+              if (noPos.y < b.minY) { noPos.y = b.minY; noPos.vy = Math.abs(noPos.vy); bounced = true; }
+              if (noPos.y > b.maxY) { noPos.y = b.maxY; noPos.vy = -Math.abs(noPos.vy); bounced = true; }
+              if (bounced) {
+                ripples.push({ x: noPos.x, y: noPos.y, r: 6, maxR: 48, alpha: 0.75, color: '#38bdf8' });
+                spawnBurst(noPos.x, noPos.y, ['#fde047', '#38bdf8', '#ffffff'], 5);
+              }
+
+              const tilt = Math.max(-14, Math.min(14, (noPos.vx / 600) * 14));
+              btnNo.style.setProperty('--fly-rot', `${tilt.toFixed(1)}deg`);
+
+              if (flightGhosts.length < 14 && Math.random() < 0.72) {
+                flightGhosts.push({
+                  x: noPos.x,
+                  y: noPos.y,
+                  w: cachedLayout.noHalfW * 2,
+                  h: cachedLayout.noHalfH * 2,
+                  rot: (tilt * Math.PI) / 180,
+                  alpha: 0.44,
+                  color: Math.random() < 0.5 ? '#38bdf8' : '#fde047',
+                });
+              }
+
+              if (Math.random() < 0.75) {
+                trailParticles.push({
+                  x: noPos.x + (Math.random() - 0.5) * 28,
+                  y: noPos.y + (Math.random() - 0.5) * 16,
+                  vx: -noPos.vx * 0.004 + (Math.random() - 0.5) * 0.8,
+                  vy: -noPos.vy * 0.004 + (Math.random() - 0.5) * 0.8,
+                  r: 2.2 + Math.random() * 2.2,
+                  life: 1,
+                  decay: 0.055,
+                  color: Math.random() < 0.5 ? '#fde047' : '#fb7185',
+                });
+              }
+            } else {
+              if (pointerActive) {
+                const dx = noPos.x - pointerX;
+                const dy = noPos.y - pointerY;
+                const d = Math.hypot(dx, dy);
+                if (d < 160 && d > 1) {
+                  const push = ((160 - d) / 160) * (noPos.boss ? 840 : 620);
+                  noPos.vx += (dx / d) * push * dt;
+                  noPos.vy += (dy / d) * push * dt;
+                }
+              }
+              const maxSp = noPos.boss ? 345 : 260;
+              const curSp = Math.hypot(noPos.vx, noPos.vy);
+              if (curSp > maxSp) {
+                noPos.vx = (noPos.vx / curSp) * maxSp;
+                noPos.vy = (noPos.vy / curSp) * maxSp;
+              }
+              noPos.x += noPos.vx * dt;
+              noPos.y += noPos.vy * dt;
+
+              if (noPos.x < b.minX) { noPos.x = b.minX; noPos.vx = Math.abs(noPos.vx); }
+              if (noPos.x > b.maxX) { noPos.x = b.maxX; noPos.vx = -Math.abs(noPos.vx); }
+              if (noPos.y < b.minY) { noPos.y = b.minY; noPos.vy = Math.abs(noPos.vy); }
+              if (noPos.y > b.maxY) { noPos.y = b.maxY; noPos.vy = -Math.abs(noPos.vy); }
+
+              if (btnNo.classList.contains('ghost') && Math.random() < 0.35) {
+                trailParticles.push({
+                  x: noPos.x + (Math.random() - 0.5) * 26,
+                  y: noPos.y + (Math.random() - 0.5) * 14,
+                  vx: (Math.random() - 0.5) * 0.8,
+                  vy: -0.9 - Math.random(),
+                  r: 2.5 + Math.random() * 2.5,
+                  life: 1,
+                  decay: 0.032,
+                  color: '#a78bfa',
+                });
+              }
             }
           } else if (!noPos.warping) {
             const ease = noPos.shivering ? 7 : 16;
@@ -5118,6 +5369,25 @@
           ctx.stroke();
           ctx.restore();
         }
+
+        // Turbo Flight Sonic Afterimages
+        for (let i = flightGhosts.length - 1; i >= 0; i--) {
+          const fg = flightGhosts[i];
+          fg.alpha -= dt * 2.1;
+          if (fg.alpha <= 0) {
+            flightGhosts.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.translate(fg.x, fg.y);
+          ctx.rotate(fg.rot);
+          ctx.globalAlpha = Math.max(0, fg.alpha);
+          drawRoundRect(ctx, -fg.w / 2, -fg.h / 2, fg.w, fg.h, fg.h / 2);
+          ctx.fillStyle = fg.color;
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
 
         // Ripples
         for (let i = ripples.length - 1; i >= 0; i--) {
