@@ -32,6 +32,8 @@
     body {
       width: 100%;
       height: 100%;
+      min-height: 100vh;
+      min-height: 100lvh;
       overflow: hidden;
       background: #02040d;
       color: #f8fafc;
@@ -44,9 +46,13 @@
 
     #world {
       position: fixed;
-      inset: 0;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       width: 100%;
       height: 100%;
+      min-height: 100lvh;
       overflow: hidden;
       background: #02040d;
       touch-action: none;
@@ -89,6 +95,66 @@
 
     #touch-hint.visible {
       opacity: 1;
+    }
+
+    #wish-hud {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(16px, env(safe-area-inset-right));
+      z-index: 16;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(6, 10, 26, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      opacity: 0;
+      transition: opacity 0.6s ease;
+    }
+
+    #wish-hud.visible {
+      opacity: 0.92;
+    }
+
+    .wish-pip {
+      font-size: 13px;
+      line-height: 1;
+      color: rgba(255, 255, 255, 0.28);
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.3s ease, text-shadow 0.3s ease;
+    }
+
+    .wish-pip.lit {
+      color: #fde047;
+      transform: scale(1.22);
+      text-shadow: 0 0 10px rgba(253, 224, 71, 0.92), 0 0 18px rgba(56, 189, 248, 0.65);
+    }
+
+    #slowmo-badge {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      z-index: 16;
+      pointer-events: none;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(8, 18, 42, 0.52);
+      border: 1px solid rgba(147, 197, 253, 0.38);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #bae6fd;
+      letter-spacing: 0.02em;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #slowmo-badge.visible {
+      opacity: 0.96;
+      transform: translateY(0);
     }
 
     #gate {
@@ -215,6 +281,14 @@
   <div id="world">
     <canvas id="stage-canvas"></canvas>
     <div id="touch-hint"></div>
+    <div id="wish-hud" aria-hidden="true">
+      <span class="wish-pip">✧</span>
+      <span class="wish-pip">✧</span>
+      <span class="wish-pip">✧</span>
+      <span class="wish-pip">✧</span>
+      <span class="wish-pip">✧</span>
+    </div>
+    <div id="slowmo-badge">❄ Ngưng đọng thời gian 360°</div>
     <audio id="bgm" src="assets/bgm.m4a" loop playsinline preload="auto"></audio>
 
     <div id="gate">
@@ -225,7 +299,7 @@
         <button type="button" id="btn-skip-rotate">Hoặc xem luôn màn dọc</button>
       </div>
       <div id="gate-ready" class="gate-hidden">
-        <p class="gate-hint">Mở loa nhẹ, chạm để bước vào — chạm, vuốt hoặc giữ tay để tương tác cùng ngân hà ✨</p>
+        <p class="gate-hint">Mở loa nhẹ để bước vào ngân hà — chạm bắt sao, vuốt vẽ 3D hoặc giữ 2 ngón ngưng đọng thời gian ✨</p>
         <button type="button" id="btn-start">Chạm để bắt đầu ✨</button>
       </div>
     </div>
@@ -241,6 +315,9 @@
     const world = document.getElementById('world');
     const canvas = document.getElementById('stage-canvas');
     const touchHintEl = document.getElementById('touch-hint');
+    const wishHudEl = document.getElementById('wish-hud');
+    const wishPips = wishHudEl ? Array.from(wishHudEl.querySelectorAll('.wish-pip')) : [];
+    const slowmoBadgeEl = document.getElementById('slowmo-badge');
     const bgm = document.getElementById('bgm');
     const gate = document.getElementById('gate');
     const gateRotate = document.getElementById('gate-rotate');
@@ -254,10 +331,10 @@
     let started = false;
 
     function getViewportSize() {
-      const vv = window.visualViewport;
+      const rect = world.getBoundingClientRect();
       return {
-        w: Math.max(1, Math.round(vv ? vv.width : window.innerWidth)),
-        h: Math.max(1, Math.round(vv ? vv.height : window.innerHeight)),
+        w: Math.max(1, Math.ceil(Math.max(rect.width, window.innerWidth, document.documentElement.clientWidth || 0))),
+        h: Math.max(1, Math.ceil(Math.max(rect.height, window.innerHeight, document.documentElement.clientHeight || 0))),
       };
     }
 
@@ -305,12 +382,15 @@
     let hintTimer = null;
     let hintDismissed = false;
 
-    function showTouchHintOnce() {
-      if (hintDismissed || !touchHintEl) return;
-      touchHintEl.textContent = 'Chạm gợn sao · Vuốt vẽ ngân hà · Giữ tay tụ sáng ✨';
+    function showTouchHintOnce(customMsg, durationMs = 4000, force = false) {
+      if ((!force && hintDismissed) || !touchHintEl) return;
+      touchHintEl.textContent = customMsg || 'Chạm bắt sao · Vuốt vẽ 3D · 2 ngón zoom & ngưng đọng ✨';
       touchHintEl.classList.add('visible');
       if (hintTimer) clearTimeout(hintTimer);
-      hintTimer = setTimeout(hideTouchHint, 3800);
+      hintTimer = setTimeout(() => {
+        if (!customMsg) hintDismissed = true;
+        if (touchHintEl) touchHintEl.classList.remove('visible');
+      }, durationMs);
     }
 
     function hideTouchHint() {
@@ -334,11 +414,9 @@
     // 60FPS RENDERER, HALF-RES BLOOM & SMOOTH ZERO-GRID TRIG NEBULA SKY
     // =========================================================================
     const initSize = getViewportSize();
-    world.style.width = initSize.w + 'px';
-    world.style.height = initSize.h + 'px';
 
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5));
     renderer.setSize(initSize.w, initSize.h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -346,11 +424,10 @@
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(50, initSize.w / initSize.h, 0.1, 220);
 
-    const initBloomScale = isMobile ? 3 : 2;
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, Math.floor(initSize.w / initBloomScale)), Math.max(1, Math.floor(initSize.h / initBloomScale))),
+      new THREE.Vector2(Math.max(1, Math.floor(initSize.w / 2)), Math.max(1, Math.floor(initSize.h / 2))),
       0.52,
       0.52,
       0.38
@@ -1517,7 +1594,7 @@
       uRippleOrigin: { value: new THREE.Vector3(0, 0, 0) },
       uRippleRadius: { value: 0 },
       uRippleAmp: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5) },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5) },
     };
 
     const particleMat = new THREE.ShaderMaterial({
@@ -2037,15 +2114,55 @@
       }
     }
 
-    const USER_LANTERN_MAX = 16;
+    // Sculpted Glowing 3D Paper Sky Lantern Texture (warm dome + crisp golden rim + incandescent flame core)
+    const lanternCanvas = document.createElement('canvas');
+    lanternCanvas.width = 128; lanternCanvas.height = 128;
+    const lCtx = lanternCanvas.getContext('2d');
+    const lHalo = lCtx.createRadialGradient(64, 68, 6, 64, 64, 60);
+    lHalo.addColorStop(0.0, 'rgba(255, 232, 160, 0.55)');
+    lHalo.addColorStop(0.45, 'rgba(255, 165, 65, 0.24)');
+    lHalo.addColorStop(1.0, 'rgba(255, 130, 30, 0)');
+    lCtx.fillStyle = lHalo;
+    lCtx.fillRect(0, 0, 128, 128);
+
+    lCtx.beginPath();
+    lCtx.moveTo(42, 86);
+    lCtx.quadraticCurveTo(32, 46, 48, 28);
+    lCtx.quadraticCurveTo(64, 18, 80, 28);
+    lCtx.quadraticCurveTo(96, 46, 86, 86);
+    lCtx.closePath();
+    const bodyGrad = lCtx.createLinearGradient(64, 22, 64, 88);
+    bodyGrad.addColorStop(0.0, 'rgba(255, 140, 42, 0.92)');
+    bodyGrad.addColorStop(0.55, 'rgba(255, 198, 92, 0.96)');
+    bodyGrad.addColorStop(1.0, 'rgba(255, 244, 190, 1.0)');
+    lCtx.fillStyle = bodyGrad;
+    lCtx.fill();
+
+    lCtx.strokeStyle = 'rgba(255, 228, 150, 0.85)';
+    lCtx.lineWidth = 2.0;
+    lCtx.beginPath();
+    lCtx.ellipse(64, 86, 21, 5.5, 0, 0, Math.PI * 2);
+    lCtx.stroke();
+
+    const flameGrad = lCtx.createRadialGradient(64, 84, 0, 64, 82, 18);
+    flameGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    flameGrad.addColorStop(0.45, 'rgba(255, 240, 165, 0.92)');
+    flameGrad.addColorStop(1.0, 'rgba(255, 180, 60, 0)');
+    lCtx.fillStyle = flameGrad;
+    lCtx.beginPath();
+    lCtx.arc(64, 82, 18, 0, Math.PI * 2);
+    lCtx.fill();
+    const lanternTex = new THREE.CanvasTexture(lanternCanvas);
+
+    const USER_LANTERN_MAX = 20;
     const userLanterns = [];
     for (let i = 0; i < USER_LANTERN_MAX; i++) {
       const mat = new THREE.SpriteMaterial({
-        map: meteorTex, color: 0xffc864, blending: THREE.AdditiveBlending,
+        map: lanternTex, color: 0xffffff, blending: THREE.AdditiveBlending,
         transparent: true, depthWrite: false, opacity: 0,
       });
       const sp = new THREE.Sprite(mat);
-      sp.scale.set(0.75, 0.95, 1);
+      sp.scale.set(0.95, 1.25, 1);
       sp.position.set(0, 9999, 0);
       scene.add(sp);
       userLanterns.push({ sprite: sp, mat, life: 0, maxLife: 9.0, phase: i * 1.1, vx: 0, vz: 0 });
@@ -2059,7 +2176,7 @@
       slot.life = slot.maxLife;
       slot.vx = (Math.random() - 0.5) * 0.25;
       slot.vz = (Math.random() - 0.5) * 0.25;
-      slot.mat.opacity = 0.95;
+      slot.mat.opacity = 0.98;
     }
 
     function stepUserLanterns(dt, elapsedSec) {
@@ -2078,8 +2195,393 @@
         l.sprite.position.z += (l.vz + Math.cos(elapsedSec * 0.8 + l.phase) * 0.20) * dt;
         const fadeIn = Math.min(1, age / 0.6);
         const fadeOut = Math.min(1, l.life / 2.0);
-        l.mat.opacity = fadeIn * fadeOut * 0.92;
+        l.mat.opacity = fadeIn * fadeOut * 0.96;
       }
+    }
+
+    // Expanding Mirror-Lake Water Ripple Rings (Chapters 3 Lotus & 7 Stag)
+    const LAKE_RIPPLE_MAX = 5;
+    const lakeRipples = [];
+    const lakeRingGeo = new THREE.RingGeometry(0.84, 1.0, 48);
+    for (let i = 0; i < LAKE_RIPPLE_MAX; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x7dd3fc, side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
+      });
+      const mesh = new THREE.Mesh(lakeRingGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(0, 9999, 0);
+      scene.add(mesh);
+      lakeRipples.push({ mesh, mat, age: 0, maxAge: 1.85, active: false });
+    }
+    let lakeRippleCursor = 0;
+
+    function spawnLakeRipple(x, z) {
+      const r = lakeRipples[lakeRippleCursor];
+      lakeRippleCursor = (lakeRippleCursor + 1) % LAKE_RIPPLE_MAX;
+      r.active = true;
+      r.age = 0;
+      r.mesh.position.set(x, -2.05, z);
+      r.mesh.scale.setScalar(0.25);
+      r.mat.opacity = 0.82;
+    }
+
+    function stepLakeRipples(dt) {
+      for (let i = 0; i < LAKE_RIPPLE_MAX; i++) {
+        const r = lakeRipples[i];
+        if (!r.active) continue;
+        r.age += dt;
+        const p = r.age / r.maxAge;
+        if (p >= 1) {
+          r.active = false;
+          r.mat.opacity = 0;
+          r.mesh.position.y = 9999;
+          continue;
+        }
+        const sc = THREE.MathUtils.lerp(0.25, 6.8, 1 - Math.pow(1 - p, 1.8));
+        r.mesh.scale.setScalar(sc);
+        r.mat.opacity = Math.pow(1 - p, 1.65) * 0.78;
+      }
+    }
+
+    // Persistent 3D Constellation Sketch Ribbon (finger draw floats 3D for 4.6s)
+    const RIBBON_MAX = 160;
+    const ribbonPos = new Float32Array(RIBBON_MAX * 3);
+    const ribbonCol = new Float32Array(RIBBON_MAX * 3);
+    const ribbonBaseCol = new Float32Array(RIBBON_MAX * 3);
+    const ribbonLife = new Float32Array(RIBBON_MAX);
+    const ribbonPrev = new Int16Array(RIBBON_MAX).fill(-1);
+    const ribbonSegPos = new Float32Array(RIBBON_MAX * 6);
+    const ribbonSegCol = new Float32Array(RIBBON_MAX * 6);
+    let ribbonCursor = 0;
+    let lastRibbonIdx = -1;
+
+    for (let i = 0; i < RIBBON_MAX; i++) ribbonPos[i * 3 + 1] = 9999;
+    const ribbonPtsGeo = new THREE.BufferGeometry();
+    ribbonPtsGeo.setAttribute('position', new THREE.BufferAttribute(ribbonPos, 3));
+    ribbonPtsGeo.setAttribute('color', new THREE.BufferAttribute(ribbonCol, 3));
+    const ribbonPtsMat = new THREE.PointsMaterial({
+      size: 0.36, map: meteorTex, vertexColors: true,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.96,
+    });
+    const ribbonPoints = new THREE.Points(ribbonPtsGeo, ribbonPtsMat);
+    ribbonPoints.frustumCulled = false;
+    scene.add(ribbonPoints);
+
+    const ribbonLineGeo = new THREE.BufferGeometry();
+    ribbonLineGeo.setAttribute('position', new THREE.BufferAttribute(ribbonSegPos, 3));
+    ribbonLineGeo.setAttribute('color', new THREE.BufferAttribute(ribbonSegCol, 3));
+    const ribbonLineMat = new THREE.LineBasicMaterial({
+      vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.72,
+    });
+    const ribbonLines = new THREE.LineSegments(ribbonLineGeo, ribbonLineMat);
+    ribbonLines.frustumCulled = false;
+    scene.add(ribbonLines);
+
+    function addRibbonPoint(pt, isNewStroke) {
+      const idx = ribbonCursor;
+      ribbonCursor = (ribbonCursor + 1) % RIBBON_MAX;
+      for (let i = 0; i < RIBBON_MAX; i++) {
+        if (ribbonPrev[i] === idx) ribbonPrev[i] = -1;
+      }
+      ribbonPos[idx * 3] = pt.x;
+      ribbonPos[idx * 3 + 1] = pt.y;
+      ribbonPos[idx * 3 + 2] = pt.z;
+      const c = FX_PALETTE[idx % FX_PALETTE.length];
+      ribbonBaseCol[idx * 3] = c[0]; ribbonBaseCol[idx * 3 + 1] = c[1]; ribbonBaseCol[idx * 3 + 2] = c[2];
+      ribbonCol[idx * 3] = c[0]; ribbonCol[idx * 3 + 1] = c[1]; ribbonCol[idx * 3 + 2] = c[2];
+      ribbonLife[idx] = 4.6;
+      ribbonPrev[idx] = (!isNewStroke && lastRibbonIdx >= 0 && ribbonLife[lastRibbonIdx] > 0) ? lastRibbonIdx : -1;
+      lastRibbonIdx = idx;
+      ribbonPtsGeo.attributes.position.needsUpdate = true;
+      ribbonPtsGeo.attributes.color.needsUpdate = true;
+      return idx;
+    }
+
+    function stepRibbon(dt) {
+      let dirty = false;
+      for (let i = 0; i < RIBBON_MAX; i++) {
+        if (ribbonLife[i] <= 0) continue;
+        dirty = true;
+        ribbonLife[i] -= dt;
+        if (ribbonLife[i] <= 0) {
+          ribbonLife[i] = 0;
+          ribbonPos[i * 3 + 1] = 9999;
+          ribbonCol[i * 3] = 0; ribbonCol[i * 3 + 1] = 0; ribbonCol[i * 3 + 2] = 0;
+          continue;
+        }
+        if (ribbonLife[i] < 2.0) {
+          ribbonPos[i * 3 + 1] += 0.09 * dt;
+        }
+        const alpha = Math.min(1, ribbonLife[i] / 2.0);
+        ribbonCol[i * 3]     = ribbonBaseCol[i * 3] * alpha;
+        ribbonCol[i * 3 + 1] = ribbonBaseCol[i * 3 + 1] * alpha;
+        ribbonCol[i * 3 + 2] = ribbonBaseCol[i * 3 + 2] * alpha;
+      }
+      if (!dirty) return;
+      for (let i = 0; i < RIBBON_MAX; i++) {
+        const p = ribbonPrev[i];
+        const o = i * 6;
+        if (p >= 0 && ribbonLife[i] > 0 && ribbonLife[p] > 0) {
+          ribbonSegPos[o]     = ribbonPos[p * 3];     ribbonSegPos[o + 1] = ribbonPos[p * 3 + 1]; ribbonSegPos[o + 2] = ribbonPos[p * 3 + 2];
+          ribbonSegPos[o + 3] = ribbonPos[i * 3];     ribbonSegPos[o + 4] = ribbonPos[i * 3 + 1]; ribbonSegPos[o + 5] = ribbonPos[i * 3 + 2];
+          ribbonSegCol[o]     = ribbonCol[p * 3];     ribbonSegCol[o + 1] = ribbonCol[p * 3 + 1]; ribbonSegCol[o + 2] = ribbonCol[p * 3 + 2];
+          ribbonSegCol[o + 3] = ribbonCol[i * 3];     ribbonSegCol[o + 4] = ribbonCol[i * 3 + 1]; ribbonSegCol[o + 5] = ribbonCol[i * 3 + 2];
+        } else {
+          ribbonSegPos[o] = 0; ribbonSegPos[o + 1] = 0; ribbonSegPos[o + 2] = 0;
+          ribbonSegPos[o + 3] = 0; ribbonSegPos[o + 4] = 0; ribbonSegPos[o + 5] = 0;
+          ribbonSegCol[o] = 0; ribbonSegCol[o + 1] = 0; ribbonSegCol[o + 2] = 0;
+          ribbonSegCol[o + 3] = 0; ribbonSegCol[o + 4] = 0; ribbonSegCol[o + 5] = 0;
+        }
+      }
+      ribbonPtsGeo.attributes.position.needsUpdate = true;
+      ribbonPtsGeo.attributes.color.needsUpdate = true;
+      ribbonLineGeo.attributes.position.needsUpdate = true;
+      ribbonLineGeo.attributes.color.needsUpdate = true;
+    }
+
+    // 2-Finger Dual-Pole Starlight Energy Arc (ARC_N = 28 vertices)
+    const ARC_N = 28;
+    const arcPos = new Float32Array(ARC_N * 3);
+    const arcCol = new Float32Array(ARC_N * 3);
+    const arcGeo = new THREE.BufferGeometry();
+    arcGeo.setAttribute('position', new THREE.BufferAttribute(arcPos, 3));
+    arcGeo.setAttribute('color', new THREE.BufferAttribute(arcCol, 3));
+    const arcGroup = new THREE.Group();
+    arcGroup.visible = false;
+    arcGroup.add(new THREE.Line(arcGeo, new THREE.LineBasicMaterial({
+      vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9,
+    })));
+    arcGroup.add(new THREE.Points(arcGeo, new THREE.PointsMaterial({
+      size: 0.34, map: meteorTex, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.95,
+    })));
+    scene.add(arcGroup);
+
+    const arcP1 = new THREE.Vector3();
+    const arcP2 = new THREE.Vector3();
+    const arcDiff = new THREE.Vector3();
+    const arcPerp = new THREE.Vector3();
+
+    function updateDualFingerArc(elapsedSec, camFwdDir) {
+      arcDiff.subVectors(arcP2, arcP1);
+      arcPerp.crossVectors(arcDiff, camFwdDir).normalize();
+      for (let i = 0; i < ARC_N; i++) {
+        const u = i / (ARC_N - 1);
+        const env = Math.sin(u * Math.PI);
+        const wave = (Math.sin(u * 14.0 - elapsedSec * 15.0) * 0.24 + Math.cos(u * 23.0 + elapsedSec * 19.0) * 0.12) * env;
+        arcPos[i * 3]     = THREE.MathUtils.lerp(arcP1.x, arcP2.x, u) + arcPerp.x * wave;
+        arcPos[i * 3 + 1] = THREE.MathUtils.lerp(arcP1.y, arcP2.y, u) + arcPerp.y * wave;
+        arcPos[i * 3 + 2] = THREE.MathUtils.lerp(arcP1.z, arcP2.z, u) + arcPerp.z * wave;
+        arcCol[i * 3]     = THREE.MathUtils.lerp(0.55, 1.0, env);
+        arcCol[i * 3 + 1] = THREE.MathUtils.lerp(0.92, 0.88, env);
+        arcCol[i * 3 + 2] = THREE.MathUtils.lerp(1.0, 0.56, env);
+      }
+      arcGeo.attributes.position.needsUpdate = true;
+      arcGeo.attributes.color.needsUpdate = true;
+    }
+
+    // Catchable Wish Star Mini-Game + 10-Meteor Shower Reward
+    const wishHeadMat = new THREE.SpriteMaterial({
+      map: meteorTex, color: 0xfff5a8, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: 0,
+    });
+    const wishHead = new THREE.Sprite(wishHeadMat);
+    wishHead.scale.set(1.45, 1.45, 1);
+    wishHead.position.set(0, 9999, 0);
+    scene.add(wishHead);
+
+    const WISH_TRAIL_N = 14;
+    const wishTrailPos = new Float32Array(WISH_TRAIL_N * 3);
+    const wishTrailCol = new Float32Array(WISH_TRAIL_N * 3);
+    const wishTrailGeo = new THREE.BufferGeometry();
+    wishTrailGeo.setAttribute('position', new THREE.BufferAttribute(wishTrailPos, 3));
+    wishTrailGeo.setAttribute('color', new THREE.BufferAttribute(wishTrailCol, 3));
+    const wishTrailMat = new THREE.PointsMaterial({
+      size: 0.44, map: meteorTex, vertexColors: true,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
+    });
+    scene.add(new THREE.Points(wishTrailGeo, wishTrailMat));
+
+    const wishWorldPos = new THREE.Vector3();
+    const wishProjVec = new THREE.Vector3();
+    let wishActive = false;
+    let wishStartElapsed = 0;
+    let wishNextSpawnSec = 3.2;
+    let wishDir = 1;
+    let wishBaseElev = 0.6;
+    let wishCaught = 0;
+    let meteorShowerTimer = 0;
+
+    function syncWishHud() {
+      for (let i = 0; i < wishPips.length; i++) {
+        wishPips[i].classList.toggle('lit', i < wishCaught);
+      }
+    }
+
+    // 10-Meteor Full-Screen Shower Pool
+    const SHOWER_COUNT = 10;
+    const showerPool = [];
+    for (let i = 0; i < SHOWER_COUNT; i++) {
+      const hMat = new THREE.SpriteMaterial({
+        map: meteorTex, color: 0xffffff, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0,
+      });
+      const head = new THREE.Sprite(hMat);
+      head.scale.set(0.95, 0.95, 1);
+      scene.add(head);
+
+      const tN = 18;
+      const tPos = new Float32Array(tN * 3);
+      const tCol = new Float32Array(tN * 3);
+      const tGeo = new THREE.BufferGeometry();
+      tGeo.setAttribute('position', new THREE.BufferAttribute(tPos, 3));
+      tGeo.setAttribute('color', new THREE.BufferAttribute(tCol, 3));
+      const tMat = new THREE.PointsMaterial({
+        size: 0.36, map: meteorTex, vertexColors: true,
+        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
+      });
+      scene.add(new THREE.Points(tGeo, tMat));
+      showerPool.push({
+        head, hMat, tN, tPos, tCol, tGeo, tMat,
+        delay: (i % 5) * 0.72 + Math.floor(i / 5) * 0.35,
+        latStart: -11 + (i % 5) * 4.5 + (i % 2) * 1.5,
+        elevStart: 4.5 + (i % 3) * 1.6,
+        slopeY: 3.4 + (i % 3) * 0.9,
+        latSpan: 11.5 + (i % 4) * 2.2,
+        paletteIdx: i % 3,
+      });
+    }
+    const SHOWER_COLORS = [
+      [[1.0, 0.95, 0.78], [0.98, 0.62, 0.14]],
+      [[0.85, 0.96, 1.0], [0.22, 0.74, 0.98]],
+      [[1.0, 0.85, 0.95], [0.96, 0.36, 0.72]],
+    ];
+
+    function startMeteorShower() {
+      meteorShowerTimer = 7.5;
+      showTouchHintOnce('✨ 5/5 Mảnh Sao · Mưa Sao Băng Ước Nguyện ✨', 3400, true);
+      playLanternChime();
+    }
+
+    function stepWishAndShower(dt, elapsedSec, currentYaw, camLook) {
+      if (!started) return;
+      if (!wishActive && meteorShowerTimer <= 0 && elapsedSec >= wishNextSpawnSec) {
+        wishActive = true;
+        wishStartElapsed = elapsedSec;
+        wishDir = Math.random() < 0.5 ? 1 : -1;
+        wishBaseElev = -0.7 + Math.random() * 1.8;
+      }
+
+      if (wishActive) {
+        const u = (elapsedSec - wishStartElapsed) / 6.8;
+        if (u >= 1) {
+          wishActive = false;
+          wishHeadMat.opacity = 0;
+          wishTrailMat.opacity = 0;
+          wishHead.position.y = 9999;
+          wishNextSpawnSec = elapsedSec + 10.5;
+        } else {
+          const rightX = Math.cos(currentYaw), rightZ = -Math.sin(currentYaw);
+          const camDirX = Math.sin(currentYaw), camDirZ = Math.cos(currentYaw);
+          const env = Math.sin(u * Math.PI);
+          const lat = (-6.2 + u * 12.4) * wishDir;
+          const elev = camLook + wishBaseElev + Math.sin(u * Math.PI) * 1.35;
+          wishWorldPos.set(camDirX * 2.2 + rightX * lat, elev, camDirZ * 2.2 + rightZ * lat);
+          wishHead.position.copy(wishWorldPos);
+          wishHead.scale.setScalar(1.32 + Math.sin(elapsedSec * 7.0) * 0.22);
+          wishHeadMat.opacity = env * 0.96;
+
+          for (let i = 0; i < WISH_TRAIL_N; i++) {
+            const k = i / (WISH_TRAIL_N - 1);
+            const tu = Math.max(0, u - k * 0.085);
+            const tLat = (-6.2 + tu * 12.4) * wishDir;
+            const tElev = camLook + wishBaseElev + Math.sin(tu * Math.PI) * 1.35;
+            wishTrailPos[i * 3]     = camDirX * 2.2 + rightX * tLat;
+            wishTrailPos[i * 3 + 1] = tElev;
+            wishTrailPos[i * 3 + 2] = camDirZ * 2.2 + rightZ * tLat;
+            const fade = Math.pow(1 - k, 1.5);
+            wishTrailCol[i * 3] = fade; wishTrailCol[i * 3 + 1] = 0.88 * fade; wishTrailCol[i * 3 + 2] = 0.48 * fade + 0.35 * (1 - fade);
+          }
+          wishTrailGeo.attributes.position.needsUpdate = true;
+          wishTrailGeo.attributes.color.needsUpdate = true;
+          wishTrailMat.opacity = env * 0.90;
+        }
+      }
+
+      if (meteorShowerTimer > 0) {
+        const age = 7.5 - meteorShowerTimer;
+        meteorShowerTimer = Math.max(0, meteorShowerTimer - dt);
+        const rightX = Math.cos(currentYaw), rightZ = -Math.sin(currentYaw);
+        const baseCx = -Math.sin(currentYaw) * 23.0;
+        const baseCz = -Math.cos(currentYaw) * 23.0;
+
+        for (let m = 0; m < SHOWER_COUNT; m++) {
+          const s = showerPool[m];
+          const localAge = (age - s.delay) % 2.4;
+          const p = (age >= s.delay) ? (localAge / 1.55) : -1;
+          if (p < 0 || p > 1 || meteorShowerTimer <= 0.1) {
+            s.hMat.opacity = 0;
+            s.tMat.opacity = 0;
+            continue;
+          }
+          const env = Math.sin(p * Math.PI) * Math.min(1, meteorShowerTimer / 1.2);
+          const [cHot, cTail] = SHOWER_COLORS[s.paletteIdx];
+          const lat = s.latStart + p * s.latSpan;
+          const elev = s.elevStart - p * s.slopeY;
+          s.head.position.set(baseCx + rightX * lat, elev, baseCz + rightZ * lat);
+          s.hMat.color.setRGB(cHot[0], cHot[1], cHot[2]);
+          s.hMat.opacity = env * 0.95;
+
+          for (let i = 0; i < s.tN; i++) {
+            const k = i / (s.tN - 1);
+            const tp = Math.max(0, p - k * 0.22);
+            const tLat = s.latStart + tp * s.latSpan;
+            const tElev = s.elevStart - tp * s.slopeY;
+            s.tPos[i * 3] = baseCx + rightX * tLat;
+            s.tPos[i * 3 + 1] = tElev;
+            s.tPos[i * 3 + 2] = baseCz + rightZ * tLat;
+            const fade = Math.pow(1 - k, 1.6);
+            s.tCol[i * 3]     = THREE.MathUtils.lerp(cTail[0], cHot[0], fade) * fade;
+            s.tCol[i * 3 + 1] = THREE.MathUtils.lerp(cTail[1], cHot[1], fade) * fade;
+            s.tCol[i * 3 + 2] = THREE.MathUtils.lerp(cTail[2], cHot[2], fade) * fade;
+          }
+          s.tGeo.attributes.position.needsUpdate = true;
+          s.tGeo.attributes.color.needsUpdate = true;
+          s.tMat.opacity = env * 0.88;
+        }
+        if (meteorShowerTimer <= 0) {
+          wishCaught = 0;
+          syncWishHud();
+        }
+      }
+    }
+
+    function checkWishStarHit(clientX, clientY, elapsedSec) {
+      if (!wishActive) return false;
+      const { w, h } = getViewportSize();
+      wishProjVec.copy(wishWorldPos).project(camera);
+      if (wishProjVec.z > 1) return false;
+      const px = (wishProjVec.x * 0.5 + 0.5) * w;
+      const py = (-wishProjVec.y * 0.5 + 0.5) * h;
+      if (Math.hypot(px - clientX, py - clientY) > 72) return false;
+
+      wishActive = false;
+      wishHeadMat.opacity = 0;
+      wishTrailMat.opacity = 0;
+      wishHead.position.y = 9999;
+      wishNextSpawnSec = elapsedSec + 10.5;
+
+      wishCaught = Math.min(5, wishCaught + 1);
+      syncWishHud();
+      spawnBurstSparks(wishWorldPos, isMobile ? 42 : 64, true);
+      pUniforms.uRippleOrigin.value.copy(wishWorldPos);
+      rippleRadius = 0.05;
+      rippleAmp = 1.35;
+      triggerHaptic([20, 20, 50]);
+      playTouchNote(px / w, Math.max(0, 0.7 - wishCaught * 0.12), true);
+
+      if (wishCaught >= 5) startMeteorShower();
+      return true;
     }
 
     let loadedA = 0;
@@ -2141,22 +2643,42 @@
     let rippleRadius = 0, rippleAmp = 0;
     let pointerStrength = 0, swipeBlow = 0, swipeDir = 1, autoBlow = 0;
 
+    const activePointers = new Map();
+    let prevPinchDist = 0;
+    let twoFingerSteadySec = 0;
+    let lastTwoFingerTimeMs = 0;
+    let ribbonStrokeActive = false;
+    let lastRibbonPt = null;
+    let spaceSlowMo = false;
+    let slowMoFactor = 1.0;
+    let simTime = 0;
+    let manualWhaleBoost = 0;
+    let manualPhoenixBoost = 0;
+
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
     const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     const hitPoint = new THREE.Vector3();
+    const camFwdTmp = new THREE.Vector3();
 
-    function updateHitPoint(clientX, clientY) {
+    function updateHitPointToVec(clientX, clientY, outVec) {
       const { w, h } = getViewportSize();
       const nx = Math.max(0, Math.min(1, clientX / w));
       const ny = Math.max(0, Math.min(1, clientY / h));
       pointerNDC.set(nx * 2 - 1, -(ny * 2 - 1));
-      hitPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), new THREE.Vector3(0, camLookY, 0));
+      camera.getWorldDirection(camFwdTmp).negate();
+      hitPlane.setFromNormalAndCoplanarPoint(camFwdTmp, new THREE.Vector3(0, camLookY, 0));
       raycaster.setFromCamera(pointerNDC, camera);
-      if (raycaster.ray.intersectPlane(hitPlane, hitPoint)) {
-        pUniforms.uPointer3D.value.copy(hitPoint);
+      if (raycaster.ray.intersectPlane(hitPlane, outVec)) {
+        return { nx, ny, hit: true };
       }
-      return { nx, ny };
+      return { nx, ny, hit: false };
+    }
+
+    function updateHitPoint(clientX, clientY) {
+      const res = updateHitPointToVec(clientX, clientY, hitPoint);
+      if (res.hit) pUniforms.uPointer3D.value.copy(hitPoint);
+      return res;
     }
 
     function shortestAngleDiff(a, b) {
@@ -2629,11 +3151,38 @@
       }, { passive: true });
     }
 
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && started) {
+        e.preventDefault();
+        spaceSlowMo = true;
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'Space') spaceSlowMo = false;
+    });
+
     world.addEventListener('pointerdown', (e) => {
       if (!started) return;
       hideTouchHint();
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size >= 2) {
+        pointerDown = false;
+        holdCharge = 0;
+        ribbonStrokeActive = false;
+        lastRibbonPt = null;
+        const pts = Array.from(activePointers.values());
+        prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        twoFingerSteadySec = 0;
+        lastTwoFingerTimeMs = performance.now();
+        ensureAudio();
+        return;
+      }
+
       updateHitPoint(e.clientX, e.clientY);
       pointerDown = true;
+      ribbonStrokeActive = true;
+      lastRibbonPt = null;
       prevPX = e.clientX; prevPY = e.clientY;
       downStartX = e.clientX; downStartY = e.clientY;
       downTimeMs = performance.now();
@@ -2645,7 +3194,31 @@
 
     window.addEventListener('pointermove', (e) => {
       if (!started) return;
-      const { nx, ny } = updateHitPoint(e.clientX, e.clientY);
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+
+      if (activePointers.size >= 2) {
+        const pts = Array.from(activePointers.values());
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const nowMs = performance.now();
+        const moveDt = Math.max(0.005, Math.min(0.08, (nowMs - lastTwoFingerTimeMs) / 1000));
+        lastTwoFingerTimeMs = nowMs;
+
+        if (prevPinchDist > 0) {
+          const delta = d - prevPinchDist;
+          userZoomOffset = Math.max(-8.2, Math.min(7.5, userZoomOffset - delta * 0.022));
+          if (Math.abs(delta) < 2.2) {
+            twoFingerSteadySec += moveDt;
+          } else {
+            twoFingerSteadySec = Math.max(0, twoFingerSteadySec - moveDt * 0.5);
+          }
+        }
+        prevPinchDist = d;
+        return;
+      }
+
+      const { hit } = updateHitPoint(e.clientX, e.clientY);
       const { w, h } = getViewportSize();
 
       const dx = e.clientX - prevPX, dy = e.clientY - prevPY;
@@ -2653,24 +3226,51 @@
       if (pointerDown) downTotalMove += spd;
 
       if (pointerDown && spd > 0.5) {
-        dragYaw -= (dx / Math.max(300, w)) * 2.4;
-        dragPitch = Math.max(-0.55, Math.min(0.65, dragPitch - (dy / Math.max(300, h)) * 1.4));
+        dragYaw -= (dx / Math.max(300, w)) * 1.35;
+        dragPitch = Math.max(-0.55, Math.min(0.65, dragPitch - (dy / Math.max(300, h)) * 0.95));
         pointerStrength = 1.0;
         spawnTrailSparks(hitPoint, isMobile ? 2 : 3);
+        if (ribbonStrokeActive && hit) {
+          if (!lastRibbonPt) {
+            lastRibbonPt = hitPoint.clone();
+            addRibbonPoint(hitPoint, true);
+          } else if (lastRibbonPt.distanceTo(hitPoint) >= 0.28) {
+            lastRibbonPt.copy(hitPoint);
+            addRibbonPoint(hitPoint, false);
+          }
+        }
       } else if (e.pointerType === 'mouse' && spd > 2) {
         pointerStrength = Math.max(pointerStrength, 0.55);
       }
 
       if ((pointerDown || e.pointerType === 'mouse') && spd > 7) {
         swipeDir = dx >= 0 ? 1 : -1;
-        swipeBlow = Math.min(1, swipeBlow + (spd / 55) * 0.35);
+        const blowGain = activeChIdx === 0 ? 1.8 : 1.0;
+        swipeBlow = Math.min(1, swipeBlow + (spd / 55) * 0.35 * blowGain);
       }
       prevPX = e.clientX; prevPY = e.clientY;
     });
 
     function handlePointerRelease(e, isCancel = false) {
+      const hadTwoOrMore = activePointers.size >= 2;
+      activePointers.delete(e.pointerId);
+      if (hadTwoOrMore || activePointers.size >= 1) {
+        if (activePointers.size < 2) {
+          prevPinchDist = 0;
+          twoFingerSteadySec = 0;
+          arcGroup.visible = false;
+        }
+        pointerDown = false;
+        holdCharge = 0;
+        ribbonStrokeActive = false;
+        lastRibbonPt = null;
+        return;
+      }
+
       if (!started || !pointerDown) { pointerDown = false; return; }
       pointerDown = false;
+      ribbonStrokeActive = false;
+      lastRibbonPt = null;
       if (isCancel) { holdCharge = 0; return; }
 
       const clientX = typeof e.clientX === 'number' ? e.clientX : prevPX;
@@ -2690,25 +3290,45 @@
       }
 
       if (downTotalMove < 22 && nowMs - downTimeMs < 380) {
+        if (checkWishStarHit(clientX, clientY, nowMs * 0.001)) return;
+
         pUniforms.uRippleOrigin.value.copy(hitPoint);
         rippleRadius = 0.05;
         rippleAmp = 0.90;
         spawnBurstSparks(hitPoint, isMobile ? 14 : 18, false);
         triggerHaptic(12);
-        const isDoubleTap = (nowMs - lastTapMs < 320) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 48);
+
+        if (activeChIdx === 3 || activeChIdx === 7) {
+          spawnLakeRipple(hitPoint.x, hitPoint.z);
+        } else if (activeChIdx === 8) {
+          spawnUserLantern(hitPoint);
+        }
+
+        const isDoubleTap = (nowMs - lastTapMs < 320) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 50);
         if (isDoubleTap) {
-          triggerManualMeteor(nowMs * 0.001);
-          rippleAmp = 1.25;
-          playTouchNote(nx, ny, true);
           lastTapMs = 0;
+          rippleAmp = 1.25;
+          if (activeChIdx === 0) {
+            swipeBlow = 1.0;
+            spawnBurstSparks(hitPoint, 28, true);
+            playTouchNote(nx, ny, true);
+          } else if (activeChIdx === 4) {
+            manualWhaleBoost = 1.0;
+            playWhaleSong();
+            spawnLakeRipple(0, 0);
+          } else if (activeChIdx === 6) {
+            manualPhoenixBoost = 1.0;
+            playPhoenixCry();
+            spawnBurstSparks(hitPoint, isMobile ? 32 : 44, true);
+          } else {
+            triggerManualMeteor(nowMs * 0.001);
+            playTouchNote(nx, ny, true);
+          }
         } else {
           playTouchNote(nx, ny, false);
           lastTapMs = nowMs;
           lastTapX = clientX;
           lastTapY = clientY;
-        }
-        if (activeChIdx === 8) {
-          spawnUserLantern(hitPoint);
         }
       }
     }
@@ -2717,7 +3337,7 @@
     window.addEventListener('pointercancel', (e) => handlePointerRelease(e, true));
     world.addEventListener('wheel', (e) => {
       if (!started) return;
-      userZoomOffset = Math.max(-5.5, Math.min(7.5, userZoomOffset + e.deltaY * 0.01));
+      userZoomOffset = Math.max(-8.2, Math.min(7.5, userZoomOffset + e.deltaY * 0.01));
     }, { passive: true });
 
     bgm.addEventListener('playing', () => { audioStarted = true; });
@@ -2732,6 +3352,9 @@
       facingYawB = startYawRad;
       facingBLatched = false;
       triggeredClimaxCues.clear();
+      wishNextSpawnSec = startedPerfMs * 0.001 + 2.8;
+      if (wishHudEl) wishHudEl.classList.add('visible');
+      syncWishHud();
       ensureAudio();
       showTouchHintOnce();
 
@@ -2798,14 +3421,11 @@
 
     function onResize() {
       const { w, h } = getViewportSize();
-      world.style.width = w + 'px';
-      world.style.height = h + 'px';
-      const pr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5);
-      const bs = isMobile ? 3 : 2;
+      const pr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
       renderer.setPixelRatio(pr);
       renderer.setSize(w, h, false);
       composer.setSize(w, h);
-      bloomPass.setSize(Math.max(1, Math.floor(w / bs)), Math.max(1, Math.floor(h / bs)));
+      bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
       pUniforms.uPixelRatio.value = pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -2872,8 +3492,8 @@
       if (aspect < 1.0) {
         dist *= Math.min(1.58, 1.12 / Math.max(0.55, aspect));
       } else if (vh < 480 && aspect >= 1.3) {
-        dist += 1.4;
-        lookY -= 0.18;
+        dist += 1.9;
+        lookY -= 0.16;
       }
 
       if (started && songT >= 66.0 && songT < 72.5) {
@@ -2896,6 +3516,29 @@
       const dt = Math.min(0.05, (now - lastNow) / 1000);
       lastNow = now;
       const elapsed = now * 0.001;
+
+      const wantSlowMo = started && (spaceSlowMo || (activePointers.size === 2 && twoFingerSteadySec > 0.28));
+      slowMoFactor += ((wantSlowMo ? 0.10 : 1.0) - slowMoFactor) * Math.min(1, dt * 6.5);
+      simTime += dt * slowMoFactor;
+      if (slowmoBadgeEl) slowmoBadgeEl.classList.toggle('visible', slowMoFactor < 0.55);
+
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        updateHitPointToVec(pts[0].x, pts[0].y, arcP1);
+        updateHitPointToVec(pts[1].x, pts[1].y, arcP2);
+        arcGroup.visible = true;
+        camera.getWorldDirection(camFwdTmp);
+        updateDualFingerArc(elapsed, camFwdTmp);
+        if (Math.random() < 0.35) {
+          spawnSpark(
+            (arcP1.x + arcP2.x) * 0.5, (arcP1.y + arcP2.y) * 0.5, (arcP1.z + arcP2.z) * 0.5,
+            (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4,
+            0.7, 0.95, 1.0, 0.55
+          );
+        }
+      } else {
+        arcGroup.visible = false;
+      }
 
       let songT = 0;
       if (started) {
@@ -3004,12 +3647,16 @@
       pUniforms.uFacingB.value = facingYawB;
       pUniforms.uMorph.value = morphT;
       pUniforms.uTransType.value = ch.transType;
-      pUniforms.uTime.value = elapsed;
+      pUniforms.uTime.value = simTime;
+
+      manualWhaleBoost = Math.max(0, manualWhaleBoost - dt * 0.42);
+      manualPhoenixBoost = Math.max(0, manualPhoenixBoost - dt * 0.45);
 
       let whaleBreach = 0;
       if (started && songT >= 66.0 && songT < 72.5) {
         whaleBreach = songT < 69.5 ? THREE.MathUtils.smoothstep(songT, 66.0, 69.5) : 1.0;
       }
+      whaleBreach = Math.min(1.0, whaleBreach + manualWhaleBoost);
       pUniforms.uWhaleBreach.value = whaleBreach;
 
       const tintA = CHAPTER_TINTS[ch.from], tintB = CHAPTER_TINTS[ch.to] || tintA;
@@ -3036,12 +3683,13 @@
         peakEnv(songT, 69.6, 0.35, 3.2) * 0.85 +
         peakEnv(songT, 85.7, 0.55, 5.5) * 1.00 +
         peakEnv(songT, 108.3, 0.65, 4.8) * 0.88 +
-        peakEnv(songT, 124.3, 0.65, 4.8) * 0.92
+        peakEnv(songT, 124.3, 0.65, 4.8) * 0.92 +
+        manualPhoenixBoost * 0.90
       ) : 0;
       pUniforms.uClimaxPulse.value = climaxPulse;
 
       bloomPass.strength = 0.52 + splashImpact * 0.24 + supernovaFlash * 0.32 + climaxPulse * 0.24;
-      skyUniforms.uTime.value = elapsed;
+      skyUniforms.uTime.value = simTime;
 
       if (started) {
         for (let i = 0; i < CLIMAX_CUES.length; i++) {
@@ -3066,7 +3714,7 @@
       const desiredPitch = Math.max(-0.85, Math.min(0.85, autoOrbitPitch + (gyroActive ? targetGyroPitch : 0) + dragPitch));
       camYaw += (desiredYaw - camYaw) * Math.min(1, dt * 6.5);
       camPitch += (desiredPitch - camPitch) * Math.min(1, dt * 6.5);
-      camDist = Math.max(8.5, Math.min(22, autoCamDist + userZoomOffset));
+      camDist = Math.max(5.5, Math.min(23.5, autoCamDist + userZoomOffset));
       camLookY = autoLookY;
 
       const dynDist = camDist + splashImpact * 1.1 + supernovaFlash * 1.2 + climaxPulse * 0.35;
@@ -3083,7 +3731,10 @@
       updateMeteor(started ? songT : -1, elapsed, camYaw);
       stepSparks(dt);
       stepUserLanterns(dt, elapsed);
-      bgStars.rotation.y = elapsed * 0.012;
+      stepLakeRipples(dt);
+      stepRibbon(dt);
+      stepWishAndShower(dt, elapsed, camYaw, camLookY);
+      bgStars.rotation.y = simTime * 0.012;
       composer.render();
     }
 
