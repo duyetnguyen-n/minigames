@@ -44,9 +44,12 @@
 
     #world {
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      width: 100lvw;
+      height: 100vh;
+      height: 100lvh;
       overflow: hidden;
       background: #02040d;
       touch-action: none;
@@ -3166,6 +3169,13 @@
     world.addEventListener('pointerdown', (e) => {
       if (!started) return;
       hideTouchHint();
+      if (bgm.paused) {
+        bgm.muted = false;
+        bgm.play().then(() => {
+          audioStarted = true;
+          hideAudioRescue();
+        }).catch(() => {});
+      }
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
       if (activePointers.size >= 2) {
@@ -3343,8 +3353,51 @@
       wheelReleaseAtMs = performance.now() + 1800;
     }, { passive: true });
 
-    bgm.addEventListener('playing', () => { audioStarted = true; });
+    let audioRescueActive = false;
+    function showAudioRescue() {
+      if (!touchHintEl || audioStarted) return;
+      audioRescueActive = true;
+      if (hintTimer) clearTimeout(hintTimer);
+      touchHintEl.textContent = '🔇 Chạm màn hình để bật nhạc ✨';
+      touchHintEl.classList.add('visible');
+    }
+    function hideAudioRescue() {
+      if (!audioRescueActive) return;
+      audioRescueActive = false;
+      if (touchHintEl) touchHintEl.classList.remove('visible');
+    }
+
+    bgm.addEventListener('playing', () => {
+      audioStarted = true;
+      hideAudioRescue();
+    });
+
     btnStart.addEventListener('click', () => {
+      // 1. Trigger bgm.play() FIRST synchronously inside click gesture so iOS Safari never blocks it!
+      try {
+        bgm.muted = false;
+        if (!isIOS) bgm.volume = 0;
+        const p = bgm.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            audioStarted = true;
+            hideAudioRescue();
+            if (!isIOS) {
+              let v = 0;
+              const fade = setInterval(() => {
+                v = Math.min(0.88, v + 0.05);
+                bgm.volume = v;
+                if (v >= 0.88) clearInterval(fade);
+              }, 80);
+            }
+          }).catch(() => { audioStarted = false; });
+        } else {
+          audioStarted = true;
+          hideAudioRescue();
+          if (!isIOS) bgm.volume = 0.88;
+        }
+      } catch (e) { audioStarted = false; }
+
       started = true;
       startedPerfMs = performance.now();
       cycleStartPerfMs = startedPerfMs - startOffsetSec * 1000;
@@ -3361,52 +3414,43 @@
       ensureAudio();
       showTouchHintOnce();
 
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          DeviceOrientationEvent.requestPermission().then((r) => { if (r === 'granted') attachGyro(); }).catch(() => {});
-        } else {
-          attachGyro();
-        }
-      } catch (e) { attachGyro(); }
-
-      try {
-        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-          DeviceMotionEvent.requestPermission().then((r) => { if (r === 'granted') attachShakeListener(); }).catch(() => {});
-        } else {
-          attachShakeListener();
-        }
-      } catch (e) { attachShakeListener(); }
-
-      const syncSeek = () => {
-        if (pendingSeekSec <= 0) return;
-        try { if (Math.abs(bgm.currentTime - pendingSeekSec) > 1.5) bgm.currentTime = pendingSeekSec; } catch (e) {}
-      };
-      try { bgm.currentTime = startOffsetSec; } catch (e) {}
       if (startOffsetSec > 0) {
+        const syncSeek = () => {
+          if (pendingSeekSec <= 0) return;
+          try {
+            if (Math.abs(bgm.currentTime - pendingSeekSec) > 1.5) bgm.currentTime = pendingSeekSec;
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          } catch (e) {}
+        };
+        try { bgm.currentTime = startOffsetSec; } catch (e) {}
         bgm.addEventListener('loadedmetadata', syncSeek, { once: true });
         bgm.addEventListener('playing', syncSeek, { once: true });
       }
 
+      // Single permission flow after bgm.play() to avoid stealing iOS user gesture
       try {
-        if (!isIOS) bgm.volume = 0;
-        const p = bgm.play();
-        if (p && typeof p.then === 'function') {
-          p.then(() => {
-            audioStarted = true;
-            if (!isIOS) {
-              let v = 0;
-              const fade = setInterval(() => {
-                v = Math.min(0.88, v + 0.05);
-                bgm.volume = v;
-                if (v >= 0.88) clearInterval(fade);
-              }, 80);
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission().then((r) => {
+            if (r === 'granted') {
+              attachGyro();
+              attachShakeListener();
             }
-          }).catch(() => { audioStarted = false; });
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          }).catch(() => {
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          });
         } else {
-          audioStarted = true;
-          if (!isIOS) bgm.volume = 0.88;
+          attachGyro();
+          attachShakeListener();
         }
-      } catch (e) { audioStarted = false; }
+      } catch (e) {
+        attachGyro();
+        attachShakeListener();
+      }
+
+      setTimeout(() => {
+        if (started && bgm.paused) showAudioRescue();
+      }, 1500);
 
       if (!isIOS) {
         try {
