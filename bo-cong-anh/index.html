@@ -6,6 +6,8 @@
   <meta name="theme-color" content="#070b1a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Bồ Công Anh" />
+  <link rel="manifest" href="manifest.json" />
   <title>Cánh Đồng Bồ Công Anh ✨</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -21,26 +23,27 @@
     html,
     body {
       width: 100%;
-      min-height: 100vh;
-      min-height: calc(100lvh + 120px);
+      height: 100%;
+      overflow: hidden;
       background: #070b1a;
       color: #f8fafc;
       font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
       user-select: none;
       -webkit-user-select: none;
-      overscroll-behavior-y: none;
+      overscroll-behavior: none;
+      touch-action: none;
     }
 
-    /* Sticky Full-Viewport Stage for iOS Safari / Chrome Toolbar Collapse */
+    /* Rock-Solid Full-Viewport Live Canvas Stage */
     #world {
-      position: sticky;
-      top: 0;
+      position: fixed;
+      inset: 0;
       width: 100vw;
       height: 100vh;
-      height: 100lvh;
+      height: 100dvh;
       overflow: hidden;
       background: #070b1a;
-      touch-action: pan-y;
+      touch-action: none;
     }
 
     #stage-canvas {
@@ -49,43 +52,6 @@
       width: 100%;
       height: 100%;
       display: block;
-    }
-
-    #fs-video {
-      position: fixed;
-      left: -9999px;
-      top: 0;
-      width: 2px;
-      height: 2px;
-      opacity: 0.01;
-      pointer-events: none;
-    }
-
-    #btn-re-fs {
-      position: fixed;
-      right: max(12px, env(safe-area-inset-right));
-      bottom: max(12px, env(safe-area-inset-bottom));
-      z-index: 12;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      border-radius: 999px;
-      border: 1px solid rgba(253, 230, 138, 0.45);
-      background: rgba(12, 18, 36, 0.56);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #fef9c3;
-      font-size: 16px;
-      cursor: pointer;
-      opacity: 0.55;
-      transition: opacity 0.2s ease, transform 0.15s ease;
-    }
-
-    #btn-re-fs:active {
-      opacity: 1;
-      transform: scale(0.92);
     }
 
     /* Hidden DOM fallback container (poetry renders directly onto #stage-canvas!) */
@@ -215,8 +181,6 @@
 <body>
   <div id="world">
     <canvas id="stage-canvas"></canvas>
-    <video id="fs-video" playsinline muted autoplay></video>
-    <button type="button" id="btn-re-fs" title="Mở toàn màn hình">⛶</button>
     <div id="whisper"></div>
     <audio id="bgm" src="assets/bgm.m4a" loop playsinline preload="auto"></audio>
 
@@ -236,6 +200,7 @@
 
   <script>
     (function () {
+      'use strict';
       const world = document.getElementById('world');
       const canvas = document.getElementById('stage-canvas');
       const ctx = canvas.getContext('2d');
@@ -245,11 +210,7 @@
       const gateReady = document.getElementById('gate-ready');
       const btnSkipRotate = document.getElementById('btn-skip-rotate');
       const btnStart = document.getElementById('btn-start');
-      const fsVideo = document.getElementById('fs-video');
-      const btnReFs = document.getElementById('btn-re-fs');
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      let fsStream = null;
-      let inNativeFs = false;
       let skipRotate = false;
 
       function syncGateOrientation() {
@@ -271,6 +232,7 @@
 
       const BASE_DURATION = 151.88; // Exact Firefly Wedding M4A duration (sec)
       let started = false;
+      let act = 'blow';
       let fallbackClock = 0;
       let prevSongT = 0;
       let audioStarted = false;
@@ -388,65 +350,6 @@
         });
         ctx.restore();
       }
-
-      // Live Canvas CaptureStream for iOS Native Fullscreen Video Player
-      function primeCaptureStream() {
-        if (fsStream || typeof canvas.captureStream !== 'function') return;
-        try {
-          fsStream = canvas.captureStream(30);
-          fsVideo.srcObject = fsStream;
-          fsVideo.muted = true;
-          fsVideo.play().catch(() => {});
-        } catch (err) {
-          fsStream = null;
-        }
-      }
-
-      function reprimeCaptureStream() {
-        if (started || typeof canvas.captureStream !== 'function') return;
-        if (fsStream) {
-          try { fsStream.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
-          fsStream = null;
-        }
-        requestAnimationFrame(() => primeCaptureStream());
-      }
-
-      function enterIOSCinemaFullscreen() {
-        primeCaptureStream();
-        if (typeof fsVideo.webkitEnterFullscreen === 'function') {
-          fsVideo.play().catch(() => {});
-          try {
-            fsVideo.webkitEnterFullscreen();
-          } catch (err) {
-            btnReFs.style.display = 'inline-flex';
-          }
-          if (fsVideo.readyState < 1) {
-            btnReFs.style.display = 'inline-flex';
-          }
-        }
-      }
-
-      fsVideo.addEventListener('webkitbeginfullscreen', () => {
-        inNativeFs = true;
-        btnReFs.style.display = 'none';
-        setTimeout(() => {
-          if (started && bgm.paused) bgm.play().catch(() => {});
-        }, 250);
-      });
-
-      fsVideo.addEventListener('webkitendfullscreen', () => {
-        inNativeFs = false;
-        btnReFs.style.display = 'inline-flex';
-        setTimeout(() => {
-          if (started && bgm.paused) bgm.play().catch(() => {});
-        }, 250);
-      });
-
-      btnReFs.addEventListener('click', () => {
-        ensureAudio();
-        if (started && bgm.paused) bgm.play().catch(() => {});
-        enterIOSCinemaFullscreen();
-      });
 
       // Wake Lock & Page Visibility
       let wakeLockSentinel = null;
@@ -930,6 +833,7 @@
       function resizeStage() {
         vw = window.innerWidth;
         vh = window.innerHeight;
+        isPortrait = vh > vw;
         dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         canvas.width = Math.floor(vw * dpr);
         canvas.height = Math.floor(vh * dpr);
@@ -941,17 +845,24 @@
       window.addEventListener('resize', () => {
         resizeStage();
         syncGateOrientation();
-        if (!started) reprimeCaptureStream();
-        if (started) setTimeout(() => window.scrollTo(0, 72), 160);
       });
       window.addEventListener('orientationchange', () => {
         setTimeout(() => {
           resizeStage();
           syncGateOrientation();
-          if (!started) reprimeCaptureStream();
-          if (started) window.scrollTo(0, 72);
         }, 160);
       });
+      try {
+        const mql = window.matchMedia('(orientation: landscape)');
+        const onOrientMedia = () => {
+          setTimeout(() => {
+            resizeStage();
+            syncGateOrientation();
+          }, 120);
+        };
+        if (mql.addEventListener) mql.addEventListener('change', onOrientMedia);
+        else if (mql.addListener) mql.addListener(onOrientMedia);
+      } catch (err) {}
 
       window.addEventListener('deviceorientation', (e) => {
         if (e.gamma === null || e.beta === null) return;
@@ -1023,9 +934,7 @@
           audioStarted = false;
         }
 
-        if (isIOS || (!world.requestFullscreen && typeof fsVideo.webkitEnterFullscreen === 'function')) {
-          enterIOSCinemaFullscreen();
-        } else {
+        if (!isIOS) {
           try {
             if (world.requestFullscreen) world.requestFullscreen().catch(() => {});
             else if (world.webkitRequestFullscreen) world.webkitRequestFullscreen();
@@ -1037,7 +946,6 @@
           } catch (err) {}
         }
 
-        setTimeout(() => window.scrollTo(0, 72), 80);
         initMicrophone();
         gate.classList.add('fade-out');
         setTimeout(() => { gate.classList.add('hidden'); }, 860);
@@ -1156,6 +1064,7 @@
       }
 
       function resetMusicCycle() {
+        act = 'blow';
         shownCouplets.clear();
         windGlissPlayed = false;
         petals.length = 0;
@@ -1981,10 +1890,7 @@
 
       resizeStage();
       syncGateOrientation();
-      requestAnimationFrame((t) => {
-        frame(t);
-        primeCaptureStream();
-      });
+      requestAnimationFrame(frame);
     })();
   </script>
 </body>

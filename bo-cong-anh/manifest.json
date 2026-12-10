@@ -1,0 +1,9 @@
+{
+  "name": "Cánh Đồng Bồ Công Anh",
+  "short_name": "Bồ Công Anh",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#070b1a",
+  "theme_color": "#070b1a"
+}
