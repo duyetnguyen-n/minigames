@@ -45,9 +45,8 @@
     #world {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       background: #02040d;
       touch-action: none;
@@ -61,29 +60,34 @@
       display: block;
     }
 
-    /* Borderless Ephemeral Poetic Typography (Zero HUD Clutter!) */
-    #poetry-overlay {
+    /* Subtle 1-time Ephemeral Touch Hint (Zero Clutter!) */
+    #touch-hint {
       position: fixed;
       left: 50%;
-      bottom: max(22px, env(safe-area-inset-bottom));
+      bottom: max(16px, calc(env(safe-area-inset-bottom) + 10px));
       transform: translateX(-50%);
       z-index: 15;
-      width: min(92vw, 680px);
+      max-width: min(92vw, 520px);
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(8, 14, 32, 0.44);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       text-align: center;
       pointer-events: none;
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-style: italic;
-      font-weight: 600;
-      font-size: clamp(18px, 3vw, 27px);
-      line-height: 1.42;
-      color: #fffef5;
-      text-shadow: 0 2px 16px rgba(3, 6, 18, 0.98), 0 0 26px rgba(10, 14, 34, 0.92);
-      white-space: pre-line;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      font-weight: 500;
+      font-size: clamp(11.5px, 2.2vw, 13.5px);
+      line-height: 1.35;
+      letter-spacing: 0.01em;
+      color: rgba(255, 254, 245, 0.86);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.65);
       opacity: 0;
-      transition: opacity 0.9s ease;
+      transition: opacity 0.75s ease;
     }
 
-    #poetry-overlay.visible {
+    #touch-hint.visible {
       opacity: 1;
     }
 
@@ -210,7 +214,7 @@
 <body>
   <div id="world">
     <canvas id="stage-canvas"></canvas>
-    <div id="poetry-overlay"></div>
+    <div id="touch-hint"></div>
     <audio id="bgm" src="assets/bgm.m4a" loop playsinline preload="auto"></audio>
 
     <div id="gate">
@@ -221,7 +225,7 @@
         <button type="button" id="btn-skip-rotate">Hoặc xem luôn màn dọc</button>
       </div>
       <div id="gate-ready" class="gate-hidden">
-        <p class="gate-hint">Mở loa nhẹ, chạm để bước vào — xoay điện thoại 360° hoặc thổi nhẹ qua ngân hà ✨</p>
+        <p class="gate-hint">Mở loa nhẹ, chạm để bước vào — chạm, vuốt hoặc giữ tay để tương tác cùng ngân hà ✨</p>
         <button type="button" id="btn-start">Chạm để bắt đầu ✨</button>
       </div>
     </div>
@@ -236,7 +240,7 @@
 
     const world = document.getElementById('world');
     const canvas = document.getElementById('stage-canvas');
-    const poetryEl = document.getElementById('poetry-overlay');
+    const touchHintEl = document.getElementById('touch-hint');
     const bgm = document.getElementById('bgm');
     const gate = document.getElementById('gate');
     const gateRotate = document.getElementById('gate-rotate');
@@ -245,12 +249,22 @@
     const btnStart = document.getElementById('btn-start');
 
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isMobile = isIOS || /Android|Mobi|Mobile|iPhone|iPad|iPod/i.test(navigator.userAgent);
     let skipRotate = false;
     let started = false;
 
+    function getViewportSize() {
+      const vv = window.visualViewport;
+      return {
+        w: Math.max(1, Math.round(vv ? vv.width : window.innerWidth)),
+        h: Math.max(1, Math.round(vv ? vv.height : window.innerHeight)),
+      };
+    }
+
     function syncGateOrientation() {
       if (started) return;
-      const needRotate = !skipRotate && window.innerHeight > window.innerWidth;
+      const { w, h } = getViewportSize();
+      const needRotate = !skipRotate && h > w;
       gateRotate.classList.toggle('gate-hidden', !needRotate);
       gateReady.classList.toggle('gate-hidden', needRotate);
     }
@@ -288,28 +302,22 @@
     let pendingSeekSec = 0;
     let audioStarted = false;
 
-    const COUPLETS = [
-      { time: 0.3,   text: 'Đêm nghiêng trong ánh ngân hà\nNgàn hạt sương trắng kết hoa tặng người…' },
-      { time: 18.8,  text: 'Cánh bướm pha lê khẽ vỗ\nGửi làn hương mỏng giữa mùa hoa xuân.' },
-      { time: 34.8,  text: 'Ngàn sứa phát quang bồng bềnh\nKhiêu vũ lặng lẽ dưới nền biển sâu.' },
-      { time: 46.8,  text: 'Sen hồng hé nở đài vàng\nĐôi cá khẽ lượn giữa làn nước trong.' },
-      { time: 58.6,  text: 'Sóng trào dâng khúc cao ngân\nCá voi vỗ cánh qua tầng sao đêm.' },
-      { time: 73.2,  text: 'Dải ngân hà xoay lặng lẽ\nThu muôn ánh sáng chờ giây bùng tan…' },
-      { time: 86.2,  text: 'Phượng hoàng rực cháy trời sao\nGiang đôi cánh lửa vút cao ngân hà!' },
-      { time: 101.8, text: 'Dưới dải cực quang lung linh\nTuần lộc ánh sáng soi mình mặt gương.' },
-      { time: 117.0, text: 'Cây sáng nở hoa rạng ngời\nNgàn đèn trời gửi một lời ước mơ.' },
-      { time: 136.5, text: 'Trọn vòng ánh sáng lung linh\nBồ công anh nở vẹn nguyên như đầu.' },
-    ];
-    let shownCouplets = new Set();
-    let poetryHideTimer = null;
+    let hintTimer = null;
+    let hintDismissed = false;
 
-    function showWhisper(text, ms = 4800) {
-      poetryEl.textContent = text;
-      poetryEl.classList.add('visible');
-      if (poetryHideTimer) clearTimeout(poetryHideTimer);
-      poetryHideTimer = setTimeout(() => {
-        poetryEl.classList.remove('visible');
-      }, ms);
+    function showTouchHintOnce() {
+      if (hintDismissed || !touchHintEl) return;
+      touchHintEl.textContent = 'Chạm gợn sao · Vuốt vẽ ngân hà · Giữ tay tụ sáng ✨';
+      touchHintEl.classList.add('visible');
+      if (hintTimer) clearTimeout(hintTimer);
+      hintTimer = setTimeout(hideTouchHint, 3800);
+    }
+
+    function hideTouchHint() {
+      if (hintDismissed) return;
+      hintDismissed = true;
+      if (hintTimer) clearTimeout(hintTimer);
+      if (touchHintEl) touchHintEl.classList.remove('visible');
     }
 
     function makeSeededRand(seed) {
@@ -325,19 +333,24 @@
     // =========================================================================
     // 60FPS RENDERER, HALF-RES BLOOM & SMOOTH ZERO-GRID TRIG NEBULA SKY
     // =========================================================================
+    const initSize = getViewportSize();
+    world.style.width = initSize.w + 'px';
+    world.style.height = initSize.h + 'px';
+
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5));
+    renderer.setSize(initSize.w, initSize.h, false);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 220);
+    const camera = new THREE.PerspectiveCamera(50, initSize.w / initSize.h, 0.1, 220);
 
+    const initBloomScale = isMobile ? 3 : 2;
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth / 2)), Math.max(1, Math.floor(window.innerHeight / 2))),
+      new THREE.Vector2(Math.max(1, Math.floor(initSize.w / initBloomScale)), Math.max(1, Math.floor(initSize.h / initBloomScale))),
       0.52,
       0.52,
       0.38
@@ -1500,7 +1513,11 @@
       uWindDir: { value: new THREE.Vector3(1, 0.35, 0) },
       uPointer3D: { value: new THREE.Vector3(0, 0, 0) },
       uPointerStrength: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.5) },
+      uHoldCharge: { value: 0 },
+      uRippleOrigin: { value: new THREE.Vector3(0, 0, 0) },
+      uRippleRadius: { value: 0 },
+      uRippleAmp: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5) },
     };
 
     const particleMat = new THREE.ShaderMaterial({
@@ -1530,6 +1547,10 @@
         uniform vec3 uWindDir;
         uniform vec3 uPointer3D;
         uniform float uPointerStrength;
+        uniform float uHoldCharge;
+        uniform vec3 uRippleOrigin;
+        uniform float uRippleRadius;
+        uniform float uRippleAmp;
         uniform float uPixelRatio;
 
         varying vec3 vColor;
@@ -1760,17 +1781,36 @@
             pos += curlField(pos * 0.48, uTime) * swirlAmt * 1.25;
           }
 
+          vec3 adjCol = col;
           if (uPointerStrength > 0.01) {
             vec3 diff = pos - uPointer3D;
             float dist = length(diff);
-            if (dist < 2.8 && dist > 0.01) {
+            if (uHoldCharge > 0.01) {
+              if (dist < 5.4 && dist > 0.04) {
+                float pullMask = (1.0 - dist / 5.4) * uHoldCharge;
+                vec3 toCenter = -normalize(diff);
+                vec3 swirlDir = normalize(cross(toCenter, vec3(0.0, 1.0, 0.0)) + vec3(0.001, 0.0, 0.0));
+                pos += toCenter * pullMask * min(dist * 0.62, 1.95) + swirlDir * pullMask * 0.85;
+                adjCol += vec3(0.45, 0.36, 0.16) * pullMask;
+              }
+            } else if (dist < 2.8 && dist > 0.01) {
               float push = (1.0 - dist / 2.8) * uPointerStrength;
               pos += normalize(diff) * push * 1.45;
               pos.y += push * 0.45;
             }
           }
 
-          vColor = col * (1.0 + uClimaxPulse * 0.22);
+          if (uRippleAmp > 0.005) {
+            vec3 rDiff = pos - uRippleOrigin;
+            float rDist = length(rDiff);
+            float wave = exp(-pow(rDist - uRippleRadius, 2.0) * 1.45) * uRippleAmp;
+            if (wave > 0.005 && rDist > 0.01) {
+              pos += normalize(rDiff) * wave * 1.35;
+              adjCol += vec3(0.38, 0.42, 0.56) * min(1.0, wave);
+            }
+          }
+
+          vColor = adjCol * (1.0 + uClimaxPulse * 0.22);
           float twinkle = 0.64 + 0.36 * sin(uTime * 2.6 + aSeed.y);
           vAlpha = twinkle * (0.44 + 0.14 * swirlAmt) * (1.0 + uClimaxPulse * 0.28) * uGlobalOpacity;
 
@@ -1835,7 +1875,12 @@
     meteorGroup.add(new THREE.Points(meteorTrailGeo, meteorTrailMat));
     scene.add(meteorGroup);
 
-    function updateMeteor(songT, currentYaw) {
+    let manualMeteorStart = -10;
+    function triggerManualMeteor(elapsedSec) {
+      manualMeteorStart = elapsedSec;
+    }
+
+    function updateMeteor(songT, elapsedSec, currentYaw) {
       let p = -1;
       let colHot = [0.85, 0.96, 1.0];
       let colTail = [0.22, 0.74, 0.98];
@@ -1845,6 +1890,10 @@
         p = (songT - 123.8) / 1.9;
         colHot = [1.0, 0.95, 0.78];
         colTail = [0.98, 0.62, 0.14];
+      } else if (manualMeteorStart > 0 && elapsedSec - manualMeteorStart >= 0 && elapsedSec - manualMeteorStart <= 1.9) {
+        p = (elapsedSec - manualMeteorStart) / 1.9;
+        colHot = [1.0, 0.96, 0.86];
+        colTail = [0.42, 0.84, 1.0];
       }
       if (p < 0 || p > 1) {
         meteorHeadMat.opacity = 0;
@@ -1886,6 +1935,151 @@
       meteorTrailGeo.attributes.position.needsUpdate = true;
       meteorTrailGeo.attributes.color.needsUpdate = true;
       meteorTrailMat.opacity = env * 0.88;
+    }
+
+    // Touch Spark Trail & Starburst Pool (240 additive sparks) + User Sky Lantern Pool (16 floating sprites)
+    const FX_MAX = 240;
+    const fxPos = new Float32Array(FX_MAX * 3);
+    const fxVel = new Float32Array(FX_MAX * 3);
+    const fxCol = new Float32Array(FX_MAX * 3);
+    const fxLife = new Float32Array(FX_MAX);
+    const fxMaxLife = new Float32Array(FX_MAX);
+    let fxCursor = 0;
+
+    for (let i = 0; i < FX_MAX; i++) { fxPos[i * 3 + 1] = 9999; }
+    const fxGeo = new THREE.BufferGeometry();
+    fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3));
+    fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
+    const fxMat = new THREE.PointsMaterial({
+      size: 0.44, map: meteorTex, vertexColors: true,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.95,
+    });
+    const fxPoints = new THREE.Points(fxGeo, fxMat);
+    fxPoints.frustumCulled = false;
+    scene.add(fxPoints);
+
+    const FX_PALETTE = [
+      [1.0, 0.90, 0.52],
+      [1.0, 0.56, 0.78],
+      [0.48, 0.90, 1.0],
+      [1.0, 0.96, 0.88],
+    ];
+
+    function spawnSpark(x, y, z, vx, vy, vz, r, g, b, life = 1.0) {
+      const i = fxCursor;
+      fxCursor = (fxCursor + 1) % FX_MAX;
+      fxPos[i * 3] = x; fxPos[i * 3 + 1] = y; fxPos[i * 3 + 2] = z;
+      fxVel[i * 3] = vx; fxVel[i * 3 + 1] = vy; fxVel[i * 3 + 2] = vz;
+      fxCol[i * 3] = r; fxCol[i * 3 + 1] = g; fxCol[i * 3 + 2] = b;
+      fxLife[i] = life;
+      fxMaxLife[i] = life;
+    }
+
+    function spawnTrailSparks(pt, count = 3) {
+      for (let i = 0; i < count; i++) {
+        const c = FX_PALETTE[(fxCursor + i) % FX_PALETTE.length];
+        spawnSpark(
+          pt.x + (Math.random() - 0.5) * 0.25,
+          pt.y + (Math.random() - 0.5) * 0.25,
+          pt.z + (Math.random() - 0.5) * 0.25,
+          (Math.random() - 0.5) * 0.8,
+          0.25 + Math.random() * 0.7,
+          (Math.random() - 0.5) * 0.8,
+          c[0], c[1], c[2],
+          0.65 + Math.random() * 0.45
+        );
+      }
+    }
+
+    function spawnBurstSparks(pt, count = 18, isBig = false) {
+      for (let i = 0; i < count; i++) {
+        const th = (i / count) * Math.PI * 2 + Math.random() * 0.35;
+        const ph = (Math.random() - 0.5) * (isBig ? Math.PI : 0.7);
+        const spd = isBig ? (2.4 + Math.random() * 3.8) : (1.2 + Math.random() * 1.9);
+        const c = FX_PALETTE[i % FX_PALETTE.length];
+        spawnSpark(
+          pt.x, pt.y, pt.z,
+          Math.cos(th) * Math.cos(ph) * spd,
+          Math.sin(ph) * spd + 0.35,
+          Math.sin(th) * Math.cos(ph) * spd,
+          c[0], c[1], c[2],
+          (isBig ? 1.1 : 0.72) + Math.random() * 0.45
+        );
+      }
+    }
+
+    function stepSparks(dt) {
+      let dirty = false;
+      const drag = Math.pow(0.28, dt);
+      for (let i = 0; i < FX_MAX; i++) {
+        if (fxLife[i] <= 0) continue;
+        dirty = true;
+        fxLife[i] -= dt;
+        if (fxLife[i] <= 0) {
+          fxPos[i * 3 + 1] = 9999;
+          fxCol[i * 3] = 0; fxCol[i * 3 + 1] = 0; fxCol[i * 3 + 2] = 0;
+          continue;
+        }
+        fxVel[i * 3] *= drag;
+        fxVel[i * 3 + 1] = fxVel[i * 3 + 1] * drag + 0.35 * dt;
+        fxVel[i * 3 + 2] *= drag;
+        fxPos[i * 3] += fxVel[i * 3] * dt;
+        fxPos[i * 3 + 1] += fxVel[i * 3 + 1] * dt;
+        fxPos[i * 3 + 2] += fxVel[i * 3 + 2] * dt;
+        const fadeStep = Math.pow(0.22, dt);
+        fxCol[i * 3] *= fadeStep;
+        fxCol[i * 3 + 1] *= fadeStep;
+        fxCol[i * 3 + 2] *= fadeStep;
+      }
+      if (dirty) {
+        fxGeo.attributes.position.needsUpdate = true;
+        fxGeo.attributes.color.needsUpdate = true;
+      }
+    }
+
+    const USER_LANTERN_MAX = 16;
+    const userLanterns = [];
+    for (let i = 0; i < USER_LANTERN_MAX; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: meteorTex, color: 0xffc864, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.scale.set(0.75, 0.95, 1);
+      sp.position.set(0, 9999, 0);
+      scene.add(sp);
+      userLanterns.push({ sprite: sp, mat, life: 0, maxLife: 9.0, phase: i * 1.1, vx: 0, vz: 0 });
+    }
+    let lanternCursor = 0;
+
+    function spawnUserLantern(pt) {
+      const slot = userLanterns[lanternCursor];
+      lanternCursor = (lanternCursor + 1) % USER_LANTERN_MAX;
+      slot.sprite.position.set(pt.x, Math.min(1.8, pt.y), pt.z);
+      slot.life = slot.maxLife;
+      slot.vx = (Math.random() - 0.5) * 0.25;
+      slot.vz = (Math.random() - 0.5) * 0.25;
+      slot.mat.opacity = 0.95;
+    }
+
+    function stepUserLanterns(dt, elapsedSec) {
+      for (let i = 0; i < USER_LANTERN_MAX; i++) {
+        const l = userLanterns[i];
+        if (l.life <= 0) continue;
+        l.life -= dt;
+        if (l.life <= 0) {
+          l.mat.opacity = 0;
+          l.sprite.position.y = 9999;
+          continue;
+        }
+        const age = l.maxLife - l.life;
+        l.sprite.position.y += (0.72 + 0.14 * Math.sin(elapsedSec * 1.4 + l.phase)) * dt;
+        l.sprite.position.x += (l.vx + Math.sin(elapsedSec * 0.9 + l.phase) * 0.24) * dt;
+        l.sprite.position.z += (l.vz + Math.cos(elapsedSec * 0.8 + l.phase) * 0.20) * dt;
+        const fadeIn = Math.min(1, age / 0.6);
+        const fadeOut = Math.min(1, l.life / 2.0);
+        l.mat.opacity = fadeIn * fadeOut * 0.92;
+      }
     }
 
     let loadedA = 0;
@@ -1941,13 +2135,29 @@
     }
 
     let pointerDown = false, prevPX = 0, prevPY = 0;
-    let pointerStrength = 0, swipeBlow = 0, swipeDir = 1, autoBlow = 0, micLevel = 0;
-    let micAvailable = false, micAnalyser = null, micFreqData = null, micNoiseFloor = 0.14, blowHoldSec = 0;
+    let downStartX = 0, downStartY = 0, downTimeMs = 0, downTotalMove = 0;
+    let lastTapMs = 0, lastTapX = 0, lastTapY = 0;
+    let holdCharge = 0, holdHalfHaptic = false, holdFullHaptic = false;
+    let rippleRadius = 0, rippleAmp = 0;
+    let pointerStrength = 0, swipeBlow = 0, swipeDir = 1, autoBlow = 0;
 
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
     const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
     const hitPoint = new THREE.Vector3();
+
+    function updateHitPoint(clientX, clientY) {
+      const { w, h } = getViewportSize();
+      const nx = Math.max(0, Math.min(1, clientX / w));
+      const ny = Math.max(0, Math.min(1, clientY / h));
+      pointerNDC.set(nx * 2 - 1, -(ny * 2 - 1));
+      hitPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), new THREE.Vector3(0, camLookY, 0));
+      raycaster.setFromCamera(pointerNDC, camera);
+      if (raycaster.ray.intersectPlane(hitPlane, hitPoint)) {
+        pUniforms.uPointer3D.value.copy(hitPoint);
+      }
+      return { nx, ny };
+    }
 
     function shortestAngleDiff(a, b) {
       let d = (a - b) % (Math.PI * 2);
@@ -1988,7 +2198,7 @@
     let audioCtx = null;
     let climaxCompressor = null;
     let climaxMaster = null;
-    let climaxReverb = null;
+    let climaxWetInput = null;
     let climaxNoiseBuf = null;
 
     function buildClimaxBus(ac) {
@@ -2006,23 +2216,36 @@
         climaxCompressor.connect(climaxMaster);
         climaxMaster.connect(ac.destination);
 
-        const len = Math.floor(ac.sampleRate * 2.8);
-        const ir = ac.createBuffer(2, len, ac.sampleRate);
-        for (let ch = 0; ch < 2; ch++) {
-          const data = ir.getChannelData(ch);
-          let lp = 0;
-          for (let i = 0; i < len; i++) {
-            const decay = Math.pow(1 - i / len, 2.5);
-            const white = (Math.random() * 2 - 1) * decay;
-            lp = lp * 0.72 + white * 0.28;
-            data[i] = lp * (ch === 0 ? 1.0 : 0.96);
-          }
-        }
-        climaxReverb = ac.createConvolver();
-        climaxReverb.buffer = ir;
+        // Lightweight stereo ping-pong feedback delay (mobile-friendly zero Convolver CPU spike!)
+        climaxWetInput = ac.createGain();
+        climaxWetInput.gain.setValueAtTime(1.0, ac.currentTime);
+
+        const delayL = ac.createDelay(1.0);
+        const delayR = ac.createDelay(1.0);
+        delayL.delayTime.setValueAtTime(0.21, ac.currentTime);
+        delayR.delayTime.setValueAtTime(0.29, ac.currentTime);
+
+        const lpL = ac.createBiquadFilter();
+        const lpR = ac.createBiquadFilter();
+        lpL.type = 'lowpass'; lpL.frequency.setValueAtTime(2600, ac.currentTime);
+        lpR.type = 'lowpass'; lpR.frequency.setValueAtTime(2600, ac.currentTime);
+
+        const fbL = ac.createGain(); fbL.gain.setValueAtTime(0.40, ac.currentTime);
+        const fbR = ac.createGain(); fbR.gain.setValueAtTime(0.40, ac.currentTime);
+
+        const merger = ac.createChannelMerger(2);
         const wetGain = ac.createGain();
-        wetGain.gain.setValueAtTime(0.55, ac.currentTime);
-        climaxReverb.connect(wetGain);
+        wetGain.gain.setValueAtTime(0.46, ac.currentTime);
+
+        climaxWetInput.connect(delayL);
+        delayL.connect(lpL);
+        lpL.connect(fbL); fbL.connect(delayR);
+        delayR.connect(lpR);
+        lpR.connect(fbR); fbR.connect(delayL);
+
+        lpL.connect(merger, 0, 0);
+        lpR.connect(merger, 0, 1);
+        merger.connect(wetGain);
         wetGain.connect(climaxCompressor);
       } catch (_) {}
     }
@@ -2044,7 +2267,43 @@
     function getClimaxBus() {
       const ac = ensureAudio();
       if (!ac || ac.state !== 'running' || !climaxCompressor) return null;
-      return { ac, dry: climaxCompressor, wet: climaxReverb || climaxCompressor };
+      return { ac, dry: climaxCompressor, wet: climaxWetInput || climaxCompressor };
+    }
+
+    const TOUCH_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+    let lastTouchNoteMs = 0;
+
+    function playTouchNote(nx = 0.5, ny = 0.5, isChord = false) {
+      try {
+        const nowMs = performance.now();
+        if (!isChord && nowMs - lastTouchNoteMs < 105) return;
+        lastTouchNoteMs = nowMs;
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, dry, wet } = bus;
+        const t = ac.currentTime + 0.01;
+        const clampedY = Math.max(0, Math.min(1, ny));
+        const baseIdx = Math.max(0, Math.min(TOUCH_SCALE.length - 1, Math.floor((1 - clampedY) * (TOUCH_SCALE.length - 1))));
+        const offsets = isChord ? [0, 2, 4] : [0];
+        offsets.forEach((off, i) => {
+          const freq = TOUCH_SCALE[(baseIdx + off) % TOUCH_SCALE.length] * (i === 2 ? 1.5 : 1.0);
+          const st = t + i * 0.045;
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = i === 0 ? 'sine' : 'triangle';
+          o.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(isChord ? 0.068 : 0.075, st + 0.018);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + (isChord ? 1.45 : 0.95));
+          const dSend = ac.createGain(); dSend.gain.setValueAtTime(0.38, st);
+          const wSend = ac.createGain(); wSend.gain.setValueAtTime(0.85, st);
+          o.connect(g);
+          g.connect(dSend); dSend.connect(dry);
+          g.connect(wSend); wSend.connect(wet);
+          o.start(st);
+          o.stop(st + (isChord ? 1.5 : 1.0));
+        });
+      } catch (_) {}
     }
 
     function getNoiseBuffer(ac) {
@@ -2346,78 +2605,116 @@
       return Math.exp(-d * 1.9) * (1 - d * d);
     }
 
-    async function initMicrophone() {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: false },
-        });
-        const ac = ensureAudio() || new (window.AudioContext || window.webkitAudioContext)();
-        const src = ac.createMediaStreamSource(stream);
-        micAnalyser = ac.createAnalyser();
-        micAnalyser.fftSize = 1024;
-        micAnalyser.smoothingTimeConstant = 0.55;
-        src.connect(micAnalyser);
-        micFreqData = new Uint8Array(micAnalyser.frequencyBinCount);
-        micAvailable = true; micNoiseFloor = 0.14; blowHoldSec = 0;
-      } catch (err) { micAvailable = false; }
-    }
-
-    function sampleBlowWind(dt, now) {
-      if (!micAvailable || !micAnalyser || !micFreqData) { micLevel *= 0.85; return; }
-      if (now - startedPerfMs < 1400) { micLevel = 0; return; }
-      micAnalyser.getByteFrequencyData(micFreqData);
-      let lowSum = 0; for (let i = 1; i <= 7; i++) lowSum += micFreqData[i];
-      let midSum = 0; for (let i = 10; i <= 48; i++) midSum += micFreqData[i];
-      let highSum = 0; for (let i = 65; i <= 170; i++) highSum += micFreqData[i];
-      const lowBand = lowSum / (7 * 255), midBand = midSum / (39 * 255), highBand = highSum / (106 * 255);
-
-      const isBreath = lowBand > Math.max(0.24, micNoiseFloor * 2.2) && (lowBand + highBand * 0.55) > midBand * 1.18;
-      if (!isBreath) {
-        micNoiseFloor += (lowBand - micNoiseFloor) * Math.min(1, dt * (lowBand > micNoiseFloor ? 1.6 : 0.45));
-        micNoiseFloor = Math.max(0.08, Math.min(0.45, micNoiseFloor));
-        blowHoldSec = Math.max(0, blowHoldSec - dt * 2.2);
-        micLevel *= Math.pow(0.06, dt);
-      } else {
-        blowHoldSec += dt;
-        if (blowHoldSec >= 0.16) {
-          const norm = Math.max(0, (lowBand - Math.max(0.24, micNoiseFloor * 2.2)) / 0.34);
-          micLevel += (Math.min(1, norm) - micLevel) * Math.min(1, dt * 10);
+    let shakeAttached = false;
+    let lastShakeMs = 0;
+    function attachShakeListener() {
+      if (shakeAttached || typeof DeviceMotionEvent === 'undefined') return;
+      shakeAttached = true;
+      let prevAcc = null;
+      window.addEventListener('devicemotion', (e) => {
+        if (!started) return;
+        const a = e.accelerationIncludingGravity;
+        if (!a || a.x === null) return;
+        if (prevAcc) {
+          const d = Math.abs(a.x - prevAcc.x) + Math.abs(a.y - prevAcc.y) + Math.abs(a.z - prevAcc.z);
+          const nowMs = performance.now();
+          if (d > 26 && nowMs - lastShakeMs > 2200) {
+            lastShakeMs = nowMs;
+            triggerManualMeteor(nowMs * 0.001);
+            triggerHaptic([20, 30, 30]);
+            playTouchNote(0.5, 0.2, true);
+          }
         }
-      }
+        prevAcc = { x: a.x, y: a.y, z: a.z };
+      }, { passive: true });
     }
 
     world.addEventListener('pointerdown', (e) => {
       if (!started) return;
-      pointerDown = true; prevPX = e.clientX; prevPY = e.clientY;
+      hideTouchHint();
+      updateHitPoint(e.clientX, e.clientY);
+      pointerDown = true;
+      prevPX = e.clientX; prevPY = e.clientY;
+      downStartX = e.clientX; downStartY = e.clientY;
+      downTimeMs = performance.now();
+      downTotalMove = 0;
+      holdCharge = 0; holdHalfHaptic = false; holdFullHaptic = false;
       pointerStrength = 1.0;
       ensureAudio();
     });
+
     window.addEventListener('pointermove', (e) => {
       if (!started) return;
-      const w = window.innerWidth, h = window.innerHeight;
-      pointerNDC.set((e.clientX / w) * 2 - 1, -(e.clientY / h) * 2 + 1);
-      hitPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), new THREE.Vector3(0, 0, 0));
-      raycaster.setFromCamera(pointerNDC, camera);
-      if (raycaster.ray.intersectPlane(hitPlane, hitPoint)) {
-        pUniforms.uPointer3D.value.copy(hitPoint);
-        pointerStrength = Math.max(pointerStrength, pointerDown ? 1.0 : 0.55);
-      }
+      const { nx, ny } = updateHitPoint(e.clientX, e.clientY);
+      const { w, h } = getViewportSize();
 
       const dx = e.clientX - prevPX, dy = e.clientY - prevPY;
       const spd = Math.hypot(dx, dy);
+      if (pointerDown) downTotalMove += spd;
+
       if (pointerDown && spd > 0.5) {
         dragYaw -= (dx / Math.max(300, w)) * 2.4;
         dragPitch = Math.max(-0.55, Math.min(0.65, dragPitch - (dy / Math.max(300, h)) * 1.4));
+        pointerStrength = 1.0;
+        spawnTrailSparks(hitPoint, isMobile ? 2 : 3);
+      } else if (e.pointerType === 'mouse' && spd > 2) {
+        pointerStrength = Math.max(pointerStrength, 0.55);
       }
+
       if ((pointerDown || e.pointerType === 'mouse') && spd > 7) {
         swipeDir = dx >= 0 ? 1 : -1;
         swipeBlow = Math.min(1, swipeBlow + (spd / 55) * 0.35);
       }
       prevPX = e.clientX; prevPY = e.clientY;
     });
-    window.addEventListener('pointerup', () => { pointerDown = false; });
-    window.addEventListener('pointercancel', () => { pointerDown = false; });
+
+    function handlePointerRelease(e, isCancel = false) {
+      if (!started || !pointerDown) { pointerDown = false; return; }
+      pointerDown = false;
+      if (isCancel) { holdCharge = 0; return; }
+
+      const clientX = typeof e.clientX === 'number' ? e.clientX : prevPX;
+      const clientY = typeof e.clientY === 'number' ? e.clientY : prevPY;
+      const { nx, ny } = updateHitPoint(clientX, clientY);
+      const nowMs = performance.now();
+
+      if (holdCharge > 0.25 && downTotalMove < 28) {
+        pUniforms.uRippleOrigin.value.copy(hitPoint);
+        rippleRadius = 0.05;
+        rippleAmp = 1.15 + holdCharge * 1.25;
+        spawnBurstSparks(hitPoint, isMobile ? 36 : 52, true);
+        triggerHaptic([20, 20, 45]);
+        playTouchNote(nx, ny, true);
+        holdCharge = 0;
+        return;
+      }
+
+      if (downTotalMove < 22 && nowMs - downTimeMs < 380) {
+        pUniforms.uRippleOrigin.value.copy(hitPoint);
+        rippleRadius = 0.05;
+        rippleAmp = 0.90;
+        spawnBurstSparks(hitPoint, isMobile ? 14 : 18, false);
+        triggerHaptic(12);
+        const isDoubleTap = (nowMs - lastTapMs < 320) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 48);
+        if (isDoubleTap) {
+          triggerManualMeteor(nowMs * 0.001);
+          rippleAmp = 1.25;
+          playTouchNote(nx, ny, true);
+          lastTapMs = 0;
+        } else {
+          playTouchNote(nx, ny, false);
+          lastTapMs = nowMs;
+          lastTapX = clientX;
+          lastTapY = clientY;
+        }
+        if (activeChIdx === 8) {
+          spawnUserLantern(hitPoint);
+        }
+      }
+    }
+
+    window.addEventListener('pointerup', (e) => handlePointerRelease(e, false));
+    window.addEventListener('pointercancel', (e) => handlePointerRelease(e, true));
     world.addEventListener('wheel', (e) => {
       if (!started) return;
       userZoomOffset = Math.max(-5.5, Math.min(7.5, userZoomOffset + e.deltaY * 0.01));
@@ -2436,6 +2733,7 @@
       facingBLatched = false;
       triggeredClimaxCues.clear();
       ensureAudio();
+      showTouchHintOnce();
 
       try {
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -2444,6 +2742,14 @@
           attachGyro();
         }
       } catch (e) { attachGyro(); }
+
+      try {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          DeviceMotionEvent.requestPermission().then((r) => { if (r === 'granted') attachShakeListener(); }).catch(() => {});
+        } else {
+          attachShakeListener();
+        }
+      } catch (e) { attachShakeListener(); }
 
       const syncSeek = () => {
         if (pendingSeekSec <= 0) return;
@@ -2456,21 +2762,23 @@
       }
 
       try {
-        bgm.volume = 0;
+        if (!isIOS) bgm.volume = 0;
         const p = bgm.play();
         if (p && typeof p.then === 'function') {
           p.then(() => {
             audioStarted = true;
-            let v = 0;
-            const fade = setInterval(() => {
-              v = Math.min(0.88, v + 0.05);
-              bgm.volume = v;
-              if (v >= 0.88) clearInterval(fade);
-            }, 80);
+            if (!isIOS) {
+              let v = 0;
+              const fade = setInterval(() => {
+                v = Math.min(0.88, v + 0.05);
+                bgm.volume = v;
+                if (v >= 0.88) clearInterval(fade);
+              }, 80);
+            }
           }).catch(() => { audioStarted = false; });
         } else {
           audioStarted = true;
-          bgm.volume = 0.88;
+          if (!isIOS) bgm.volume = 0.88;
         }
       } catch (e) { audioStarted = false; }
 
@@ -2484,27 +2792,31 @@
         } catch (e) {}
       }
 
-      initMicrophone().finally(() => { if (started && bgm.paused) bgm.play().catch(() => {}); });
       gate.classList.add('fade-out');
       setTimeout(() => { gate.classList.add('hidden'); }, 860);
     });
 
     function onResize() {
-      const w = window.innerWidth, h = window.innerHeight;
-      const pr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const { w, h } = getViewportSize();
+      world.style.width = w + 'px';
+      world.style.height = h + 'px';
+      const pr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.15 : 1.5);
+      const bs = isMobile ? 3 : 2;
       renderer.setPixelRatio(pr);
-      renderer.setSize(w, h);
+      renderer.setSize(w, h, false);
       composer.setSize(w, h);
-      bloomPass.setSize(Math.max(1, Math.floor(w / 2)), Math.max(1, Math.floor(h / 2)));
+      bloomPass.setSize(Math.max(1, Math.floor(w / bs)), Math.max(1, Math.floor(h / bs)));
       pUniforms.uPixelRatio.value = pr;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       syncGateOrientation();
     }
     window.addEventListener('resize', onResize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => {
       gyroBaseYaw = null;
       setTimeout(onResize, 160);
+      setTimeout(onResize, 360);
     });
 
     // =========================================================================
@@ -2553,7 +2865,16 @@
       const pB = CAM_POSES[nextIdx];
       let pitch = THREE.MathUtils.lerp(pA.pitch, pB.pitch, morphT) + Math.sin(elapsed * 0.16) * 0.04;
       let dist = THREE.MathUtils.lerp(pA.dist, pB.dist, morphT);
-      const lookY = THREE.MathUtils.lerp(pA.lookY, pB.lookY, morphT);
+      let lookY = THREE.MathUtils.lerp(pA.lookY, pB.lookY, morphT);
+
+      const { w: vw, h: vh } = getViewportSize();
+      const aspect = vw / Math.max(1, vh);
+      if (aspect < 1.0) {
+        dist *= Math.min(1.58, 1.12 / Math.max(0.55, aspect));
+      } else if (vh < 480 && aspect >= 1.3) {
+        dist += 1.4;
+        lookY -= 0.18;
+      }
 
       if (started && songT >= 66.0 && songT < 72.5) {
         const wPull = Math.sin(Math.min(1, (songT - 66.0) / 6.5) * Math.PI);
@@ -2588,7 +2909,6 @@
           songT = ((now - cycleStartPerfMs) / 1000) % BASE_DURATION;
         }
         if (songT < prevSongT - 10) {
-          shownCouplets.clear();
           triggeredClimaxCues.clear();
           blowPeakHold = 0;
           activeChIdx = -1;
@@ -2596,14 +2916,44 @@
         prevSongT = songT;
       }
 
-      sampleBlowWind(dt, now);
       swipeBlow = Math.max(0, swipeBlow - dt * 0.85);
-      pointerStrength = Math.max(0, pointerStrength - dt * (pointerDown ? 0.2 : 1.5));
+      pointerStrength = Math.max(0, pointerStrength - dt * (pointerDown ? 0.2 : 1.6));
+
+      if (started && pointerDown && downTotalMove < 28) {
+        const elapsedHoldSec = (now - downTimeMs) / 1000;
+        if (elapsedHoldSec > 0.22) {
+          holdCharge = Math.min(1.0, (elapsedHoldSec - 0.22) / 1.1);
+          pointerStrength = Math.max(pointerStrength, 0.90);
+          if (!holdHalfHaptic && holdCharge >= 0.45) { holdHalfHaptic = true; triggerHaptic(14); }
+          if (!holdFullHaptic && holdCharge >= 0.95) { holdFullHaptic = true; triggerHaptic(24); }
+          for (let s = 0; s < 2; s++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 1.6 + Math.random() * 1.4;
+            const ox = Math.cos(ang) * rad;
+            const oy = (Math.random() - 0.5) * rad;
+            const oz = Math.sin(ang) * rad;
+            spawnSpark(hitPoint.x + ox, hitPoint.y + oy, hitPoint.z + oz, -ox * 1.35, -oy * 1.35, -oz * 1.35, 1.0, 0.92, 0.55, 0.58);
+          }
+        }
+      } else if (!pointerDown) {
+        holdCharge = Math.max(0, holdCharge - dt * 4.5);
+      }
+
+      if (rippleAmp > 0.002) {
+        rippleRadius += dt * 7.5;
+        rippleAmp *= Math.pow(0.18, dt);
+        if (rippleAmp < 0.003) rippleAmp = 0;
+      }
+
+      pUniforms.uPointerStrength.value = pointerStrength;
+      pUniforms.uHoldCharge.value = holdCharge;
+      pUniforms.uRippleRadius.value = rippleRadius;
+      pUniforms.uRippleAmp.value = rippleAmp;
 
       autoBlow = 0;
       if (started && songT > 12.2 && songT < 15.2) autoBlow = Math.sin(((songT - 12.2) / 3.0) * Math.PI) * 0.65;
 
-      const rawBlow = Math.max(micLevel, swipeBlow, autoBlow);
+      const rawBlow = Math.max(swipeBlow, autoBlow);
       blowPeakHold = Math.max(rawBlow, blowPeakHold - dt * 0.42);
       pUniforms.uBlow.value += (blowPeakHold - pUniforms.uBlow.value) * Math.min(1, dt * 8);
       pUniforms.uWindDir.value.set(swipeDir, 0.32, 0.22).normalize();
@@ -2694,13 +3044,6 @@
       skyUniforms.uTime.value = elapsed;
 
       if (started) {
-        for (let i = 0; i < COUPLETS.length; i++) {
-          const c = COUPLETS[i];
-          if (!shownCouplets.has(i) && songT >= c.time && songT < c.time + 5.0) {
-            shownCouplets.add(i);
-            showWhisper(c.text, 4800);
-          }
-        }
         for (let i = 0; i < CLIMAX_CUES.length; i++) {
           const cue = CLIMAX_CUES[i];
           if (!triggeredClimaxCues.has(cue.id) && songT >= cue.time && songT < cue.time + 1.5) {
@@ -2737,7 +3080,9 @@
       );
       camera.lookAt(0, camLookY, 0);
 
-      updateMeteor(started ? songT : -1, camYaw);
+      updateMeteor(started ? songT : -1, elapsed, camYaw);
+      stepSparks(dt);
+      stepUserLanterns(dt, elapsed);
       bgStars.rotation.y = elapsed * 0.012;
       composer.render();
     }
