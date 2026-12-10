@@ -115,6 +115,159 @@
       opacity: 0.92;
     }
 
+    #wish-hud.god-mode {
+      pointer-events: auto;
+      background: linear-gradient(135deg, rgba(40, 24, 6, 0.72), rgba(18, 12, 38, 0.72));
+      border-color: rgba(253, 224, 71, 0.55);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.35), 0 0 32px rgba(244, 114, 182, 0.22);
+    }
+
+    #btn-secret-mail {
+      display: none;
+      margin-left: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 224, 71, 0.65);
+      background: rgba(253, 224, 71, 0.18);
+      color: #fef08a;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #wish-hud.god-mode #btn-secret-mail {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    #secret-card-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 18px;
+      background: radial-gradient(circle at 50% 48%, rgba(16, 10, 38, 0.14), rgba(4, 6, 18, 0.36));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.55s ease;
+    }
+
+    #secret-card-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #secret-card {
+      position: relative;
+      width: min(500px, 92vw);
+      max-height: calc(100vh - 24px);
+      max-height: calc(100dvh - 24px);
+      overflow-y: auto;
+      padding: 20px 24px 18px;
+      border-radius: 22px;
+      background: linear-gradient(155deg, rgba(14, 18, 44, 0.74), rgba(34, 14, 46, 0.72));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(253, 224, 71, 0.45);
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.68),
+        0 0 42px rgba(251, 191, 36, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      text-align: center;
+      color: #f8fafc;
+      transform: translateY(14px) scale(0.95);
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #secret-card-backdrop.open #secret-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .secret-badge {
+      display: inline-block;
+      margin-bottom: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(251, 191, 36, 0.20), rgba(244, 114, 182, 0.20), rgba(56, 189, 248, 0.20));
+      border: 1px solid rgba(253, 224, 71, 0.42);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: #fde68a;
+    }
+
+    .secret-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(22px, 4vw, 31px);
+      font-weight: 700;
+      line-height: 1.15;
+      color: #fffef5;
+      text-shadow: 0 0 22px rgba(253, 224, 71, 0.36);
+      margin-bottom: 8px;
+    }
+
+    .secret-body {
+      font-size: 13px;
+      line-height: 1.5;
+      color: rgba(241, 245, 249, 0.92);
+      margin-bottom: 10px;
+    }
+
+    .secret-quote {
+      margin: 0 auto 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(253, 224, 71, 0.13), rgba(244, 114, 182, 0.11));
+      border: 1px solid rgba(253, 224, 71, 0.38);
+      font-size: 13.5px;
+      font-weight: 600;
+      line-height: 1.48;
+      color: #fef08a;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .secret-power {
+      font-size: 11px;
+      color: #bae6fd;
+      opacity: 0.92;
+      margin-bottom: 12px;
+    }
+
+    #btn-close-secret {
+      padding: 9px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 224, 71, 0.68);
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.24), rgba(244, 114, 182, 0.22));
+      color: #fffef5;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.38);
+      transition: transform 0.16s ease;
+    }
+
+    #btn-close-secret:active {
+      transform: scale(0.96);
+    }
+
+    @media (max-height: 460px) {
+      #secret-card {
+        padding: 12px 18px 11px;
+        border-radius: 18px;
+      }
+      .secret-badge { margin-bottom: 5px; font-size: 9.5px; padding: 3px 10px; }
+      .secret-title { font-size: 21px; margin-bottom: 5px; }
+      .secret-body { font-size: 12px; line-height: 1.4; margin-bottom: 7px; }
+      .secret-quote { font-size: 12.5px; line-height: 1.4; padding: 8px 12px; margin-bottom: 7px; }
+      .secret-power { font-size: 10.5px; margin-bottom: 8px; }
+      #btn-close-secret { padding: 7px 18px; font-size: 12px; }
+    }
+
     .wish-pip {
       font-size: 13px;
       line-height: 1;
@@ -284,6 +437,17 @@
       <span class="wish-pip">✧</span>
       <span class="wish-pip">✧</span>
       <span class="wish-pip">✧</span>
+      <button type="button" id="btn-secret-mail" title="Mở lại lời nhắn bí mật">💌 Mở thiệp</button>
+    </div>
+    <div id="secret-card-backdrop" aria-hidden="true">
+      <div id="secret-card" role="dialog" aria-modal="true" aria-labelledby="secret-card-title">
+        <div class="secret-badge">✦ 5/5 NGÔI SAO ƯỚC NGUYỆN • CHỦ NHÂN BẦU TRỜI ✦</div>
+        <h2 id="secret-card-title" class="secret-title">Vãiiii em mở được thật luôn!</h2>
+        <p class="secret-body">Aiguu không ngờ luôn ấy, nếu em đọc được những dòng này thì đừng vội khoe anh vội heng, nếu em đồng ý những gì anh nói dưới đây thì hãy khoe anh nhé.</p>
+        <div class="secret-quote">Anh biết là có hơi vội nhưng anh muốn được đi chơi cùng em, aiguu anh háo hức lắm rồi không đợi được nữa đâu !!!</div>
+        <div class="secret-power">⚡ Quyền năng ẩn đã mở: Chạm gọi sao băng · Giữ tay tạo xoáy ngân hà vàng kim</div>
+        <button type="button" id="btn-close-secret">Giữ bí mật &amp; ngắm bầu trời tiếp ✨</button>
+      </div>
     </div>
     <div id="slowmo-badge">❄ Ngưng đọng thời gian 360°</div>
     <audio id="bgm" src="assets/bgm.m4a" loop playsinline preload="auto"></audio>
@@ -314,6 +478,10 @@
     const touchHintEl = document.getElementById('touch-hint');
     const wishHudEl = document.getElementById('wish-hud');
     const wishPips = wishHudEl ? Array.from(wishHudEl.querySelectorAll('.wish-pip')) : [];
+    const btnSecretMail = document.getElementById('btn-secret-mail');
+    const secretCardBackdrop = document.getElementById('secret-card-backdrop');
+    const secretCardEl = document.getElementById('secret-card');
+    const btnCloseSecret = document.getElementById('btn-close-secret');
     const slowmoBadgeEl = document.getElementById('slowmo-badge');
     const bgm = document.getElementById('bgm');
     const gate = document.getElementById('gate');
@@ -368,6 +536,9 @@
         const raw = parseFloat(urlParams ? urlParams.get('yaw') : '');
         return Number.isFinite(raw) ? raw : 0;
       } catch (e) { return 0; }
+    })();
+    const autoUnlockWish5 = (() => {
+      try { return (urlParams ? urlParams.get('wish') : '') === '5'; } catch (e) { return false; }
     })();
 
     let startedPerfMs = 0;
@@ -448,6 +619,7 @@
       uMusicEnergy: { value: 0.25 },
       uComboGlow: { value: 0 },
       uWaterGlow: { value: 0 },
+      uRainbowMode: { value: 0 },
     };
     const skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(120, 32, 24),
@@ -473,6 +645,7 @@
           uniform float uMusicEnergy;
           uniform float uComboGlow;
           uniform float uWaterGlow;
+          uniform float uRainbowMode;
           varying vec3 vDir;
 
           float smoothCloud(vec3 p) {
@@ -522,6 +695,12 @@
               vec3 mwCore = vec3(0.044, 0.031, 0.028) * core * (0.32 + 0.68 * dust);
               vec3 mwViolet = vec3(0.018, 0.009, 0.038) * band * cloud2;
               col += ((mwOuter + mwCore + mwViolet) * (1.0 - rift * 0.45 * band)) * uMilkyWay;
+            }
+            if (uRainbowMode > 0.005) {
+              float rWave = d.x * 2.2 + d.y * 1.6 + cloud1 * 2.4 - uTime * 0.42;
+              vec3 rainbowRibbon = 0.5 + 0.5 * cos(rWave + vec3(0.0, 2.094, 4.188));
+              float rBand = smoothstep(-0.35, 0.75, d.y + cloud2 * 0.35);
+              col += rainbowRibbon * rBand * (0.14 + cloud2 * 0.10) * uRainbowMode;
             }
             gl_FragColor = vec4(col, 1.0);
           }
@@ -1080,7 +1259,7 @@
           else { fx = sp.x - ft * 1.45 + chord; fy = sp.y + 0.52 + ft * 2.15; fz = sp.z - (0.85 + ft * 1.10); }
           tmp.set(fx, fy, fz).applyEuler(eul);
           const isLead = chord < -0.26 * (1 - ft * 0.5), isRim = Math.abs(chord) > 0.34 * (1 - ft * 0.55), dim = nearSide ? 1.0 : 0.78;
-          setP(sh, idx, tmp.x, tmp.y, tmp.z, (isLead ? 0.94 : (isRim ? 0.88 : 0.52)) * dim, (isLead ? 0.96 : (isRim ? 0.78 : 0.84)) * dim, 1.0 * dim, uPec + ft * 0.22, ft);
+          setP(sh, idx, tmp.x, tmp.y, tmp.z, (isLead ? 0.94 : (isRim ? 0.88 : 0.52)) * dim, (isLead ? 0.96 : (isRim ? 0.78 : 0.84)) * dim, 1.0 * dim, 2.0 + ft, nearSide ? 1.0 : -1.0);
         }
       }
 
@@ -1105,7 +1284,7 @@
           if (k < 90) { const t = k / 90, bodyR = Math.sin(Math.pow(t, 0.65) * Math.PI) * 0.22 * fScale, a = rnd() * Math.PI * 2; fx = (-0.52 + t * 0.92) * fScale; fy = Math.sin(a) * bodyR; fz = Math.cos(a) * bodyR * 0.6; }
           else { const side = k % 2 === 0 ? 1 : -1, tt = (k - 90) / 35; fx = (0.38 + tt * 0.34) * fScale; fy = side * (0.03 + tt * 0.22) * fScale + (rnd() - 0.5) * 0.02; fz = (rnd() - 0.5) * 0.03; }
           fTmp.set(fx, fy, fz).applyEuler(fishRot);
-          setP(sh, idx, fCenter.x + fTmp.x, fCenter.y + fTmp.y, fCenter.z + fTmp.z, 1.0, isGold ? 0.76 : 0.42 + (k / 125) * 0.26, isGold ? 0.32 : 0.70 + (k / 125) * 0.22, uAnchor, f * 0.45);
+          setP(sh, idx, fCenter.x + fTmp.x, fCenter.y + fTmp.y, fCenter.z + fTmp.z, 1.0, isGold ? 0.76 : 0.42 + (k / 125) * 0.26, isGold ? 0.32 : 0.70 + (k / 125) * 0.22, -0.5 - (f / 32.0) * 0.8, f * 0.45);
         }
       }
 
@@ -1175,119 +1354,280 @@
       return sh;
     }
 
-    // SHAPE 6: Epic Mythical Golden Fire Phoenix (Upward-Soaring 13u Wings, 7 Peacock Tail Plumes, Twin Solar Halos) (48,000 pts)
+    // SHAPE 6: True Anatomical 3D Soaring Fire Phoenix (48,000 pts: Horizontal-Climbing Raptor Torso, 3/4 Profile Head & Hooked Beak, Broad Cambered Wings, 10 Slotted Primaries, 11-Feather Tail Fan + 5 Tapered Tail Plumes)
     function buildPhoenixShape() {
       const sh = createEmptyShape();
       const rnd = makeSeededRand(6888);
       let idx = 0;
-      const eul = new THREE.Euler(0.14, -0.18, 0.06), tmp = new THREE.Vector3();
+      const eul = new THREE.Euler(0.08, -0.22, 0.02), tmp = new THREE.Vector3();
+      const headRot = new THREE.Euler(0.04, 0.48, 0.0), hTmp = new THREE.Vector3();
 
-      // 1. Sculpted Imperial Body, Arched Swan Neck, Hooked Beak, Eye & 5 Sweeping Crown Plumes (6,500 pts; meta.x = 0)
-      for (let k = 0; k < 6500 && idx < PARTICLE_COUNT; k++, idx++) {
-        let lx = 0, ly = 0, lz = 0, rCol = 1.0, gCol = 0.78, bCol = 0.26;
-        const frac = k / 6500;
-        if (frac < 0.14) {
-          const isBeak = frac > 0.095, isEye = frac > 0.08 && frac <= 0.095;
-          if (isEye) {
-            const a = rnd() * Math.PI * 2, r = rnd() * 0.055;
-            lx = 0.16 + Math.cos(a) * r; ly = 2.52 + Math.sin(a) * r; lz = 0.66 + Math.cos(a) * r;
-            rCol = 0.96; gCol = 1.0; bCol = 1.0;
-          } else if (isBeak) {
-            const u = rnd(), rad = (1 - u) * 0.12, a = rnd() * Math.PI * 2;
-            lx = Math.cos(a) * rad * 0.55; ly = 2.48 - u * 0.18 + Math.sin(a) * rad; lz = 0.76 + u * 0.56;
-            rCol = 1.0; gCol = 0.94; bCol = 0.54;
-          } else {
-            const a = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), r = 0.26 * Math.cbrt(rnd());
-            lx = Math.sin(ph) * Math.cos(a) * r * 0.85; ly = 2.48 + Math.cos(ph) * r; lz = 0.60 + Math.sin(ph) * Math.sin(a) * r;
-            rCol = 1.0; gCol = 0.88; bCol = 0.36;
-          }
-        } else if (frac < 0.36) {
-          const plume = k % 5, t = rnd();
-          const spreadX = (plume - 2) * 0.14 * t + (rnd() - 0.5) * 0.04;
-          const sweepY = 2.60 + Math.sin(t * Math.PI * 0.72) * (0.48 + (plume % 3) * 0.22) - t * 0.16;
-          const sweepZ = 0.50 - t * (1.35 + (plume % 3) * 0.36);
-          lx = spreadX; ly = sweepY + (rnd() - 0.5) * 0.035; lz = sweepZ;
-          const isTip = t > 0.80; rCol = 1.0; gCol = isTip ? 0.96 : 0.68 + (plume % 3) * 0.10; bCol = isTip ? 0.64 : 0.26;
-        } else {
-          const u = rnd(), spineY = 2.38 - u * 3.25 + Math.sin(u * Math.PI * 1.4) * 0.42, spineZ = 0.54 - u * 2.15 + Math.sin(u * Math.PI * 1.1) * 0.35;
-          const radius = (0.18 + Math.sin(Math.pow(u, 0.72) * Math.PI) * 0.52) * (1.0 - u * 0.34), a = rnd() * Math.PI * 2, fill = Math.sqrt(0.45 + 0.55 * rnd());
-          lx = Math.cos(a) * radius * fill * 0.90; ly = spineY + Math.sin(a) * radius * fill; lz = spineZ;
-          const breastGlow = u > 0.20 && u < 0.60 && Math.sin(a) < 0.2;
-          rCol = 1.0; gCol = breastGlow ? 0.92 : THREE.MathUtils.lerp(0.86, 0.38, u); bCol = breastGlow ? 0.50 : THREE.MathUtils.lerp(0.38, 0.22, u);
-        }
+      // 1. Horizontal-Climbing Torso, Slender S-Neck, 3/4 Profile Head & Hooked Beak, Swept Crest & Tucked Talons (6,500 pts; meta.x = 0.0)
+      // 1A. Muscular Keel Breast & Tapering Fuselage (3,000 pts)
+      for (let k = 0; k < 3000 && idx < PARTICLE_COUNT; k++, idx++) {
+        const u = Math.pow(rnd(), 0.92); // 0 = front keel chest -> 1 = tail rump
+        const spY = 0.55 - u * 1.10 + Math.sin(u * Math.PI) * 0.24;
+        const spZ = 1.05 - u * 2.50;
+        const profile = Math.sin(Math.pow(u, 0.60) * Math.PI);
+        const ry = (0.18 + profile * 0.46) * (1.0 - u * 0.42);
+        const rx = (0.14 + profile * 0.32) * (1.0 - u * 0.48);
+        const a = rnd() * Math.PI * 2;
+        const shell = Math.sqrt(0.42 + 0.58 * rnd());
+        const lx = Math.cos(a) * rx * shell;
+        const ly = spY + Math.sin(a) * ry * shell;
+        const lz = spZ;
+        const isChest = Math.sin(a) < 0.15 && u < 0.55 && shell > 0.58;
+        const rCol = isChest ? 1.0 : 0.96;
+        const gCol = isChest ? THREE.MathUtils.lerp(0.84, 0.52, u) : THREE.MathUtils.lerp(0.46, 0.14, u);
+        const bCol = isChest ? 0.22 : 0.08;
         tmp.set(lx, ly, lz).applyEuler(eul);
         setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, 0.0, 0.0);
       }
 
-      // 2. Vast Upward-Sweeping 3-Tier Fenghuang Wings (23,500 pts — staggered splayed primary pinions!)
-      for (let k = 0; k < 23500 && idx < PARTICLE_COUNT; k++, idx++) {
+      // 1B. Slender S-Curve Neck (1,100 pts)
+      for (let k = 0; k < 1100 && idx < PARTICLE_COUNT; k++, idx++) {
+        const u = rnd();
+        const ny = 0.65 + u * 1.07 + Math.sin(u * Math.PI) * 0.06;
+        const nz = 0.95 + Math.sin(u * Math.PI * 0.85) * 0.32 + u * 0.40;
+        const rad = (0.24 - u * 0.08) * Math.sqrt(0.35 + 0.65 * rnd());
+        const a = rnd() * Math.PI * 2;
+        tmp.set(Math.cos(a) * rad * 0.88, ny, nz + Math.sin(a) * rad).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z, 1.0, THREE.MathUtils.lerp(0.76, 0.86, u), THREE.MathUtils.lerp(0.18, 0.32, u), 0.0, 0.0);
+      }
+
+      // 1C. Sculpted 3/4 Profile Cranium, Hooked Eagle Beak & Crisp Amber-Gold Eye (900 pts)
+      for (let k = 0; k < 900 && idx < PARTICLE_COUNT; k++, idx++) {
+        let hx = 0, hy = 0, hz = 0, rCol = 1.0, gCol = 0.84, bCol = 0.28;
+        if (k < 500) {
+          const a = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), fill = Math.cbrt(0.30 + 0.70 * rnd());
+          hx = Math.sin(ph) * Math.cos(a) * 0.19 * fill;
+          hy = Math.cos(ph) * 0.22 * fill;
+          hz = Math.sin(ph) * Math.sin(a) * 0.30 * fill;
+          const isBrow = hy > 0.05 && hz > 0.02;
+          rCol = 1.0; gCol = isBrow ? 0.92 : 0.78; bCol = isBrow ? 0.42 : 0.18;
+        } else if (k < 780) {
+          // Sharp hooked upper eagle bill + tucked lower mandible
+          const u = rnd(), isLower = k >= 710;
+          const a = rnd() * Math.PI * 2, rad = (1.0 - u) * (isLower ? 0.048 : 0.085);
+          hx = Math.cos(a) * rad * 0.60;
+          hy = isLower ? (-0.07 - u * 0.05 + Math.sin(a) * rad) : (0.01 - Math.pow(u, 1.8) * 0.26 + Math.sin(a) * rad * 0.72);
+          hz = 0.22 + u * (isLower ? 0.28 : 0.48);
+          rCol = 1.0; gCol = 0.96; bCol = 0.56;
+        } else {
+          // Sharp fierce amber-gold eye on turned 3/4 profile side
+          const a = rnd() * Math.PI * 2, r = rnd() * 0.052;
+          hx = 0.155 + Math.cos(a) * r * 0.4;
+          hy = 0.05 + Math.sin(a) * r;
+          hz = 0.10 + Math.cos(a) * r;
+          rCol = 1.0; gCol = 0.96; bCol = 0.58;
+        }
+        hTmp.set(hx, hy, hz).applyEuler(headRot);
+        tmp.set(hTmp.x, 1.82 + hTmp.y, 1.48 + hTmp.z).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, 0.0, 0.0);
+      }
+
+      // 1D. Sleek Swept-Back Golden-Pheasant Head Crest (9 fine layered feathers, 1,100 pts)
+      for (let k = 0; k < 1100 && idx < PARTICLE_COUNT; k++, idx++) {
+        const strand = k % 9, t = Math.pow(rnd(), 0.85);
+        const sym = (strand - 4) * 0.032;
+        const archY = 0.08 + Math.sin(t * Math.PI * 0.65) * (0.28 - Math.abs(strand - 4) * 0.025) - t * 0.05;
+        const wisp = (rnd() - 0.5) * 0.028 * (1 - t * 0.5);
+        hTmp.set(sym * (1.0 + t * 2.2) + wisp, 0.12 + archY + wisp, -0.04 - t * (0.85 + (strand % 3) * 0.14)).applyEuler(new THREE.Euler(0.04, 0.28, 0));
+        tmp.set(hTmp.x, 1.82 + hTmp.y, 1.48 + hTmp.z).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z, 1.0, THREE.MathUtils.lerp(0.88, 0.22, t), THREE.MathUtils.lerp(0.32, 0.16, t), 0.0, 0.0);
+      }
+
+      // 1E. Tucked Aerodynamic Raptor Talons Under Belly (400 pts)
+      for (let k = 0; k < 400 && idx < PARTICLE_COUNT; k++, idx++) {
         const side = k % 2 === 0 ? 1 : -1;
-        const tier = k % 12;
-        const isCoverts = tier < 4;
-        const featherBand = k % 14;
-        const chordFrac = isCoverts ? (rnd() * 0.42) : (featherBand / 13);
-        const featherReach = isCoverts ? 0.52 : (1.08 - chordFrac * 0.46);
-        const spanU = Math.pow(rnd(), 0.72) * featherReach;
-        const isPrimaryPinion = !isCoverts && spanU > 0.52;
+        const toe = Math.floor(k / 2) % 3, t = rnd();
+        const legX = side * (0.18 + (toe - 1) * 0.045 * t);
+        const legY = -0.35 - t * 0.34 - Math.pow(Math.max(0, t - 0.55), 1.6) * 0.22;
+        const legZ = -0.15 - t * 0.42;
+        tmp.set(legX + (rnd() - 0.5) * 0.03, legY, legZ + (rnd() - 0.5) * 0.03).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z, 1.0, 0.78, 0.26, 0.0, 0.0);
+      }
 
-        // Heroic upward-and-outward soaring sweep with individual tapered quill tips
-        const spanX = (0.14 + spanU * 6.35 + (isPrimaryPinion ? (1.0 - chordFrac) * (spanU - 0.52) * 0.85 : 0)) * side;
-        const tipLift = Math.pow(Math.max(0, spanU - 0.55), 1.4) * (1.25 - chordFrac * 1.6);
-        const soarY = 0.68 + Math.pow(spanU, 1.15) * 2.85 + Math.sin(spanU * Math.PI * 0.92) * 0.62 + tipLift;
-        const chordDepth = (2.35 * Math.sin(Math.min(1, spanU) * Math.PI * 0.85 + 0.24)) * (1.0 - spanU * 0.24);
+      // 2. Broad, Anatomically Accurate Eagle / Fire-Phoenix Wings (30,500 pts; meta.x = 1.0 + spanU, meta.y = side)
+      // Shoulder (0.32, 0.52, 0.42) -> muscular wrist (3.06, 1.38, 0.45) -> broad soaring tip (6.85, 0.92, -0.73)
+      function wingArchPos(spanU, side) {
+        const x = (0.32 + spanU * 6.53) * side;
+        const crest = Math.sin(Math.pow(spanU, 0.72) * Math.PI * 0.90);
+        const y = 0.52 + crest * 0.68 + spanU * 0.16;
+        const z = 0.42 + Math.sin(spanU * Math.PI * 0.65) * 0.46 - Math.pow(spanU, 1.50) * 1.15;
+        return { x, y, z };
+      }
 
-        const splayY = isPrimaryPinion ? (0.38 - chordFrac) * 1.18 * (spanU - 0.52) : 0;
-        const quillJitter = (rnd() - 0.5) * (0.04 + (1 - spanU * 0.45) * 0.04);
-        const lx = spanX + (rnd() - 0.5) * 0.08;
-        const ly = soarY - chordFrac * chordDepth * 0.68 + splayY + quillJitter;
-        const lz = -0.10 - Math.pow(spanU, 1.32) * 1.65 - chordFrac * chordDepth * 0.58 + (rnd() - 0.5) * 0.05;
+      // Layer A: Rounded Leading Wing-Bow & Alula Thumb Feather Tuft at Wrist (2,500 pts)
+      for (let k = 0; k < 2500 && idx < PARTICLE_COUNT; k++, idx++) {
+        const side = k % 2 === 0 ? 1 : -1;
+        if (k < 2200) {
+          const spanU = Math.pow(rnd(), 0.85);
+          const bow = wingArchPos(spanU, side);
+          const rad = (0.15 - spanU * 0.09) * Math.sqrt(rnd());
+          const a = rnd() * Math.PI * 2;
+          tmp.set(bow.x + Math.cos(a) * rad * 0.5, bow.y + Math.sin(a) * rad, bow.z + Math.cos(a) * rad * 0.6).applyEuler(eul);
+          setP(sh, idx, tmp.x, tmp.y, tmp.z, 1.0, 0.90, 0.44, 1.0 + spanU, side);
+        } else {
+          const uA = rnd(), fea = k % 3;
+          const bow = wingArchPos(0.41 + fea * 0.02, side);
+          const lx = bow.x + side * uA * 0.42;
+          const ly = bow.y + 0.05 + uA * 0.14 - fea * 0.04;
+          const lz = bow.z + 0.10 - uA * 0.36;
+          tmp.set(lx, ly, lz).applyEuler(eul);
+          setP(sh, idx, tmp.x, tmp.y, tmp.z, 1.0, 0.92, 0.52, 1.42, side);
+        }
+      }
 
-        const isShaft = k % 9 === 0;
-        const isCrimsonEdge = chordFrac > 0.70 || spanU > 0.74;
-        let rCol, gCol, bCol;
-        if (isShaft && spanU > 0.82) { rCol = 1.0; gCol = 0.95; bCol = 0.80; }
-        else if (isCrimsonEdge) { rCol = 1.0; gCol = 0.24 + Math.max(0, 1 - spanU) * 0.30; bCol = 0.44 + Math.min(1, spanU) * 0.40; }
-        else if (isCoverts) { rCol = 1.0; gCol = 0.92; bCol = 0.48; }
-        else { rCol = 1.0; gCol = THREE.MathUtils.lerp(0.86, 0.42, Math.min(1, spanU * 0.65 + chordFrac * 0.35)); bCol = THREE.MathUtils.lerp(0.40, 0.14, Math.min(1, spanU)); }
+      // Layer B: Dense Sculpted Upper/Mid Wing Airfoil Coverts Visible Broadside (10,000 pts)
+      for (let k = 0; k < 10000 && idx < PARTICLE_COUNT; k++, idx++) {
+        const side = k % 2 === 0 ? 1 : -1;
+        const spanU = Math.pow(rnd(), 0.82) * 0.72;
+        const bow = wingArchPos(spanU, side);
+        const tier = k % 5; // 5 realistic scalloped covert tiers
+        const chordFrac = (tier / 4) * 0.44 + rnd() * 0.22;
+        const maxChord = 2.15 * Math.sin(Math.min(1.0, spanU / 0.72) * Math.PI * 0.72 + 0.38);
+        const backZ = chordFrac * maxChord;
+        const camberY = Math.sin(chordFrac * Math.PI * 0.7) * 0.08 - backZ * 0.42;
+        const jitter = (rnd() - 0.5) * 0.12;
+        const isEdge = rnd() > 0.80;
+        tmp.set(bow.x + jitter, bow.y + camberY, bow.z - backZ * 0.88 - tier * 0.04).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z,
+          1.0,
+          isEdge ? 0.84 : THREE.MathUtils.lerp(0.74, 0.34, spanU * 0.6 + chordFrac * 0.4),
+          isEdge ? 0.24 : THREE.MathUtils.lerp(0.14, 0.05, spanU),
+          1.0 + spanU, side);
+      }
 
+      // Layer C: 16 Broad Overlapping Secondary & Tertial Feathers Forming Lush Continuous Inner Wing (8,000 pts)
+      for (let k = 0; k < 8000 && idx < PARTICLE_COUNT; k++, idx++) {
+        const side = k % 2 === 0 ? 1 : -1;
+        const secIdx = Math.floor(k / 2) % 16;
+        const uSec = secIdx / 15;
+        const anchorSpan = 0.04 + uSec * 0.50;
+        const bow = wingArchPos(anchorSpan, side);
+        const t = Math.pow(rnd(), 0.72);
+        const chordLen = 1.75 + Math.sin(uSec * Math.PI * 0.85) * 0.65;
+        const vaneHalfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * 0.195;
+        const wSign = rnd() * 2 - 1;
+        const isShaft = k % 7 === 0 || Math.abs(wSign) < 0.18;
+        const lx = bow.x + side * t * 0.22 * (uSec - 0.15) + wSign * vaneHalfW;
+        const ly = bow.y - t * chordLen * 0.62;
+        const lz = bow.z - t * chordLen * 0.78;
+        const spanU = Math.min(1.0, Math.abs(lx) / 7.1);
         tmp.set(lx, ly, lz).applyEuler(eul);
-        setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, 1.0 + spanU, side);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z,
+          1.0,
+          isShaft ? 0.88 : THREE.MathUtils.lerp(0.54, 0.14, t),
+          isShaft ? 0.36 : THREE.MathUtils.lerp(0.08, 0.10, t),
+          1.0 + spanU, side);
       }
 
-      // 3. Seven Grand Sinuous Cascading Flame Tail Plumes with Cyan-Gold Medallions (11,500 pts; meta.x = -1.0 - tailU)
-      for (let k = 0; k < 11500 && idx < PARTICLE_COUNT; k++, idx++) {
-        const rib = k % 7, ribSpread = (rib - 3) * 0.68, tailU = rnd();
-        const waveX = ribSpread * (0.24 + tailU * 1.18) + Math.sin(tailU * Math.PI * 2.1 + rib * 0.95) * (0.30 + tailU * 0.55);
-        const waveY = -0.68 - tailU * 4.25 + Math.cos(tailU * Math.PI * 1.7 + rib) * 0.32;
-        const waveZ = -1.15 - tailU * 2.25 + Math.sin(tailU * Math.PI * 1.5) * 0.45;
+      // Layer D: 10 Finger-Like Slotted Soaring Primary Flight Feathers Radiating from Wrist (10,000 pts)
+      for (let k = 0; k < 10000 && idx < PARTICLE_COUNT; k++, idx++) {
+        const side = k % 2 === 0 ? 1 : -1;
+        const primIdx = Math.floor(k / 2) % 10;
+        const uPrim = primIdx / 9;
+        const anchorSpan = 0.44 + uPrim * 0.54;
+        const bow = wingArchPos(anchorSpan, side);
+        const t = Math.pow(rnd(), 0.72);
+        const primLen = 1.95 + Math.sin(uPrim * Math.PI * 0.85) * 0.90;
+        const fanSweep = THREE.MathUtils.lerp(-1.12, 0.16, uPrim);
+        const tipAerodynamicCurl = (uPrim > 0.55 && t > 0.72) ? Math.pow((t - 0.72) / 0.28, 1.5) * 0.24 * uPrim : 0;
+        const notchFactor = (uPrim > 0.45 && t > 0.55) ? 0.65 : 1.0;
+        const vaneHalfW = Math.sin(Math.pow(t, 0.72) * Math.PI) * 0.135 * notchFactor;
+        const wSign = rnd() * 2 - 1;
+        const isQuill = k % 6 === 0 || Math.abs(wSign) < 0.16;
 
-        const isEyespot = tailU > 0.88;
-        const spotR = isEyespot ? 0.25 * Math.sin(((tailU - 0.88) / 0.12) * Math.PI) : 0.065 * (1 - tailU * 0.35);
-        const a = rnd() * Math.PI * 2, rad = spotR * Math.sqrt(rnd());
-        tmp.set(waveX + Math.cos(a) * rad, waveY + Math.sin(a) * rad, waveZ).applyEuler(eul);
+        const dirX = Math.cos(fanSweep) * side;
+        const dirZ = Math.sin(fanSweep);
+        const dirY = -0.44 * (1.0 - uPrim * 0.68);
+        const nx = -dirZ * side, nz = dirX * side;
+        const lx = bow.x + dirX * t * primLen + nx * wSign * vaneHalfW;
+        const ly = bow.y + dirY * t * primLen + tipAerodynamicCurl;
+        const lz = bow.z + dirZ * t * primLen + nz * wSign * vaneHalfW;
+        const spanU = Math.min(1.0, Math.abs(lx) / 7.5);
+
+        let gCol = 0.58, bCol = 0.12;
+        if (isQuill) {
+          gCol = THREE.MathUtils.lerp(0.92, 0.70, t);
+          bCol = THREE.MathUtils.lerp(0.54, 0.20, t);
+        } else if (t > 0.68) {
+          const fTip = (t - 0.68) / 0.32;
+          gCol = THREE.MathUtils.lerp(0.22, 0.12, fTip);
+          bCol = THREE.MathUtils.lerp(0.08, 0.40, fTip);
+        } else if (t > 0.32) {
+          const fMid = (t - 0.32) / 0.36;
+          gCol = THREE.MathUtils.lerp(0.52, 0.22, fMid);
+          bCol = THREE.MathUtils.lerp(0.10, 0.06, fMid);
+        } else {
+          const fBase = t / 0.32;
+          gCol = THREE.MathUtils.lerp(0.82, 0.52, fBase);
+          bCol = THREE.MathUtils.lerp(0.22, 0.10, fBase);
+        }
+        tmp.set(lx, ly, lz).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z, 1.0, gCol, bCol, 1.0 + spanU, side);
+      }
+
+      // 3. Real 11-Feather Tail Fan + 5 Graceful Cascading Royal Tail Plumes (9,200 pts; meta.x = -1.0 - tailU)
+      // 3A. Broad Cascading Real Bird Tail Fan Anchored at Rump (3,800 pts)
+      for (let k = 0; k < 3800 && idx < PARTICLE_COUNT; k++, idx++) {
+        const rectrix = k % 11, uFan = (rectrix - 5) / 5;
+        const t = Math.pow(rnd(), 0.78);
+        const len = 2.05 + (1.0 - Math.abs(uFan) * 0.28) * 0.85;
+        const spreadX = uFan * (0.14 + t * 1.48);
+        const vaneW = Math.sin(Math.pow(t, 0.75) * Math.PI) * 0.15;
+        const wOff = (rnd() * 2 - 1) * vaneW;
+        const isQuill = k % 6 === 0 || Math.abs(wOff) < vaneW * 0.20;
+        const lx = spreadX + wOff;
+        const ly = -0.52 - t * 2.15 + (1 - uFan * uFan) * 0.22 * t;
+        const lz = -1.42 - t * (len * 0.62);
+        tmp.set(lx, ly, lz).applyEuler(eul);
+        setP(sh, idx, tmp.x, tmp.y, tmp.z,
+          1.0,
+          isQuill ? 0.86 : THREE.MathUtils.lerp(0.56, 0.18, t),
+          isQuill ? 0.30 : THREE.MathUtils.lerp(0.10, 0.16, t),
+          -1.0 - t * 0.45, uFan);
+      }
+
+      // 3B. Five Graceful Downward-Sweeping Royal Tail Plumes with Subtle Iridescent Teardrop Eyes (5,400 pts — zero squiggly knot!)
+      for (let k = 0; k < 5400 && idx < PARTICLE_COUNT; k++, idx++) {
+        const rib = k % 5, sym = rib - 2;
+        const tailU = Math.pow(rnd(), 0.82);
+        const centerBoost = 1.0 - Math.abs(sym) * 0.12;
+        const waveX = sym * (0.18 + tailU * 1.05) + Math.sin(tailU * Math.PI * 0.95 + sym * 0.45) * 0.28;
+        const waveY = -0.55 - tailU * (3.85 * centerBoost) + Math.sin(tailU * Math.PI * 0.85) * 0.18;
+        const waveZ = -1.42 - tailU * 3.15;
+
+        const isTipEye = tailU > 0.88;
+        const eyePhase = (tailU - 0.88) / 0.12;
+        const barbWave = 0.42 + 0.58 * Math.pow(Math.sin(tailU * 68.0), 2.0);
+        const radMax = isTipEye ? 0.25 * Math.sin(Math.min(1.0, eyePhase) * Math.PI) : (0.044 + Math.sin(tailU * Math.PI) * 0.045) * barbWave;
+        const radFrac = Math.sqrt(rnd()), a = rnd() * Math.PI * 2;
+        const rad = radMax * radFrac;
+        tmp.set(waveX + Math.cos(a) * rad * 0.85, waveY + Math.sin(a) * rad * 0.65, waveZ).applyEuler(eul);
 
         let rCol, gCol, bCol;
-        if (isEyespot && rad < 0.095) { rCol = 0.26; gCol = 0.96; bCol = 1.0; }
-        else if (isEyespot) { rCol = 1.0; gCol = 0.90; bCol = 0.42; }
-        else { rCol = 1.0; gCol = THREE.MathUtils.lerp(0.84, 0.32, tailU); bCol = THREE.MathUtils.lerp(0.40, 0.72, tailU); }
-        setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, -1.0 - tailU, rib * 0.8);
+        if (isTipEye) {
+          if (radFrac < 0.38) { rCol = 0.06; gCol = 0.92; bCol = 0.88; }
+          else if (radFrac < 0.70) { rCol = 1.0; gCol = 0.82; bCol = 0.18; }
+          else { rCol = 1.0; gCol = 0.14; bCol = 0.34; }
+        } else {
+          const isRachis = k % 4 === 0 || radFrac < 0.26;
+          rCol = 1.0;
+          gCol = isRachis ? 0.88 : THREE.MathUtils.lerp(0.56, 0.18, tailU);
+          bCol = isRachis ? 0.34 : THREE.MathUtils.lerp(0.10, 0.28, tailU);
+        }
+        setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, -1.0 - tailU, rib * 0.9);
       }
 
-      // 4. Twin Intersecting Golden Solar Halo Rings with 12 Solar Ray Flares (3,500 pts) + Thermal Embers (3,000 pts)
-      for (let k = 0; k < 2200 && idx < PARTICLE_COUNT; k++, idx++) {
-        const a = rnd() * Math.PI * 2, rad = 5.65 + (rnd() - 0.5) * 0.46;
-        const flare = Math.pow(Math.max(0, Math.cos(a * 6.0)), 4.0) * 0.65 * rnd();
-        setP(sh, idx, Math.cos(a) * (rad + flare), 0.42 + Math.sin(a) * (rad + flare), -2.4 + (rnd() - 0.5) * 0.25,
-          1.0, 0.84 + rnd() * 0.14, 0.38, 0.0, a);
-      }
-      for (let k = 0; k < 1300 && idx < PARTICLE_COUNT; k++, idx++) {
-        const a = rnd() * Math.PI * 2, rad = 3.85 + (rnd() - 0.5) * 0.28;
-        tmp.set(Math.cos(a) * rad, Math.sin(a) * rad, 0).applyEuler(new THREE.Euler(0.32, 0.28, 0.15));
-        setP(sh, idx, tmp.x, 0.42 + tmp.y, -2.1 + tmp.z, 1.0, 0.72, 0.52, 0.0, a);
-      }
+      // 4. Natural Slipstream Fire Embers Drifting Behind Wings & Tail (1,800 pts; meta.x = -3.0)
       while (idx < PARTICLE_COUNT) {
-        const a = rnd() * Math.PI * 2, rad = 1.5 + Math.pow(rnd(), 0.7) * 6.8, y = -4.2 + rnd() * 8.6, isCrimson = rnd() < 0.32;
-        setP(sh, idx, Math.cos(a) * rad, y, Math.sin(a) * rad, 1.0, isCrimson ? 0.38 : 0.82, isCrimson ? 0.42 : 0.28, -3.0, rnd() * 6.28);
+        const x = (rnd() * 2 - 1) * 6.8;
+        const y = -2.8 + rnd() * 5.2;
+        const z = -6.5 + rnd() * 6.8;
+        const isCrimson = rnd() < 0.36;
+        setP(sh, idx, x, y, z, 1.0, isCrimson ? 0.20 : 0.76, isCrimson ? 0.24 : 0.16, -3.0, rnd() * 6.28);
         idx++;
       }
       return sh;
@@ -1614,6 +1954,7 @@
       uFacingB: { value: 0 },
       uTransType: { value: 0 },
       uWhaleBreach: { value: 0 },
+      uPhoenixUnfold: { value: 1 },
       uClimaxPulse: { value: 0 },
       uBlow: { value: 0 },
       uGlobalOpacity: { value: 1 },
@@ -1627,6 +1968,8 @@
       uRippleColor: { value: new THREE.Color(0x88b8ff) },
       uMusicEnergy: { value: 0.25 },
       uComboGlow: { value: 0 },
+      uRainbowMode: { value: 0 },
+      uGodMode: { value: 0 },
       uPixelRatio: { value: initPR },
       uSizeScale: { value: THREE.MathUtils.clamp(initSize.h / 680, 0.58, 1.15) },
     };
@@ -1652,6 +1995,7 @@
         uniform float uFacingB;
         uniform float uTransType;
         uniform float uWhaleBreach;
+        uniform float uPhoenixUnfold;
         uniform float uClimaxPulse;
         uniform float uBlow;
         uniform float uGlobalOpacity;
@@ -1665,6 +2009,8 @@
         uniform vec3 uRippleColor;
         uniform float uMusicEnergy;
         uniform float uComboGlow;
+        uniform float uRainbowMode;
+        uniform float uGodMode;
         uniform float uPixelRatio;
         uniform float uSizeScale;
 
@@ -1747,29 +2093,49 @@
               p.xz *= breath; p.y += sin(uTime * 1.3) * 0.05;
             }
           } else if (animType < 4.5) {
-            // 4: Cetacean Whale + Breach-Dive + Ocean Swell
+            // 4: Ultra-Fluid Cetacean Whale + Articulated Flippers + Continuous Breach-to-Waterline Plunge + Schooling Fish
             if (meta.x >= -0.005) {
-              float u = meta.x;
-              p.y += sin(uTime * 2.3 - u * 4.6) * (0.06 + u * u * 0.46);
-              p.z += cos(uTime * 1.6 - u * 3.2) * 0.11 * u;
+              bool isFlipper = meta.x > 1.5;
+              float ft = isFlipper ? clamp(meta.x - 2.0, 0.0, 1.0) : 0.0;
+              float u = isFlipper ? (0.30 + ft * 0.18) : meta.x;
+              float swimWave = sin(uTime * 1.05 - u * 4.0) * pow(u, 1.75) * 0.54;
+              p.y += swimWave + sin(uTime * 0.62) * 0.24;
+              p.x += sin(uTime * 0.45) * 0.32;
+              p.z += cos(uTime * 0.85 - u * 3.0) * pow(u, 1.4) * 0.14;
+              if (isFlipper) {
+                float fStroke = sin(uTime * 1.05 - 0.65 - ft * 1.35);
+                p.y += fStroke * ft * 0.55;
+                p.z += cos(uTime * 1.05 - 0.65 - ft * 1.35) * ft * 0.25 * meta.y;
+              }
+              float bankRoll = sin(uTime * 0.46) * 0.075;
+              float cb = cos(bankRoll), sb = sin(bankRoll);
+              p.yz = vec2(p.y * cb - p.z * sb, p.y * sb + p.z * cb);
               if (uWhaleBreach > 0.001) {
-                float b = uWhaleBreach, diveMask = smoothstep(0.55, 1.0, b);
-                float pitchAng = -sin(b * 3.14159265 * 2.0) * 0.54 + diveMask * 0.52;
+                float b1 = min(1.0, uWhaleBreach);
+                float dive = max(0.0, uWhaleBreach - 1.0);
+                float pitchAng = -sin(b1 * 3.14159265) * 0.42 + smoothstep(0.42, 1.0, b1) * 0.76 + dive * 0.14;
                 float cp = cos(pitchAng), sp = sin(pitchAng);
                 p.xy = vec2(p.x * cp - p.y * sp, p.x * sp + p.y * cp);
-                p.y += sin(b * 3.14159265) * 4.10 - diveMask * 3.25;
-                p.x -= b * 1.35;
+                p.y += sin(b1 * 3.14159265) * 3.80 + smoothstep(0.45, 1.0, b1) * 1.95 - dive * 11.2;
+                p.x -= b1 * 1.15 + dive * 5.8;
               }
+            } else if (meta.x > -1.35) {
+              float ph = meta.y;
+              p.y += sin(uTime * 1.45 + ph * 1.7) * 0.32 + sin(min(1.0, uWhaleBreach) * 3.14159265) * 1.65;
+              p.x += sin(uTime * 0.95 + ph * 2.1) * 0.38;
+              p.z += cos(uTime * 1.15 + ph * 1.4) * 0.34;
             } else if (meta.x < -1.75) {
               float r = meta.y;
-              p.y += sin(uTime * 1.7 + r * 0.85) * 0.09;
+              p.y += sin(uTime * 1.15 + r * 0.65) * 0.11;
               if (uWhaleBreach > 0.02) {
-                float exitRing = exp(-abs(r - uWhaleBreach * 6.0) * 0.9) * sin(min(1.0, uWhaleBreach * 2.5) * 3.14159265) * 0.45;
-                float entryRing = exp(-abs(r - (1.0 - smoothstep(0.70, 1.0, uWhaleBreach)) * 2.0) * 0.7) * smoothstep(0.75, 1.0, uWhaleBreach) * 0.72;
+                float b1 = min(1.0, uWhaleBreach);
+                float dive = max(0.0, uWhaleBreach - 1.0);
+                float exitRing = exp(-abs(r - b1 * 6.0) * 0.9) * sin(min(1.0, b1 * 2.5) * 3.14159265) * 0.45;
+                float entryRing = exp(-abs(r - (0.8 + dive * 6.5)) * 0.75) * smoothstep(0.0, 0.35, dive) * (1.0 - smoothstep(0.65, 1.0, dive)) * 0.82;
                 p.y += exitRing + entryRing;
               }
             } else {
-              p.y += sin(uTime * 1.1 + meta.y) * 0.08;
+              p.y += sin(uTime * 0.85 + meta.y) * 0.12;
             }
           } else if (animType < 5.5) {
             // 5: Keplerian Spiral Galaxy + Saturn
@@ -1778,24 +2144,79 @@
             float ang = uTime * omega, c = cos(ang), s = sin(ang);
             p.xz = vec2(p.x * c - p.z * s, p.x * s + p.z * c);
           } else if (animType < 6.5) {
-            // 6: Imperial Golden Fire Phoenix (majestic upward wingbeats + ribbon tail waves + rising embers)
+            // 6: Anatomical 3D Fire Phoenix (Weighted Eagle Dihedral + Constant-Length 2-Joint Wrist/Shoulder Wing Fold!)
+            float fold = clamp(1.0 - uPhoenixUnfold, 0.0, 1.0);
+            float activeScale = 1.0 - fold * 0.88;
+            float cycle = uTime * 1.42;
+            float heave = -cos(cycle - 0.45) * 0.34 * activeScale;
+            float glideX = sin(uTime * 0.42) * 0.46 * activeScale;
+            float glideZ = cos(uTime * 0.42) * 0.28 * activeScale;
+            float bodyPitch = sin(cycle - 0.55) * 0.075 * activeScale;
+
             if (meta.x > -0.5) {
-              float bodyLift = -cos(uTime * 2.8) * 0.26;
               if (meta.x >= 0.5) {
-                float spanU = clamp(meta.x - 1.0, 0.0, 1.0), span = spanU * 6.45;
-                float stroke = sin(uTime * 2.8 - span * 0.30);
-                p.y += stroke * span * 0.36;
-                p.z -= stroke * span * 0.14;
-                p.x -= meta.y * span * 0.06 * abs(stroke);
+                float spanU = clamp(meta.x - 1.0, 0.0, 1.0);
+                // 1) Normal weighted flight articulation when unfolded
+                vec3 shP = vec3(meta.y * 0.32, 0.52, 0.42);
+                vec3 wP = vec3(meta.y * 3.06, 1.38, 0.45);
+                if (fold > 0.001) {
+                  // Realistic Joint 1: Outer wrist folds backward parallel to body/tail (ZERO size shrinking!)
+                  float wristFold = smoothstep(0.15, 0.90, fold);
+                  float outerMask = smoothstep(0.40, 0.50, spanU);
+                  vec3 vw = p - wP;
+                  float wY = -meta.y * wristFold * outerMask * 1.65;
+                  float cwY = cos(wY), swY = sin(wY);
+                  vw.xz = vec2(vw.x * cwY - vw.z * swY, vw.x * swY + vw.z * cwY);
+                  float wZ = -meta.y * wristFold * outerMask * 0.22;
+                  float cwZ = cos(wZ), swZ = sin(wZ);
+                  vw.xy = vec2(vw.x * cwZ - vw.y * swZ, vw.x * swZ + vw.y * cwZ);
+                  p = wP + vw;
+
+                  // Realistic Joint 2: Whole shoulder sweeps backward & down snugly against ribs!
+                  float shFold = smoothstep(0.0, 0.78, fold);
+                  vec3 vs = p - shP;
+                  float sY = -meta.y * shFold * 1.08;
+                  float csY = cos(sY), ssY = sin(sY);
+                  vs.xz = vec2(vs.x * csY - vs.z * ssY, vs.x * ssY + vs.z * csY);
+                  float sZ = -meta.y * shFold * 0.46;
+                  float csZ = cos(sZ), ssZ = sin(sZ);
+                  vs.xy = vec2(vs.x * csZ - vs.y * ssZ, vs.x * ssZ + vs.y * csZ);
+                  p = shP + vs;
+                }
+
+                vec3 v = p - shP;
+                float beat = sin(cycle) - 0.24 * sin(2.0 * cycle);
+                float angZ = beat * 0.22 * meta.y * activeScale;
+                float cz = cos(angZ), sz = sin(angZ);
+                v.xy = vec2(v.x * cz - v.y * sz, v.x * sz + v.y * cz);
+
+                float outerW = smoothstep(0.38, 1.0, spanU);
+                float wristWave = sin(cycle - 0.85) - 0.18 * sin(2.0 * (cycle - 0.85));
+                float angWrist = wristWave * 0.20 * outerW * meta.y * activeScale;
+                float cw = cos(angWrist), sw = sin(angWrist);
+                v.xy = vec2(v.x * cw - v.y * sw, v.x * sw + v.y * cw);
+
+                float angRow = -cos(cycle - 0.35) * 0.10 * outerW * meta.y * activeScale;
+                float cr = cos(angRow), sr = sin(angRow);
+                v.xz = vec2(v.x * cr - v.z * sr, v.x * sr + v.z * cr);
+
+                v += curlField(p * 0.65, uTime * 1.4) * outerW * 0.10 * activeScale;
+                p = shP + v + vec3(glideX, heave, glideZ);
+              } else {
+                float cb = cos(bodyPitch), sb = sin(bodyPitch);
+                p.yz = vec2(p.y * cb - p.z * sb, p.y * sb + p.z * cb);
+                p += vec3(glideX, heave, glideZ);
               }
-              p.y += bodyLift;
             } else if (meta.x > -2.5) {
               float tailU = clamp(-meta.x - 1.0, 0.0, 1.0);
-              p.y += -cos(uTime * 2.8) * 0.26 * (1.0 - tailU * 0.6) + sin(uTime * 3.6 - tailU * 5.0 + meta.y) * (0.14 + tailU * 0.40);
-              p.x += cos(uTime * 3.0 - tailU * 4.2 + meta.y) * 0.28 * tailU;
+              float tWave = sin(uTime * 1.38 - tailU * 3.8 + meta.y) * 0.26 + sin(uTime * 2.25 - tailU * 6.5 + meta.y * 1.3) * 0.09;
+              p += vec3(glideX, heave * (1.0 - tailU * 0.55), glideZ);
+              p.y += tWave * (0.20 + tailU * tailU * 0.95) * activeScale;
+              p.x += cos(uTime * 1.20 - tailU * 3.2 + meta.y) * 0.28 * tailU * activeScale;
+              p += curlField(p * 0.50, uTime * 1.1) * pow(tailU, 1.55) * 0.18 * activeScale;
             } else {
-              p.y = mod(p.y + uTime * 0.85 + 4.2, 8.6) - 4.2;
-              p.x += sin(uTime * 2.1 + meta.y) * 0.25;
+              p.y = mod(p.y + uTime * 0.62 + 4.2, 8.4) - 4.2;
+              p.x += sin(uTime * 1.35 + meta.y) * 0.24;
             }
           } else if (animType < 7.5) {
             // 7: Crystal Spirit Stag & Waving Northern Aurora Curtains
@@ -1870,19 +2291,9 @@
             mid += vec3(-2.5 + aSeed.w * 5.0, 1.8 + cos(aSeed.y) * 1.5, sin(aSeed.y) * 2.5);
             col = mix(col, vec3(0.55, 0.92, 1.0), swirlAmt * 0.48);
           } else if (uTransType < 4.5) {
-            // 4: WHALE PLUNGE SPLASH -> GALAXY!
-            vec3 fromImp = pA - vec3(0.0, -2.15, 0.0);
-            vec3 radDir = normalize(vec3(fromImp.x + sin(aSeed.y) * 0.75, 0.0, fromImp.z + cos(aSeed.y) * 0.75) + vec3(0.001));
-            mid += radDir * (3.2 + aSeed.w * 6.0);
-            mid.y += 3.5 + aSeed.z * 4.8 - (localT * localT) * 2.5;
-            col = mix(col, vec3(0.88, 0.97, 1.0), swirlAmt * (1.0 - localT) * 0.60);
+            // 4: Handled via exact per-particle water-contact dissolution shader override below
           } else if (uTransType < 5.5) {
-            // 5: SUPERNOVA GRAVITATIONAL COLLAPSE -> SOLAR FIRE PHOENIX SHOCKWAVE AT 1:25.5!
-            vec3 coreJitter = vec3(sin(aSeed.y) * 0.35, 0.25 + cos(aSeed.y * 1.7) * 0.35, cos(aSeed.w * 6.28) * 0.35);
-            mid = coreJitter;
-            float blast = smoothstep(0.42, 0.84, localT) * (1.0 - localT);
-            mid += normalize(pB + vec3(0.001)) * blast * (9.0 + aSeed.w * 5.0);
-            col = mix(col, vec3(1.0, 0.92, 0.45), clamp(swirlAmt * 0.85 + blast * 1.2, 0.0, 1.0));
+            // 5: Handled via sculpted 3-Act Egg -> Molten Cracks -> Explosive Hatching override below
           } else if (uTransType < 6.5) {
             // 6: Feather-Rain Aurora Veil -> Spirit Stag
             mid += vec3(sin(aSeed.y) * 2.6, 2.0 + aSeed.z * 1.6, cos(aSeed.y) * 2.6);
@@ -1895,27 +2306,135 @@
           }
 
           vec3 pos = mix(mix(pA, mid, localT), mix(mid, pB, localT), localT);
-          if (swirlAmt > 0.002) {
+          if (swirlAmt > 0.002 && !(uTransType > 4.5 && uTransType < 5.5) && !(uTransType > 3.5 && uTransType < 4.5)) {
             pos += curlField(pos * 0.48, uTime) * swirlAmt * 1.25;
           }
 
+          if (uTransType > 3.5 && uTransType < 4.5 && uMorph > 0.0001) {
+            // TRUE WATER-CONTACT DISSOLUTION: Whale remains 100% solid above water; EVERY particle touching y = -2.15 erupts into sea-foam crown splash!
+            if (aMetaA.x >= -0.005) {
+              float submerge = max(0.0, -2.15 - pA.y);
+              float endCatchup = smoothstep(0.84, 1.0, uMorph);
+              float dT = max(clamp(submerge / 5.4, 0.0, 1.0), endCatchup);
+              if (dT <= 0.0001) {
+                pos = pA;
+                col = aColA;
+              } else {
+                vec3 entryPt = vec3(pA.x, -2.15, pA.z);
+                float splashArc = sin(dT * 3.14159265);
+                vec3 crownPos = entryPt + vec3(
+                  cos(aSeed.y * 3.0) * (1.8 + aSeed.w * 4.2),
+                  1.6 + aSeed.z * 3.8,
+                  sin(aSeed.y * 3.0) * (1.8 + aSeed.w * 4.2)
+                ) * splashArc;
+                pos = mix(mix(pA, crownPos, smoothstep(0.0, 0.16, dT)), pB, smoothstep(0.24, 1.0, dT));
+                pos += curlField(pos * 0.45, uTime) * splashArc * 0.85;
+                float foamFlash = exp(-dT * 5.2) * smoothstep(0.0, 0.06, dT);
+                vec3 foamCol = mix(aColA, vec3(0.78, 0.99, 1.0), clamp(foamFlash * 1.4 + splashArc * 0.55, 0.0, 1.0));
+                col = mix(foamCol, aColB, smoothstep(0.32, 1.0, dT));
+              }
+            } else {
+              float envT = smoothstep(0.28 + aSeed.z * 0.24, 0.96, uMorph);
+              float eArc = sin(envT * 3.14159265);
+              vec3 envMid = mix(pA, pB, 0.5) + vec3(cos(aSeed.y) * 2.2, 1.8 + aSeed.w * 2.4, sin(aSeed.y) * 2.2);
+              pos = mix(mix(pA, envMid, envT), mix(envMid, pB, envT), envT) + curlField(pA * 0.4, uTime) * eArc * 0.75;
+              col = mix(mix(aColA, vec3(0.72, 0.96, 1.0), eArc * 0.42), aColB, envT);
+            }
+          }
+
+          if (uTransType > 4.5 && uTransType < 5.5 && uMorph > 0.0001) {
+            // 3-ACT PHOENIX EGG REBIRTH (81.5s Galaxy -> Sacred Glowing Egg -> Blazing Cracks -> 1:25.5 Supernova Hatching!)
+            vec3 eggLocal;
+            vec3 eggCol;
+            float crackLine = 0.0;
+            if (aSeed.z < 0.86) {
+              float cosPh = aSeed.w * 2.0 - 1.0;
+              float sinPh = sqrt(max(0.0, 1.0 - cosPh * cosPh));
+              float theta = aSeed.y * 5.0 + aSeed.z * 19.3;
+              float eggR = 1.72 * (1.0 - 0.18 * cosPh) * (0.95 + 0.05 * sin(aSeed.x * 11.0));
+              eggLocal = vec3(sinPh * cos(theta) * eggR, cosPh * 2.42 + 0.15, sinPh * sin(theta) * eggR);
+
+              float zig = sin(theta * 3.0 + sin(cosPh * 6.0) * 1.4);
+              float crack1 = abs(cosPh - 0.14 * zig);
+              float crack2 = abs(sin(theta * 2.0 + cosPh * 3.5) * 0.42 + 0.16 * cos(cosPh * 8.0));
+              float crack3 = abs(cosPh + 0.36 - 0.15 * sin(theta * 5.0 + cosPh * 3.0));
+              crackLine = smoothstep(0.14, 0.012, min(min(crack1, crack2), crack3));
+              float filigree = smoothstep(0.90, 0.99, abs(sin(cosPh * 10.0 + sin(theta * 4.0) * 0.5)));
+
+              eggCol = mix(vec3(0.24, 0.05, 0.07), vec3(0.88, 0.46, 0.14), filigree * 0.80 + (0.5 + 0.5 * cosPh) * 0.16);
+            } else {
+              float ringPick = step(0.93, aSeed.z);
+              float orbitA = aSeed.y * 3.0 + uTime * (1.4 + ringPick * 0.8);
+              float ringR = 2.65 + (aSeed.w - 0.5) * 0.45 + ringPick * 0.55;
+              float tilt = ringPick > 0.5 ? -0.46 : 0.48;
+              float rx = cos(orbitA) * ringR;
+              float rz = sin(orbitA) * ringR;
+              eggLocal = vec3(
+                rx,
+                0.15 + sin(orbitA * 2.0 + aSeed.w * 6.28) * 0.22 + rz * sin(tilt),
+                rz * cos(tilt)
+              );
+              eggCol = mix(vec3(1.0, 0.48, 0.14), vec3(1.0, 0.94, 0.58), aSeed.w);
+            }
+
+            vec3 eggPos = faceYaw(eggLocal, uFacingB);
+            vec3 eggDir = normalize(eggPos - vec3(0.0, 0.15, 0.0) + vec3(0.0001, 0.001, 0.0));
+
+            float tForm = smoothstep(0.00, 0.25, uMorph);
+            float tCrack = smoothstep(0.32, 0.86, uMorph);
+            float tSplit = smoothstep(0.68, 0.94, uMorph);
+            float tHatch = smoothstep(0.88, 1.00, uMorph);
+
+            eggCol = mix(eggCol, vec3(1.0, 0.98, 0.85), crackLine * (0.30 + 0.70 * tCrack));
+            float pulse = pow(max(0.0, 0.5 + 0.5 * sin(uTime * (8.5 + tCrack * 6.5))), 3.0);
+            float shardJitter = fract(sin(floor(aSeed.z * 8.0) * 91.7) * 43758.5453);
+
+            vec3 vortexAxis = normalize(eggPos + vec3(0.0001, 0.001, 0.0));
+            vec3 vortexArc = cross(vec3(0.0, 1.0, 0.0), vortexAxis) * sin(tForm * 3.14159265) * (1.2 + aSeed.w * 1.4);
+            vec3 formedEgg = mix(pA, eggPos, tForm) + vortexArc;
+
+            float crackMask = smoothstep(0.28, 0.36, uMorph);
+            vec3 crackedEgg = formedEgg + eggDir * (
+              crackLine * tCrack * 0.28 +
+              tSplit * (0.28 + shardJitter * 0.30) +
+              pulse * tCrack * 0.11
+            ) * crackMask;
+
+            vec3 hatchArc = eggDir * (sin(tHatch * 3.14159265) * (3.6 + aSeed.w * 5.2));
+            pos = mix(crackedEgg, pB, smoothstep(0.18, 1.0, tHatch)) + hatchArc;
+
+            vec3 preCol = mix(aColA, eggCol, tForm);
+            vec3 novaFlash = vec3(1.0, 0.90, 0.48) * (sin(tHatch * 3.14159265) * 0.78);
+            col = mix(preCol, aColB, smoothstep(0.25, 1.0, tHatch)) + novaFlash;
+          }
+
           vec3 adjCol = col;
+          if (uAnimA > 5.5 && uAnimA < 6.5 && aMetaA.x >= 0.5 && uPhoenixUnfold < 0.99) {
+            adjCol *= mix(0.42, 1.0, uPhoenixUnfold);
+          }
           if (uPointerStrength > 0.01) {
             vec3 diff = pos - uPointer3D;
             float dist = length(diff);
             if (uHoldCharge > 0.01) {
-              if (dist < 5.4 && dist > 0.04) {
-                float pullMask = (1.0 - dist / 5.4) * uHoldCharge;
+              float pullR = mix(5.4, 8.2, uGodMode);
+              if (dist < pullR && dist > 0.04) {
+                float pullMask = (1.0 - dist / pullR) * uHoldCharge;
                 vec3 toCenter = -normalize(diff);
                 vec3 swirlDir = normalize(cross(toCenter, vec3(0.0, 1.0, 0.0)) + vec3(0.001, 0.0, 0.0));
-                pos += toCenter * pullMask * min(dist * 0.62, 1.95) + swirlDir * pullMask * 0.85;
-                adjCol += vec3(0.45, 0.36, 0.16) * pullMask;
+                pos += toCenter * pullMask * min(dist * mix(0.62, 0.74, uGodMode), mix(1.95, 2.85, uGodMode)) + swirlDir * pullMask * mix(0.85, 1.35, uGodMode);
+                adjCol += vec3(0.45, 0.36, 0.16) * pullMask * mix(1.0, 1.85, uGodMode);
               }
             } else if (dist < 2.8 && dist > 0.01) {
               float push = (1.0 - dist / 2.8) * uPointerStrength;
               pos += normalize(diff) * push * 1.45;
               pos.y += push * 0.45;
             }
+          }
+
+          if (uRainbowMode > 0.005) {
+            float rPhase = pos.x * 0.28 + pos.y * 0.24 - uTime * 1.45 + aSeed.z * 1.6;
+            vec3 rainbowCol = 0.55 + 0.45 * cos(rPhase + vec3(0.0, 2.094, 4.188));
+            adjCol = mix(adjCol, rainbowCol * 1.05, uRainbowMode * 0.56);
           }
 
           if (uRippleAmp > 0.005) {
@@ -2220,6 +2739,317 @@
       });
     }
     const glowRingGeo = new THREE.PlaneGeometry(2.2, 2.2);
+
+    // Camera-Facing 3D Phoenix Rebirth Fire Shockwaves (3 staggered expanding fire rings)
+    const FIRE_RING_COLORS = [0xfef08a, 0xf97316, 0xf43f5e];
+    const fireRings = FIRE_RING_COLORS.map((hex) => {
+      const mat = createGlowRingMat(hex);
+      const mesh = new THREE.Mesh(glowRingGeo, mat);
+      mesh.position.set(0, 9999, 0);
+      scene.add(mesh);
+      return { mesh, mat, age: 0, maxAge: 1.45, delay: 0, active: false };
+    });
+
+    function stepFireRings(dt) {
+      for (let i = 0; i < fireRings.length; i++) {
+        const fr = fireRings[i];
+        if (!fr.active) continue;
+        if (fr.delay > 0) {
+          fr.delay -= dt;
+          continue;
+        }
+        fr.age += dt;
+        const p = fr.age / fr.maxAge;
+        if (p >= 1) {
+          fr.active = false;
+          fr.mat.uniforms.uAlpha.value = 0;
+          fr.mesh.position.y = 9999;
+          continue;
+        }
+        fr.mesh.lookAt(camera.position);
+        const sc = THREE.MathUtils.lerp(0.35, 7.6, 1 - Math.pow(1 - p, 2.2));
+        fr.mesh.scale.setScalar(sc);
+        fr.mat.uniforms.uAlpha.value = Math.sin(Math.min(1, p * 4.0) * Math.PI * 0.5) * Math.pow(1 - p, 1.8) * 0.09;
+      }
+    }
+
+    function phoenixLocalToWorld(lx, ly, lz, yaw) {
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      return { x: lx * c + lz * s, y: ly, z: -lx * s + lz * c };
+    }
+
+    const _phoenixTmpVec = new THREE.Vector3();
+
+    function triggerEggShatterPuff() {
+      const puffCols = [[1.0, 0.88, 0.48], [1.0, 0.45, 0.12], [0.96, 0.22, 0.28]];
+      const count = isMobile ? 42 : 68;
+      for (let i = 0; i < count; i++) {
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        const rad = 0.7 + Math.random() * 1.1;
+        const spd = 1.8 + Math.random() * 2.2;
+        const c = puffCols[i % puffCols.length];
+        const sx = Math.sin(ph) * Math.cos(th);
+        const sy = Math.cos(ph);
+        const sz = Math.sin(ph) * Math.sin(th);
+        spawnSpark(
+          sx * rad, sy * rad * 1.2 + 0.2, sz * rad,
+          sx * spd, sy * spd * 0.7 + 0.5, sz * spd,
+          c[0], c[1], c[2], 0.85 + Math.random() * 0.5, -0.25, 0.15, 0, 0.2, 0
+        );
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.random() * 0.6;
+        _phoenixTmpVec.set(Math.cos(a) * 0.8, 0.35 + (Math.random() - 0.5) * 0.4, Math.sin(a) * 0.8);
+        spawnSceneSprite(featherTex, i % 2 === 0 ? 0xfde047 : 0xf97316, _phoenixTmpVec, {
+          kind: 'feather', life: 1.3 + Math.random() * 0.4, sx: 0.46, sy: 0.72,
+          vx: Math.cos(a) * 1.4, vy: 0.6 + Math.random() * 0.5, vz: Math.sin(a) * 1.4,
+          rotSpeed: (Math.random() - 0.5) * 2.4,
+        });
+      }
+    }
+
+    function triggerPhoenixRebirthFireBurst(yaw) {
+      const useYaw = typeof yaw === 'number' ? yaw : facingYawA;
+      // Leave fireRings inactive so there are ZERO artificial flat neon hoops around the realistic Phoenix
+      const fireCols = [
+        [1.0, 0.96, 0.65],
+        [1.0, 0.56, 0.12],
+        [1.0, 0.24, 0.14],
+        [0.98, 0.16, 0.36],
+      ];
+      const sparkCount = isMobile ? 165 : 240;
+      for (let i = 0; i < sparkCount; i++) {
+        const c = fireCols[i % fireCols.length];
+        const lane = i / sparkCount;
+        let lx, ly, lz, vxL, vyL, vzL, spdMult;
+        if (lane < 0.60) {
+          // 60%: Radiate along both wide-spread eagle wing arcs!
+          const side = i % 2 === 0 ? 1 : -1;
+          const span = 1.2 + Math.random() * 5.3;
+          const jitX = (Math.random() - 0.5) * 0.55;
+          const jitY = (Math.random() - 0.5) * 0.65;
+          const jitZ = (Math.random() - 0.5) * 0.75;
+          lx = side * span + jitX;
+          ly = 0.65 + span * 0.24 + jitY;
+          lz = -0.25 + jitZ;
+          spdMult = 2.6 + Math.random() * 4.4;
+          vxL = side * (0.65 + Math.random() * 0.55) * spdMult;
+          vyL = (0.38 + Math.random() * 0.72) * spdMult;
+          vzL = (Math.random() - 0.5) * 3.2;
+        } else if (lane < 0.80) {
+          // 20%: Cascading tail fan ignition sweep
+          lx = (Math.random() - 0.5) * 2.8;
+          ly = -Math.random() * 3.2;
+          lz = -0.6 - Math.random() * 1.8;
+          vxL = lx * (1.2 + Math.random() * 1.4);
+          vyL = -0.8 + Math.random() * 2.4;
+          vzL = -1.6 - Math.random() * 2.2;
+        } else {
+          // 20%: Chest & shoulders radial thermal crown
+          const th = Math.random() * Math.PI * 2;
+          const ph = Math.acos(2 * Math.random() - 1);
+          const r0 = 0.4 + Math.random() * 1.0;
+          const sx = Math.sin(ph) * Math.cos(th);
+          const sy = Math.cos(ph);
+          const sz = Math.sin(ph) * Math.sin(th);
+          lx = sx * r0;
+          ly = sy * r0 + 0.35;
+          lz = sz * r0;
+          const radSpd = 5.5 + Math.random() * 5.0;
+          vxL = sx * radSpd;
+          vyL = sy * radSpd * 0.78 + 1.2;
+          vzL = sz * radSpd;
+        }
+        const wp = phoenixLocalToWorld(lx, ly, lz, useYaw);
+        const wv = phoenixLocalToWorld(vxL, vyL, vzL, useYaw);
+        spawnSpark(
+          wp.x, wp.y, wp.z,
+          wv.x, wv.y, wv.z,
+          c[0], c[1], c[2],
+          1.5 + Math.random() * 1.0,
+          0.55 + Math.random() * 0.60,
+          0.42,
+          0, 0.25, 0,
+          0.34
+        );
+      }
+
+      const fCount = isMobile ? 16 : 24;
+      const fColors = [0xfef08a, 0xfb923c, 0xf97316, 0xf43f5e];
+      for (let i = 0; i < fCount; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const span = 1.4 + Math.random() * 4.8;
+        const wp = phoenixLocalToWorld(
+          side * span,
+          0.75 + span * 0.22 + (Math.random() - 0.5) * 0.6,
+          (Math.random() - 0.5) * 0.9,
+          useYaw
+        );
+        const wv = phoenixLocalToWorld(
+          side * (1.8 + Math.random() * 2.4),
+          1.0 + Math.random() * 1.8,
+          (Math.random() - 0.5) * 2.2,
+          useYaw
+        );
+        _phoenixTmpVec.set(wp.x, wp.y, wp.z);
+        const sx = 0.68 + Math.random() * 0.27;
+        const sy = 1.05 + Math.random() * 0.37;
+        spawnSceneSprite(featherTex, fColors[i % fColors.length], _phoenixTmpVec, {
+          kind: 'feather',
+          life: 2.6 + Math.random() * 1.0,
+          sx, sy,
+          vx: wv.x, vy: wv.y, vz: wv.z,
+          rotSpeed: (Math.random() - 0.5) * 3.4,
+        });
+      }
+    }
+
+    function stepPhoenixAmbientFx(dt, simTime, songT, yaw) {
+      const env = THREE.MathUtils.smoothstep(songT, 87.05, 87.6) * (1.0 - THREE.MathUtils.smoothstep(songT, 97.6, 100.2));
+      if (env <= 0.005) return;
+
+      const cycle = simTime * 1.42;
+      const beatSin = Math.sin(cycle);
+      const beat = beatSin - 0.24 * Math.sin(2.0 * cycle);
+      const ambCols = [
+        [1.0, 0.92, 0.52],
+        [1.0, 0.54, 0.14],
+        [0.99, 0.26, 0.18],
+        [0.98, 0.18, 0.38],
+      ];
+
+      // Layer 1 (Wing-tip & tail ember slipstreams) + Layer 2 (3D rising peripheral thermal storm)
+      const rate = (isMobile ? 74 : 122) * env;
+      phoenixAmbientEmberAcc = Math.min(18, phoenixAmbientEmberAcc + dt * rate);
+      while (phoenixAmbientEmberAcc >= 1) {
+        phoenixAmbientEmberAcc -= 1;
+        const c = ambCols[(Math.random() * ambCols.length) | 0];
+        if (Math.random() < 0.62) {
+          // Wingtip or cascading tail slipstream
+          const pick = Math.random();
+          let lx, ly, lz, vxL, vyL, vzL;
+          if (pick < 0.72) {
+            const side = pick < 0.36 ? 1 : -1;
+            lx = side * (5.6 + Math.random() * 0.9);
+            ly = 1.65 + beat * 1.15 + (Math.random() - 0.5) * 0.45;
+            lz = -0.35 + (Math.random() - 0.5) * 0.5;
+            vxL = side * (0.45 + Math.random() * 0.65);
+            vyL = 0.25 + Math.random() * 0.65;
+            vzL = -1.2 - Math.random() * 1.1;
+          } else {
+            lx = (Math.random() - 0.5) * 2.2;
+            ly = -2.0 - Math.random() * 1.5;
+            lz = -1.4 - Math.random() * 1.2;
+            vxL = (Math.random() - 0.5) * 0.7;
+            vyL = 0.15 + Math.random() * 0.55;
+            vzL = -1.1 - Math.random() * 1.0;
+          }
+          const wp = phoenixLocalToWorld(lx, ly, lz, yaw);
+          const wv = phoenixLocalToWorld(vxL, vyL, vzL, yaw);
+          spawnSpark(
+            wp.x, wp.y, wp.z, wv.x, wv.y, wv.z,
+            c[0], c[1], c[2],
+            1.1 + Math.random() * 0.8,
+            0.55 + Math.random() * 0.40,
+            0.22,
+            0, 0.2, 0,
+            0.35
+          );
+        } else {
+          // 3D peripheral rising thermal embers along left & right flanks (depth framing)
+          const side = Math.random() < 0.5 ? 1 : -1;
+          const lx = side * (4.2 + Math.random() * 6.0);
+          const ly = -4.2 + Math.random() * 2.6;
+          const lz = -4.5 + Math.random() * 8.3;
+          const wp = phoenixLocalToWorld(lx, ly, lz, yaw);
+          spawnSpark(
+            wp.x, wp.y, wp.z,
+            (Math.random() - 0.5) * 0.45, 0.7 + Math.random() * 1.0, (Math.random() - 0.5) * 0.45,
+            c[0], c[1], c[2],
+            2.0 + Math.random() * 1.2,
+            0.48,
+            0.30 * side,
+            0, 0, 0,
+            0.45
+          );
+        }
+      }
+
+      // Layer 3: Drifting glowing flame feathers spiralling gently across the sky
+      phoenixAmbientFeatherTimer += dt * env;
+      const featherCadence = isMobile ? 0.52 : 0.36;
+      if (phoenixAmbientFeatherTimer >= featherCadence) {
+        phoenixAmbientFeatherTimer -= featherCadence;
+        const side = Math.random() < 0.5 ? 1 : -1;
+        const wp = phoenixLocalToWorld(
+          side * (3.8 + Math.random() * 4.0),
+          -0.8 + Math.random() * 4.2,
+          -2.2 + Math.random() * 4.2,
+          yaw
+        );
+        _phoenixTmpVec.set(wp.x, wp.y, wp.z);
+        const fPalette = [0xfef08a, 0xfb923c, 0xf97316, 0xf43f5e];
+        const sx = 0.48 + Math.random() * 0.24;
+        const sy = 0.78 + Math.random() * 0.34;
+        spawnSceneSprite(featherTex, fPalette[(Math.random() * fPalette.length) | 0], _phoenixTmpVec, {
+          kind: 'feather',
+          life: 2.8 + Math.random() * 1.0,
+          sx, sy,
+          vx: (Math.random() - 0.5) * 1.8,
+          vy: 0.15 + Math.random() * 0.50,
+          vz: (Math.random() - 0.5) * 1.2,
+          rot: (Math.random() - 0.5) * 0.9,
+          rotSpeed: (Math.random() - 0.5) * 3.2,
+        });
+      }
+
+      // Layer 4: Downstroke-synchronized wingbeat wind-spark gusts
+      if (prevPhoenixBeat > 0.15 && beatSin <= 0.15) {
+        const pulseCount = isMobile ? 14 : 22;
+        for (let i = 0; i < pulseCount; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const span = 2.0 + Math.random() * 4.2;
+          const wp = phoenixLocalToWorld(
+            side * span,
+            0.8 + span * 0.22 + beat * 0.65,
+            (Math.random() - 0.5) * 0.6,
+            yaw
+          );
+          const wv = phoenixLocalToWorld(
+            side * (1.8 + Math.random() * 2.2),
+            -0.3 + Math.random() * 1.2,
+            -1.0 - Math.random() * 1.5,
+            yaw
+          );
+          const c = ambCols[i % ambCols.length];
+          spawnSpark(
+            wp.x, wp.y, wp.z, wv.x, wv.y, wv.z,
+            c[0], c[1], c[2],
+            1.15 + Math.random() * 0.55,
+            0.62,
+            0.25,
+            0, 0.2, 0,
+            0.35
+          );
+        }
+        for (let f = 0; f < 2; f++) {
+          const side = f === 0 ? 1 : -1;
+          const span = 3.6 + Math.random() * 2.2;
+          const wp = phoenixLocalToWorld(side * span, 1.0 + span * 0.2, 0.2, yaw);
+          const wv = phoenixLocalToWorld(side * 2.1, 0.55, -1.1, yaw);
+          _phoenixTmpVec.set(wp.x, wp.y, wp.z);
+          spawnSceneSprite(featherTex, f === 0 ? 0xfde047 : 0xf97316, _phoenixTmpVec, {
+            kind: 'feather',
+            life: 2.4 + Math.random() * 0.6,
+            sx: 0.56, sy: 0.90,
+            vx: wv.x, vy: wv.y, vz: wv.z,
+            rotSpeed: (Math.random() - 0.5) * 3.0,
+          });
+        }
+      }
+      prevPhoenixBeat = beatSin;
+    }
 
     // Sculpted Glowing 3D Paper Sky Lantern Texture (warm dome + crisp golden rim + incandescent flame core)
     const lanternCanvas = document.createElement('canvas');
@@ -2870,15 +3700,57 @@
     let wishBaseElev = 0.6;
     let wishCaught = 0;
     let meteorShowerTimer = 0;
+    let rainbowModeTimer = 0;
+    let godModeUnlocked = false;
+    let secretCardTimer = null;
 
     function syncWishHud() {
       for (let i = 0; i < wishPips.length; i++) {
         wishPips[i].classList.toggle('lit', i < wishCaught);
       }
+      if (wishHudEl) wishHudEl.classList.toggle('god-mode', godModeUnlocked);
     }
 
-    // 10-Meteor Full-Screen Shower Pool
-    const SHOWER_COUNT = 10;
+    function showSecretCard() {
+      if (!secretCardBackdrop) return;
+      secretCardBackdrop.classList.add('open');
+      secretCardBackdrop.setAttribute('aria-hidden', 'false');
+    }
+
+    function hideSecretCard() {
+      if (!secretCardBackdrop) return;
+      secretCardBackdrop.classList.remove('open');
+      secretCardBackdrop.setAttribute('aria-hidden', 'true');
+    }
+
+    if (btnCloseSecret) {
+      btnCloseSecret.addEventListener('pointerdown', (e) => e.stopPropagation());
+      btnCloseSecret.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideSecretCard();
+      });
+    }
+    if (secretCardEl) {
+      secretCardEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    }
+    if (secretCardBackdrop) {
+      secretCardBackdrop.addEventListener('pointerdown', (e) => {
+        if (e.target === secretCardBackdrop) {
+          e.stopPropagation();
+          hideSecretCard();
+        }
+      });
+    }
+    if (btnSecretMail) {
+      btnSecretMail.addEventListener('pointerdown', (e) => e.stopPropagation());
+      btnSecretMail.addEventListener('click', (e) => {
+        e.stopPropagation();
+        showSecretCard();
+      });
+    }
+
+    // 25-Meteor Full-Screen Rainbow Shower Pool
+    const SHOWER_COUNT = 25;
     const showerPool = [];
     for (let i = 0; i < SHOWER_COUNT; i++) {
       const hMat = new THREE.SpriteMaterial({
@@ -2902,24 +3774,38 @@
       scene.add(new THREE.Points(tGeo, tMat));
       showerPool.push({
         head, hMat, tN, tPos, tCol, tGeo, tMat,
-        delay: (i % 5) * 0.72 + Math.floor(i / 5) * 0.35,
-        latStart: -11 + (i % 5) * 4.5 + (i % 2) * 1.5,
-        elevStart: 4.5 + (i % 3) * 1.6,
-        slopeY: 3.4 + (i % 3) * 0.9,
-        latSpan: 11.5 + (i % 4) * 2.2,
-        paletteIdx: i % 3,
+        delay: (i % 7) * 0.42 + Math.floor(i / 7) * 0.24,
+        latStart: -14 + (i % 7) * 4.2 + (i % 3) * 1.1,
+        elevStart: 4.2 + (i % 4) * 1.35,
+        slopeY: 3.4 + (i % 4) * 0.8,
+        latSpan: 12.5 + (i % 5) * 2.1,
+        paletteIdx: i % 6,
       });
     }
     const SHOWER_COLORS = [
-      [[1.0, 0.95, 0.78], [0.98, 0.62, 0.14]],
-      [[0.85, 0.96, 1.0], [0.22, 0.74, 0.98]],
-      [[1.0, 0.85, 0.95], [0.96, 0.36, 0.72]],
+      [[1.0, 0.95, 0.78], [0.98, 0.62, 0.14]], // Gold
+      [[0.85, 0.96, 1.0], [0.22, 0.74, 0.98]], // Cyan
+      [[1.0, 0.85, 0.95], [0.96, 0.36, 0.72]], // Rose
+      [[0.92, 0.82, 1.0], [0.66, 0.33, 0.97]], // Violet
+      [[0.82, 1.0, 0.92], [0.06, 0.73, 0.51]], // Emerald
+      [[1.0, 0.90, 0.78], [0.98, 0.45, 0.09]], // Solar Orange
     ];
 
     function startMeteorShower() {
-      meteorShowerTimer = 7.5;
-      showTouchHintOnce('✨ 5/5 Mảnh Sao · Mưa Sao Băng Ước Nguyện ✨', 3400, true);
+      const wasUnlocked = godModeUnlocked;
+      godModeUnlocked = true;
+      wishCaught = 5;
+      meteorShowerTimer = 10.5;
+      rainbowModeTimer = 10.5;
+      syncWishHud();
+      showTouchHintOnce('🌈 5/5 Ngôi Sao • Cực Quang Cầu Vồng & Chủ Nhân Bầu Trời ✨', 3400, true);
       playLanternChime();
+      playPhoenixCry();
+      triggerHaptic([30, 35, 65, 35, 90]);
+      if (!wasUnlocked) {
+        if (secretCardTimer) clearTimeout(secretCardTimer);
+        secretCardTimer = setTimeout(() => { showSecretCard(); }, 1350);
+      }
     }
 
     function stepWishAndShower(dt, elapsedSec, currentYaw, camLook) {
@@ -2968,7 +3854,7 @@
       }
 
       if (meteorShowerTimer > 0) {
-        const age = 7.5 - meteorShowerTimer;
+        const age = 10.5 - meteorShowerTimer;
         meteorShowerTimer = Math.max(0, meteorShowerTimer - dt);
         const rightX = Math.cos(currentYaw), rightZ = -Math.sin(currentYaw);
         const baseCx = -Math.sin(currentYaw) * 23.0;
@@ -3007,10 +3893,6 @@
           s.tGeo.attributes.position.needsUpdate = true;
           s.tGeo.attributes.color.needsUpdate = true;
           s.tMat.opacity = env * 0.88;
-        }
-        if (meteorShowerTimer <= 0) {
-          wishCaught = 0;
-          syncWishHud();
         }
       }
     }
@@ -3073,8 +3955,9 @@
     let userZoomOffset = 0;
     let wheelReleaseAtMs = 0;
 
-    let gyroActive = false, gyroBaseYaw = null, gyroBasePitch = null;
+    let gyroActive = false, gyroHasPrev = false;
     let targetGyroYaw = 0, targetGyroPitch = 0;
+    let smoothGyroYaw = 0, smoothGyroPitch = 0;
     let dragYaw = 0, dragPitch = 0;
 
     // Velocity-Integrated C1 Continuous Camera State (ZERO jumps on chapter changes!)
@@ -3114,6 +3997,9 @@
     let simTime = 0;
     let manualWhaleBoost = 0;
     let manualPhoenixBoost = 0;
+    let phoenixAmbientFeatherTimer = 0;
+    let phoenixAmbientEmberAcc = 0;
+    let prevPhoenixBeat = 0;
     let comboEnergy = 0;
 
     const raycaster = new THREE.Raycaster();
@@ -3149,32 +4035,52 @@
       return d;
     }
 
-    function computeGyroYawPitch(alphaDeg, betaDeg, gammaDeg) {
-      const d2r = Math.PI / 180;
-      const _x = (betaDeg || 0) * d2r, _y = (gammaDeg || 0) * d2r, _z = (alphaDeg || 0) * d2r;
-      const cX = Math.cos(_x), sX = Math.sin(_x), cY = Math.cos(_y), sY = Math.sin(_y), cZ = Math.cos(_z), sZ = Math.sin(_z);
-      const m13 = sZ * sX + cZ * sY * cX, m23 = -cZ * sX + sZ * sY * cX, m33 = cY * cX;
-      let lx = -m13, ly = -m23;
-      const lz = -m33;
-      const orientDeg = (screen.orientation && typeof screen.orientation.angle === 'number')
-        ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
-      if (Math.abs(orientDeg) > 10 && Math.hypot(lx, ly) < 0.15) {
-        lx = -cZ * sY - sZ * cY * sX;
-        ly = -sZ * sY + cZ * cY * sX;
-      }
-      return { yaw: Math.atan2(lx, ly), pitch: Math.max(-0.85, Math.min(0.85, Math.asin(Math.max(-1, Math.min(1, lz))))) };
-    }
+    const _gyroEuler = new THREE.Euler();
+    const _gyroQ = new THREE.Quaternion();
+    const _gyroQ1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+    const _gyroQ0 = new THREE.Quaternion();
+    const _gyroZee = new THREE.Vector3(0, 0, 1);
+    const _prevGyroQ = new THREE.Quaternion();
+    const _deltaGyroQ = new THREE.Quaternion();
 
     let gyroAttached = false;
     function attachGyro() {
       if (gyroAttached) return;
       gyroAttached = true;
+      const d2r = Math.PI / 180;
       window.addEventListener('deviceorientation', (e) => {
         if (e.alpha === null && e.beta === null && e.gamma === null) return;
-        const { yaw, pitch } = computeGyroYawPitch(e.alpha, e.beta, e.gamma);
-        if (gyroBaseYaw === null) { gyroBaseYaw = yaw; gyroBasePitch = pitch; gyroActive = true; }
-        targetGyroYaw = shortestAngleDiff(yaw, gyroBaseYaw);
-        targetGyroPitch = Math.max(-0.6, Math.min(0.6, pitch - gyroBasePitch));
+        const alpha = (e.alpha || 0) * d2r;
+        const beta = (e.beta || 0) * d2r;
+        const gamma = (e.gamma || 0) * d2r;
+        const orientDeg = (screen.orientation && typeof screen.orientation.angle === 'number')
+          ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+        _gyroEuler.set(beta, alpha, -gamma, 'YXZ');
+        _gyroQ.setFromEuler(_gyroEuler);
+        _gyroQ.multiply(_gyroQ1);
+        _gyroQ0.setFromAxisAngle(_gyroZee, -orientDeg * d2r);
+        _gyroQ.multiply(_gyroQ0);
+
+        if (!gyroHasPrev) {
+          _prevGyroQ.copy(_gyroQ);
+          gyroHasPrev = true;
+          gyroActive = true;
+          return;
+        }
+
+        if (_prevGyroQ.dot(_gyroQ) < 0) _gyroQ.negate();
+        _deltaGyroQ.copy(_prevGyroQ).invert().multiply(_gyroQ);
+        const stepAngle = 2 * Math.acos(THREE.MathUtils.clamp(_deltaGyroQ.w, -1, 1));
+        _prevGyroQ.copy(_gyroQ);
+        if (stepAngle > 0.28) return; // Discard gimbal-lock / orientation flip spikes
+
+        const rawYaw = 2 * _deltaGyroQ.y;
+        const rawPitch = 2 * _deltaGyroQ.x;
+        const dYaw = Math.abs(rawYaw) < 0.002 ? 0 : rawYaw;
+        const dPitch = Math.abs(rawPitch) < 0.002 ? 0 : rawPitch;
+        targetGyroYaw = THREE.MathUtils.clamp(targetGyroYaw + dYaw * 0.36, -0.52, 0.52);
+        targetGyroPitch = THREE.MathUtils.clamp(targetGyroPitch + dPitch * 0.32, -0.30, 0.30);
       }, { passive: true });
     }
 
@@ -3463,6 +4369,44 @@
       } catch (_) {}
     }
 
+    function playEggCrackRumble() {
+      try {
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, dry, wet } = bus;
+        const t = ac.currentTime + 0.02;
+        triggerHaptic([20, 45, 25, 35, 45]);
+
+        const sub = ac.createOscillator();
+        const subG = ac.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(62, t);
+        sub.frequency.exponentialRampToValueAtTime(118, t + 1.9);
+        subG.gain.setValueAtTime(0.0001, t);
+        subG.gain.linearRampToValueAtTime(0.18, t + 0.55);
+        subG.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+        sub.connect(subG); subG.connect(dry);
+        sub.start(t); sub.stop(t + 2.15);
+
+        [0.08, 0.52, 0.94, 1.34, 1.72].forEach((off, idx) => {
+          const st = t + off;
+          const crack = ac.createBufferSource();
+          crack.buffer = getNoiseBuffer(ac);
+          const hp = ac.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.Q.setValueAtTime(2.6, st);
+          hp.frequency.setValueAtTime(1800 + idx * 420, st);
+          const cg = ac.createGain();
+          cg.gain.setValueAtTime(0.0001, st);
+          cg.gain.linearRampToValueAtTime(0.12 + idx * 0.025, st + 0.012);
+          cg.gain.exponentialRampToValueAtTime(0.0001, st + 0.14);
+          crack.connect(hp); hp.connect(cg);
+          cg.connect(dry); cg.connect(wet);
+          crack.start(st); crack.stop(st + 0.16);
+        });
+      } catch (_) {}
+    }
+
     function playPhoenixCry() {
       try {
         const bus = getClimaxBus();
@@ -3539,6 +4483,60 @@
           sg.gain.exponentialRampToValueAtTime(0.0001, st + 2.4);
           s.connect(sg); sg.connect(wet);
           s.start(st); s.stop(st + 2.45);
+        });
+      } catch (_) {}
+    }
+
+    function playFireIgnitionWhoosh() {
+      try {
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, dry, wet } = bus;
+        const t = ac.currentTime + 0.015;
+        triggerHaptic([25, 20, 75]);
+
+        const flame = ac.createBufferSource();
+        flame.buffer = getNoiseBuffer(ac);
+        const ff = ac.createBiquadFilter();
+        ff.type = 'bandpass';
+        ff.Q.setValueAtTime(0.95, t);
+        ff.frequency.setValueAtTime(240, t);
+        ff.frequency.exponentialRampToValueAtTime(2600, t + 0.34);
+        ff.frequency.exponentialRampToValueAtTime(360, t + 1.85);
+        const fg = ac.createGain();
+        fg.gain.setValueAtTime(0.0001, t);
+        fg.gain.linearRampToValueAtTime(0.32, t + 0.16);
+        fg.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+        flame.connect(ff); ff.connect(fg);
+        fg.connect(dry); fg.connect(wet);
+        flame.start(t); flame.stop(t + 1.95);
+
+        const sub = ac.createOscillator();
+        const sg = ac.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(88, t);
+        sub.frequency.exponentialRampToValueAtTime(40, t + 0.85);
+        sg.gain.setValueAtTime(0.0001, t);
+        sg.gain.linearRampToValueAtTime(0.24, t + 0.08);
+        sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.88);
+        sub.connect(sg); sg.connect(dry);
+        sub.start(t); sub.stop(t + 0.9);
+
+        [0.06, 0.18, 0.34, 0.56].forEach((off, idx) => {
+          const st = t + off;
+          const cr = ac.createBufferSource();
+          cr.buffer = getNoiseBuffer(ac);
+          const hp = ac.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.Q.setValueAtTime(2.8, st);
+          hp.frequency.setValueAtTime(2600 + idx * 550, st);
+          const cg = ac.createGain();
+          cg.gain.setValueAtTime(0.0001, st);
+          cg.gain.linearRampToValueAtTime(0.11, st + 0.01);
+          cg.gain.exponentialRampToValueAtTime(0.0001, st + 0.13);
+          cr.connect(hp); hp.connect(cg);
+          cg.connect(dry); cg.connect(wet);
+          cr.start(st); cr.stop(st + 0.15);
         });
       } catch (_) {}
     }
@@ -3627,11 +4625,15 @@
     }
 
     const CLIMAX_CUES = [
-      { id: 'whale',   time: 58.0,  fn: playWhaleSong },
-      { id: 'splash',  time: 69.5,  fn: playSplashBurst },
-      { id: 'phoenix', time: 85.4,  fn: playPhoenixCry },
-      { id: 'stag',    time: 108.0, fn: playStagAuroraCall },
-      { id: 'lantern', time: 124.0, fn: playLanternChime },
+      { id: 'whale',         time: 58.0,  fn: playWhaleSong },
+      { id: 'splash',        time: 69.1,  fn: playSplashBurst },
+      { id: 'egg_crack',     time: 81.8,  fn: playEggCrackRumble },
+      { id: 'egg_crack2',    time: 83.8,  fn: playEggCrackRumble },
+      { id: 'egg_shatter',   time: 85.35, fn: triggerEggShatterPuff },
+      { id: 'phoenix',       time: 85.40, fn: playPhoenixCry },
+      { id: 'phoenix_burst', time: 87.15, fn: () => { triggerPhoenixRebirthFireBurst(facingYawA); playFireIgnitionWhoosh(); } },
+      { id: 'stag',          time: 108.0, fn: playStagAuroraCall },
+      { id: 'lantern',       time: 124.0, fn: playLanternChime },
     ];
     const triggeredClimaxCues = new Set();
 
@@ -3828,6 +4830,10 @@
         rippleAmp = 0.90;
         triggerHaptic(12);
         triggerChapterTapEffect(activeChIdx, hitPoint);
+        if (godModeUnlocked) {
+          triggerManualMeteor(nowMs * 0.001);
+          spawnBurstSparks(hitPoint, isMobile ? 18 : 26, true);
+        }
 
         const isDoubleTap = (nowMs - lastTapMs < 320) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 50);
         if (isDoubleTap) {
@@ -3845,6 +4851,7 @@
           } else if (activeChIdx === 6) {
             manualPhoenixBoost = 1.0;
             playPhoenixCry();
+            triggerPhoenixRebirthFireBurst(facingYawA);
             spawnBurstSparks(hitPoint, isMobile ? 32 : 44, true);
           } else {
             triggerManualMeteor(nowMs * 0.001);
@@ -3922,11 +4929,19 @@
       facingYawB = startYawRad;
       facingBLatched = false;
       triggeredClimaxCues.clear();
+      phoenixAmbientFeatherTimer = 0;
+      phoenixAmbientEmberAcc = 0;
+      prevPhoenixBeat = 0;
       wishNextSpawnSec = startedPerfMs * 0.001 + 2.8;
       if (wishHudEl) wishHudEl.classList.add('visible');
       syncWishHud();
       ensureAudio();
       showTouchHintOnce();
+      if (autoUnlockWish5) {
+        setTimeout(() => {
+          if (started) startMeteorShower();
+        }, 450);
+      }
 
       if (startOffsetSec > 0) {
         const syncSeek = () => {
@@ -3999,7 +5014,11 @@
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => onResize()).observe(world);
     window.addEventListener('orientationchange', () => {
-      gyroBaseYaw = null;
+      gyroHasPrev = false;
+      targetGyroYaw = 0;
+      targetGyroPitch = 0;
+      smoothGyroYaw = 0;
+      smoothGyroPitch = 0;
       setTimeout(onResize, 120);
       setTimeout(onResize, 320);
       setTimeout(onResize, 600);
@@ -4013,8 +5032,8 @@
       { start: 18.0,  holdEnd: 31.0,  end: 34.0,  from: 1, to: 2, transType: 1 }, // Ch 1: Butterfly -> Aqua Dive -> Jellyfish
       { start: 34.0,  holdEnd: 43.0,  end: 46.0,  from: 2, to: 3, transType: 2 }, // Ch 2: Jellyfish -> Sonar Ripple -> Lotus + Koi
       { start: 46.0,  holdEnd: 55.0,  end: 58.0,  from: 3, to: 4, transType: 3 }, // Ch 3: Lotus -> 0:58 Tidal Surge -> Whale
-      { start: 58.0,  holdEnd: 69.5,  end: 72.5,  from: 4, to: 5, transType: 4 }, // Ch 4: Whale Breach -> Dive Splash -> Galaxy
-      { start: 72.5,  holdEnd: 81.5,  end: 85.5,  from: 5, to: 6, transType: 5 }, // Ch 5: Galaxy -> 1:22 Collapse -> 1:25.5 Supernova Phoenix
+      { start: 58.0,  holdEnd: 68.8,  end: 73.0,  from: 4, to: 5, transType: 4 }, // Ch 4: Whale Breach -> Nose-to-Tail Waterline Dissolution -> Galaxy
+      { start: 73.0,  holdEnd: 77.2,  end: 85.5,  from: 5, to: 6, transType: 5 }, // Ch 5: Galaxy -> 1:17.2 Sculpted Egg -> 1:25.5 Supernova Hatching
       { start: 85.5,  holdEnd: 98.0,  end: 101.0, from: 6, to: 7, transType: 6 }, // Ch 6: Imperial Phoenix -> Feather Aurora -> Crystal Stag
       { start: 101.0, holdEnd: 113.0, end: 116.0, from: 7, to: 8, transType: 7 }, // Ch 7: Crystal Stag & Aurora -> Antler Growth -> Tree & Lanterns
       { start: 116.0, holdEnd: 134.5, end: 146.5, from: 8, to: 0, transType: 8 }, // Ch 8: Tree & 140 Lanterns (2:04 peak) -> Lullaby Rebirth -> Dandelion
@@ -4025,9 +5044,9 @@
       { a: new THREE.Color(0x10071f), b: new THREE.Color(0x2c103b), c: new THREE.Color(0x3f1838), mw: 0.22, aura: new THREE.Color(0xf472b6), water: 0.0 },
       { a: new THREE.Color(0x030e24), b: new THREE.Color(0x0c2444), c: new THREE.Color(0x261448), mw: 0.25, aura: new THREE.Color(0x22d3ee), water: 0.35 },
       { a: new THREE.Color(0x050e1c), b: new THREE.Color(0x1e1136), c: new THREE.Color(0x0c2a36), mw: 0.22, aura: new THREE.Color(0x000000), water: 0.0 },
-      { a: new THREE.Color(0x050a20), b: new THREE.Color(0x2b153c), c: new THREE.Color(0x52233d), mw: 0.30, aura: new THREE.Color(0xf59e0b), water: 1.0 },
+      { a: new THREE.Color(0x03081a), b: new THREE.Color(0x0b1d3d), c: new THREE.Color(0x1f1942), mw: 0.45, aura: new THREE.Color(0x60a5fa), water: 0.28 },
       { a: new THREE.Color(0x040314), b: new THREE.Color(0x1e0f42), c: new THREE.Color(0x0c2c47), mw: 0.65, aura: new THREE.Color(0xa855f7), water: 0.0 },
-      { a: new THREE.Color(0x1a0812), b: new THREE.Color(0x3d1410), c: new THREE.Color(0x542212), mw: 0.35, aura: new THREE.Color(0xf97316), water: 0.0 },
+      { a: new THREE.Color(0x12050d), b: new THREE.Color(0x2e0e0f), c: new THREE.Color(0x451a10), mw: 0.35, aura: new THREE.Color(0xf97316), water: 0.0 },
       { a: new THREE.Color(0x03111c), b: new THREE.Color(0x0a2e38), c: new THREE.Color(0x26164a), mw: 0.85, aura: new THREE.Color(0x10b981), water: 1.0 },
       { a: new THREE.Color(0x05081a), b: new THREE.Color(0x15143a), c: new THREE.Color(0x2d1832), mw: 0.92, aura: new THREE.Color(0xfbbf24), water: 1.0 },
     ];
@@ -4056,9 +5075,9 @@
       { pitch:  0.08, dist: 13.8, lookY:  0.15 }, // 1 Butterfly
       { pitch:  0.04, dist: 14.4, lookY:  0.05 }, // 2 Jellyfish
       { pitch:  0.40, dist: 13.6, lookY: -0.25 }, // 3 Lotus + Koi elevated crane view
-      { pitch:  0.05, dist: 14.8, lookY:  0.05 }, // 4 Whale
+      { pitch:  0.04, dist: 14.8, lookY:  0.05 }, // 4 Whale
       { pitch:  0.22, dist: 14.6, lookY:  0.05 }, // 5 Galaxy
-      { pitch:  0.10, dist: 15.2, lookY:  0.25 }, // 6 Imperial Phoenix
+      { pitch:  0.06, dist: 15.6, lookY: -0.35 }, // 6 Imperial Phoenix
       { pitch:  0.06, dist: 14.8, lookY:  0.05 }, // 7 Crystal Stag & Aurora
       { pitch:  0.10, dist: 15.0, lookY:  0.35 }, // 8 Tree of Light & Lanterns
     ];
@@ -4076,18 +5095,38 @@
       if (aspect < 1.0) {
         dist *= Math.min(1.52, 1.05 / Math.max(0.58, aspect));
       } else if (vh < 500 && aspect >= 1.3) {
-        dist += (chIdx === 6 ? 1.65 : 0.85);
+        dist += (chIdx === 6 ? 2.15 : 0.85);
         lookY -= 0.08;
       }
 
-      if (started && songT >= 66.0 && songT < 72.5) {
-        const wPull = Math.sin(Math.min(1, (songT - 66.0) / 6.5) * Math.PI);
-        dist += wPull * 1.4;
-        pitch -= wPull * 0.08;
+      if (started && songT >= 58.0 && songT < 73.0) {
+        // Artistic oceanic crane & breach arc for the Whale chapter
+        const uW = THREE.MathUtils.clamp((songT - 58.0) / 8.0, 0, 1);
+        pitch += THREE.MathUtils.lerp(-0.07, 0.09, uW * uW * (3 - 2 * uW));
+        dist -= Math.sin(uW * Math.PI) * 0.65;
+        if (songT >= 65.5) {
+          const wPull = Math.sin(Math.min(1, (songT - 65.5) / 7.5) * Math.PI);
+          dist += wPull * 1.95;
+          pitch -= wPull * 0.14;
+        }
       }
-      if (started && songT >= 81.5 && songT < 85.8) {
-        const sPull = Math.sin(Math.min(1, (songT - 81.5) / 4.3) * Math.PI);
-        dist -= sPull * 1.8; // Cinematic zoom-in toward supernova singularity!
+      if (started && songT >= 77.2 && songT < 98.0) {
+        if (songT < 85.0) {
+          const zIn = THREE.MathUtils.smoothstep(songT, 77.2, 81.8);
+          dist -= zIn * 3.1; // Unhurried cinematic close-up onto glowing cracking Phoenix Egg
+          pitch = THREE.MathUtils.lerp(pitch, -0.04, zIn);
+        } else if (songT < 88.2) {
+          const uReveal = THREE.MathUtils.smoothstep(songT, 85.0, 88.2);
+          const zOut = 1.0 - uReveal;
+          dist -= zOut * 3.1; // Sweeps majestically back out synced with the 2.15-second wing unfold & post-spread fire eruption!
+          // Heroic low-angle upward tilt at hatch easing smoothly to panoramic view
+          pitch += THREE.MathUtils.lerp(-0.11, 0.04, uReveal);
+        } else {
+          // Graceful artistic soaring arc around the mature Imperial Phoenix
+          const tFly = songT - 88.2;
+          pitch += Math.sin(tFly * 0.55) * 0.085;
+          dist += Math.cos(tFly * 0.45) * 0.55;
+        }
       }
       return { pitch, dist, lookY };
     }
@@ -4150,6 +5189,9 @@
           triggeredClimaxCues.clear();
           blowPeakHold = 0;
           activeChIdx = -1;
+          phoenixAmbientFeatherTimer = 0;
+          phoenixAmbientEmberAcc = 0;
+          prevPhoenixBeat = 0;
         }
         prevSongT = songT;
       }
@@ -4159,8 +5201,10 @@
 
       if (started && pointerDown && downTotalMove < 28) {
         const elapsedHoldSec = (now - downTimeMs) / 1000;
-        if (elapsedHoldSec > 0.22) {
-          holdCharge = Math.min(1.0, (elapsedHoldSec - 0.22) / 1.1);
+        const holdDelay = godModeUnlocked ? 0.16 : 0.22;
+        const holdDur = godModeUnlocked ? 0.62 : 1.1;
+        if (elapsedHoldSec > holdDelay) {
+          holdCharge = Math.min(1.0, (elapsedHoldSec - holdDelay) / holdDur);
           pointerStrength = Math.max(pointerStrength, 0.90);
           if (!holdHalfHaptic && holdCharge >= 0.45) { holdHalfHaptic = true; triggerHaptic(14); }
           if (!holdFullHaptic && holdCharge >= 0.95) { holdFullHaptic = true; triggerHaptic(24); }
@@ -4237,6 +5281,10 @@
           facingYawB = camYaw;
           facingBLatched = true;
         }
+        // Egg is radially symmetric around Y: keep aligning Phoenix hatch facingYawB to camYaw until 85.15s!
+        if (chIdx === 5 && songT < 85.15) {
+          facingYawB = camYaw;
+        }
       }
 
       pUniforms.uFacingA.value = facingYawA;
@@ -4249,11 +5297,21 @@
       manualPhoenixBoost = Math.max(0, manualPhoenixBoost - dt * 0.45);
 
       let whaleBreach = 0;
-      if (started && songT >= 66.0 && songT < 72.5) {
-        whaleBreach = songT < 69.5 ? THREE.MathUtils.smoothstep(songT, 66.0, 69.5) : 1.0;
+      if (started && songT >= 65.5 && songT < 73.0) {
+        whaleBreach = songT < 68.8
+          ? THREE.MathUtils.smoothstep(songT, 65.5, 68.8)
+          : 1.0 + THREE.MathUtils.clamp((songT - 68.8) / 4.0, 0, 1);
+      } else {
+        whaleBreach = Math.min(1.0, manualWhaleBoost);
       }
-      whaleBreach = Math.min(1.0, whaleBreach + manualWhaleBoost);
       pUniforms.uWhaleBreach.value = whaleBreach;
+
+      let phoenixUnfold = 1.0;
+      if (started && songT >= 77.2 && songT < 87.5) {
+        const rawUnfold = THREE.MathUtils.clamp((songT - 85.20) / 2.15, 0, 1);
+        phoenixUnfold = rawUnfold * rawUnfold * (3.0 - 2.0 * rawUnfold);
+      }
+      pUniforms.uPhoenixUnfold.value = phoenixUnfold;
 
       const tintA = CHAPTER_TINTS[ch.from], tintB = CHAPTER_TINTS[ch.to] || tintA;
       if (morphT > 0.001) {
@@ -4273,6 +5331,14 @@
       }
 
       comboEnergy = Math.max(0, comboEnergy - dt * 0.16);
+      rainbowModeTimer = Math.max(0, rainbowModeTimer - dt);
+      const rainbowAmt = rainbowModeTimer > 0
+        ? Math.min(1, rainbowModeTimer / 1.8) * Math.min(1, (10.5 - rainbowModeTimer) / 0.8 + 0.15)
+        : 0;
+      pUniforms.uRainbowMode.value = rainbowAmt;
+      pUniforms.uGodMode.value = godModeUnlocked ? 1.0 : 0.0;
+      skyUniforms.uRainbowMode.value = rainbowAmt;
+
       const musicEnergy = started ? getMusicEnergy(songT) : 0.25;
       pUniforms.uMusicEnergy.value = musicEnergy;
       pUniforms.uComboGlow.value = comboEnergy;
@@ -4291,13 +5357,13 @@
       // Climax Bloom, Shader Radiance, Creature SFX & Camera Impact Pulses across all musical peaks
       const splashImpact = (started && songT >= 69.5 && songT < 71.8) ? Math.sin(THREE.MathUtils.clamp((songT - 69.5) / 2.2, 0, 1) * Math.PI) : 0;
       const shockWaveSplash = (started && songT >= 69.5 && songT < 70.5) ? Math.exp(-(songT - 69.5) * 3.8) : 0;
-      const supernovaFlash = (started && songT >= 84.5 && songT < 87.2) ? Math.sin(THREE.MathUtils.clamp((songT - 84.5) / 2.6, 0, 1) * Math.PI) : 0;
-      const shockWaveNova = (started && songT >= 85.2 && songT < 86.2) ? Math.exp(-(songT - 85.2) * 3.6) : 0;
+      const supernovaFlash = (started && songT >= 86.95 && songT < 89.35) ? Math.sin(THREE.MathUtils.clamp((songT - 86.95) / 2.4, 0, 1) * Math.PI) : 0;
+      const shockWaveNova = (started && songT >= 87.15 && songT < 88.35) ? Math.exp(-(songT - 87.15) * 3.1) : 0;
 
       const climaxPulse = started ? Math.min(1.0,
         peakEnv(songT, 58.3, 0.7, 4.5) * 0.68 +
         peakEnv(songT, 69.6, 0.35, 3.2) * 0.85 +
-        peakEnv(songT, 85.7, 0.55, 5.5) * 1.00 +
+        peakEnv(songT, 87.2, 1.4, 5.2) * 1.00 +
         peakEnv(songT, 108.3, 0.65, 4.8) * 0.88 +
         peakEnv(songT, 124.3, 0.65, 4.8) * 0.92 +
         manualPhoenixBoost * 0.90
@@ -4317,19 +5383,40 @@
         }
       }
 
-      // Unbroken Velocity-Integrated 1-Take Cinema Camera Rig (ZERO jumps between chapters!)
-      const yawRate = 0.085 * Math.cos(elapsed * 0.14) + (chIdx === 5 ? 0.045 : 0.0);
+      // Unbroken Velocity-Integrated 1-Take Cinema Camera Rig (ZERO jumps, chapter-choreographed arcs!)
+      let yawRate = 0.085 * Math.cos(elapsed * 0.14);
+      if (started) {
+        if (chIdx === 4) {
+          yawRate = 0.075 * Math.cos((songT - 58.0) * 0.22);
+        } else if (chIdx === 5 && songT >= 77.2 && songT < 84.6) {
+          yawRate = 0.11; // Hypnotic tightening orbit around cracking Egg
+        } else if (songT >= 84.6 && songT < 88.4) {
+          yawRate = 0.006; // Near-locked dead-front symmetrical IMAX wing-spread & fire reveal!
+        } else if (chIdx === 6 && songT >= 88.4) {
+          yawRate = 0.105 * Math.sin((songT - 88.4) * 0.42); // Graceful artistic parallax sweep
+        } else if (chIdx === 5) {
+          yawRate = 0.12;
+        }
+      }
       autoOrbitYaw += yawRate * dt;
+
+      if (gyroActive) {
+        targetGyroYaw *= Math.pow(0.92, dt);
+        targetGyroPitch *= Math.pow(0.90, dt);
+        smoothGyroYaw += (targetGyroYaw - smoothGyroYaw) * Math.min(1, dt * 4.5);
+        smoothGyroPitch += (targetGyroPitch - smoothGyroPitch) * Math.min(1, dt * 4.5);
+      }
 
       const targetPose = getContinuousCameraPose(songT, elapsed, chIdx, morphT, whaleBreach);
       [autoOrbitPitch, autoOrbitPitchVel] = stepSpring(autoOrbitPitch, autoOrbitPitchVel, targetPose.pitch, 3.2, dt);
       [autoCamDist, autoCamDistVel]       = stepSpring(autoCamDist,    autoCamDistVel,    targetPose.dist,  3.2, dt);
       [autoLookY, autoLookYVel]           = stepSpring(autoLookY,      autoLookYVel,      targetPose.lookY, 3.2, dt);
 
-      const desiredYaw = startYawRad + (gyroActive ? targetGyroYaw : 0) + dragYaw + autoOrbitYaw;
-      const desiredPitch = Math.max(-0.85, Math.min(0.85, autoOrbitPitch + (gyroActive ? targetGyroPitch : 0) + dragPitch));
-      camYaw += (desiredYaw - camYaw) * Math.min(1, dt * 6.5);
-      camPitch += (desiredPitch - camPitch) * Math.min(1, dt * 6.5);
+      const hatchGyroDamp = (started && songT >= 84.6 && songT < 88.4) ? 0.35 : 1.0;
+      const desiredYaw = startYawRad + (gyroActive ? smoothGyroYaw * hatchGyroDamp : 0) + dragYaw + autoOrbitYaw;
+      const desiredPitch = Math.max(-0.85, Math.min(0.85, autoOrbitPitch + (gyroActive ? smoothGyroPitch : 0) + dragPitch));
+      camYaw += shortestAngleDiff(desiredYaw, camYaw) * Math.min(1, dt * 5.2);
+      camPitch += (desiredPitch - camPitch) * Math.min(1, dt * 5.2);
       camDist = Math.max(5.5, Math.min(23.5, autoCamDist + userZoomOffset));
       camLookY = autoLookY;
 
@@ -4346,9 +5433,13 @@
       camera.getWorldDirection(skyUniforms.uCamDir.value);
 
       updateMeteor(started ? songT : -1, elapsed, camYaw);
+      if (started && chIdx === 6 && songT >= 87.05 && songT < 100.2) {
+        stepPhoenixAmbientFx(dt, simTime, songT, facingYawA);
+      }
       stepSparks(dt);
       stepUserLanterns(dt, elapsed);
       stepSceneFx(dt, elapsed);
+      stepFireRings(dt);
       stepLakeRipples(dt);
       stepRibbon(dt);
       stepWishAndShower(dt, elapsed, camYaw, camLookY);
