@@ -227,13 +227,24 @@
 
       let vw = window.innerWidth;
       let vh = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
       let isPortrait = vh > vw;
 
       const BASE_DURATION = 151.88; // Exact Firefly Wedding M4A duration (sec)
+      const TIMELINE = {
+        blowEnd: 24.0,
+        autoWindStart: 18.0,
+        springEnd: 51.0,
+        summerEnd: 78.0,
+        autumnEnd: 103.0,
+        winterEnd: 124.0,
+        bloomStart: 130.0,
+        reformStart: 135.5,
+        reformDur: 10.0, // 100% reformed white puffballs by 145.5s (before melody ends at 146.7s)
+      };
       let started = false;
       let act = 'blow';
-      let fallbackClock = 0;
+      let cycleStartPerfMs = 0;
       let prevSongT = 0;
       let audioStarted = false;
 
@@ -260,11 +271,11 @@
       // Poetic Couplets Synced to Music Timeline
       const COUPLETS = [
         { time: 1.5, text: 'Đêm nghiêng bên suối trăng ngà\nMột cơn gió khẽ, ngàn hoa theo trời…' },
-        { time: 29.0, text: 'Xuân về mưa bụi giăng tơ\nCánh hoa theo gió, giấc mơ dịu dàng.' },
-        { time: 58.0, text: 'Hạ sang nắng rót triền đồi\nĐom đóm thắp sáng khoảng trời mênh mang.' },
-        { time: 86.0, text: 'Thu nghiêng chiếc lá phong vàng\nGió đưa nỗi nhớ lang thang lưng trời.' },
-        { time: 113.0, text: 'Đông qua tuyết trắng lặng rơi\nGiữ mầm xanh ngủ, đợi lời xuân sang.' },
-        { time: 132.0, text: 'Rồi hoa lại nở dịu dàng\nTrọn vòng bốn mùa, ngỡ ngàng như xưa.' },
+        { time: 25.0, text: 'Xuân về mưa bụi giăng tơ\nCánh hoa theo gió, giấc mơ dịu dàng.' },
+        { time: 52.0, text: 'Hạ sang nắng rót triền đồi\nĐom đóm thắp sáng khoảng trời mênh mang.' },
+        { time: 79.0, text: 'Thu nghiêng chiếc lá phong vàng\nGió đưa nỗi nhớ lang thang lưng trời.' },
+        { time: 104.0, text: 'Đông qua tuyết trắng lặng rơi\nGiữ mầm xanh ngủ, đợi lời xuân sang.' },
+        { time: 125.0, text: 'Rồi hoa lại nở dịu dàng\nTrọn vòng bốn mùa, ngỡ ngàng như xưa.' },
       ];
       let shownCouplets = new Set();
 
@@ -834,7 +845,7 @@
         vw = window.innerWidth;
         vh = window.innerHeight;
         isPortrait = vh > vw;
-        dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = Math.floor(vw * dpr);
         canvas.height = Math.floor(vh * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -905,12 +916,21 @@
         }
       }
 
-      // --- Start Tap (100% Synchronous User Gesture for iOS BGM + Native Fullscreen!) ---
+      bgm.addEventListener('playing', () => {
+        audioStarted = true;
+      });
+
+      // --- Start Tap (100% Synchronous User Gesture for iOS BGM) ---
       btnStart.addEventListener('click', () => {
         started = true;
+        cycleStartPerfMs = performance.now();
+        prevSongT = 0;
         ensureAudio();
         requestWakeLock();
 
+        try {
+          bgm.currentTime = 0;
+        } catch (err) {}
         try {
           bgm.volume = 0;
           const p = bgm.play();
@@ -946,7 +966,9 @@
           } catch (err) {}
         }
 
-        initMicrophone();
+        initMicrophone().finally(() => {
+          if (started && bgm.paused) bgm.play().catch(() => {});
+        });
         gate.classList.add('fade-out');
         setTimeout(() => { gate.classList.add('hidden'); }, 860);
       });
@@ -1454,13 +1476,16 @@
         lastTime = now;
 
         let songT = 0;
-        const songDur = (Number.isFinite(bgm.duration) && bgm.duration > 30) ? bgm.duration : BASE_DURATION;
         if (started) {
-          fallbackClock += dt;
-          if (audioStarted && !bgm.paused && Number.isFinite(bgm.currentTime)) {
-            songT = (bgm.currentTime / songDur) * BASE_DURATION;
+          const audioPlaying = !bgm.paused && !bgm.ended && Number.isFinite(bgm.currentTime);
+          if (audioPlaying && (audioStarted || bgm.currentTime > 0)) {
+            // 1:1 real seconds from audio clock (never distorted by wrong fMP4/WebKit duration!)
+            songT = bgm.currentTime % BASE_DURATION;
+            cycleStartPerfMs = now - songT * 1000;
           } else {
-            songT = fallbackClock % BASE_DURATION;
+            // Real wall-clock elapsed time (immune to low FPS / clamped physics dt!)
+            if (!cycleStartPerfMs) cycleStartPerfMs = now;
+            songT = ((now - cycleStartPerfMs) / 1000) % BASE_DURATION;
           }
           // Loop Reset when music restarts seamlessly
           if (songT < prevSongT - 10) {
@@ -1483,24 +1508,24 @@
             }
           });
 
-          if (songT < 28.0) {
+          if (songT < TIMELINE.blowEnd) {
             act = 'blow';
             setSeasonMood('night');
-            // Auto-Breeze Fallback at 21.5s..27.5s if user just listens without blowing!
-            autoWind = (songT > 21.5) ? Math.min(1, ((songT - 21.5) / 4.2)) : 0;
-          } else if (songT < 57.0) {
+            // Auto-Breeze Fallback at 18s..22.2s if user just listens without blowing!
+            autoWind = (songT > TIMELINE.autoWindStart) ? Math.min(1, (songT - TIMELINE.autoWindStart) / 4.2) : 0;
+          } else if (songT < TIMELINE.springEnd) {
             act = 'seasons';
             autoWind = 0;
             setSeasonMood('spring');
-          } else if (songT < 85.0) {
+          } else if (songT < TIMELINE.summerEnd) {
             act = 'seasons';
             autoWind = 0;
             setSeasonMood('summer');
-          } else if (songT < 112.0) {
+          } else if (songT < TIMELINE.autumnEnd) {
             act = 'seasons';
             autoWind = 0;
             setSeasonMood('autumn');
-          } else if (songT < 131.0) {
+          } else if (songT < TIMELINE.winterEnd) {
             act = 'seasons';
             autoWind = 0;
             setSeasonMood('winter');
@@ -1605,8 +1630,8 @@
               if (sd.puffIdx === idx) { tot += 1; if (!sd.detached) att += 1; }
             });
             attachedRatio = tot > 0 ? att / tot : 0;
-          } else if (act === 'rebirth' && songT > 138.0) {
-            attachedRatio = Math.min(1, (songT - 138.0) / 12.0);
+          } else if (act === 'rebirth' && songT > TIMELINE.reformStart) {
+            attachedRatio = Math.min(1, (songT - TIMELINE.reformStart) / TIMELINE.reformDur);
           }
           drawDandelionStemAndCalyx(p, p.sway, stemCol, attachedRatio);
         });
@@ -1713,7 +1738,7 @@
 
         // 8. 4-Season Atmospheric Particle Spawners
         if (act === 'seasons') {
-          if (songT >= 28.0 && songT < 57.0) {
+          if (songT >= TIMELINE.blowEnd && songT < TIMELINE.springEnd) {
             // Spring: sakura petals & soft drizzle
             if (petals.length < 50 && Math.random() < 0.62) {
               petals.push({
@@ -1728,7 +1753,7 @@
             if (rainDrops.length < 36 && Math.random() < 0.44) {
               rainDrops.push({ x: Math.random() * vw, y: -15, vy: 460 + Math.random() * 160, len: 14 });
             }
-          } else if (songT >= 85.0 && songT < 112.0) {
+          } else if (songT >= TIMELINE.summerEnd && songT < TIMELINE.autumnEnd) {
             // Autumn: crisp 5-lobed maple leaves pouring off the oak canopy
             if (autumnLeaves.length < 75 && Math.random() < 0.82) {
               const fromTree = Math.random() < 0.72;
@@ -1744,7 +1769,7 @@
                 alpha: 0.94,
               });
             }
-          } else if (songT >= 112.0 && songT < 131.0) {
+          } else if (songT >= TIMELINE.autumnEnd && songT < TIMELINE.winterEnd) {
             // Winter: crystalline bokeh snowflakes
             if (snowflakes.length < 130 && Math.random() < 0.9) {
               const depth = Math.random();
@@ -1802,7 +1827,7 @@
           lf.x += (lf.vx + Math.sin(now * 0.002 + i) * 28 + totalWind * 120 * swipeDir) * dt;
           lf.y += lf.vy * dt;
           lf.rot += lf.vRot * dt;
-          if (songT < 85.0 || songT >= 112.0) lf.alpha -= dt * 0.45;
+          if (songT < TIMELINE.summerEnd || songT >= TIMELINE.autumnEnd) lf.alpha -= dt * 0.45;
           if (lf.y > vh + 28 || lf.x > vw + 44 || lf.alpha <= 0.02) { autumnLeaves.splice(i, 1); continue; }
           ctx.save();
           ctx.translate(lf.x, lf.y);
@@ -1817,7 +1842,7 @@
           sf.vx *= 0.97;
           sf.x += (sf.vx + Math.sin(now * 0.0018 + sf.phase) * 22 + totalWind * 100 * swipeDir) * dt;
           sf.y += sf.vy * dt;
-          if (songT < 112.0 || songT >= 131.0) sf.alpha -= dt * 0.4;
+          if (songT < TIMELINE.autumnEnd || songT >= TIMELINE.winterEnd) sf.alpha -= dt * 0.4;
           if (sf.y > vh + 24 || sf.alpha <= 0.02) { snowflakes.splice(i, 1); continue; }
           ctx.save();
           ctx.globalAlpha = sf.alpha;
@@ -1825,9 +1850,9 @@
           ctx.restore();
         }
 
-        // 9. Act Rebirth (131s .. 151.88s): Falling Seeds -> Golden Blooms -> Full Puffballs!
+        // 9. Act Rebirth (124s .. 145.5s): Falling Seeds -> Golden Blooms -> Full Puffballs!
         if (act === 'rebirth') {
-          const rTime = Math.max(0, songT - 131.0);
+          const rTime = Math.max(0, songT - TIMELINE.winterEnd);
           fallingSeeds.forEach((fs) => {
             const localT = Math.max(0, rTime - fs.delay);
             const pDrop = Math.min(1, localT / 3.4);
@@ -1855,10 +1880,10 @@
             ctx.stroke();
           }
 
-          // 136s..143s Golden Blossom Burst -> 141s..150.5s Reform Fluffy White Dandelions
-          if (songT > 136.0) {
-            const bloomP = Math.min(1, (songT - 136.0) / 5.5);
-            const reformP = Math.max(0, Math.min(1, (songT - 140.5) / 9.8));
+          // 130s..136s Golden Blossom Burst -> 135.5s..145.5s Reform Fluffy White Dandelions
+          if (songT > TIMELINE.bloomStart) {
+            const bloomP = Math.min(1, (songT - TIMELINE.bloomStart) / 6.0);
+            const reformP = Math.max(0, Math.min(1, (songT - TIMELINE.reformStart) / TIMELINE.reformDur));
             const goldAlpha = Math.sin(bloomP * Math.PI) * (1 - reformP * 0.85);
             if (goldAlpha > 0.03) {
               puffs.forEach((p) => {
