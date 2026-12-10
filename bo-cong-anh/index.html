@@ -247,6 +247,15 @@
       let cycleStartPerfMs = 0;
       let prevSongT = 0;
       let audioStarted = false;
+      const startOffsetSec = (() => {
+        try {
+          const raw = parseFloat(new URLSearchParams(window.location.search).get('at'));
+          return Number.isFinite(raw) && raw > 0 ? Math.min(BASE_DURATION - 0.5, raw) : 0;
+        } catch (err) {
+          return 0;
+        }
+      })();
+      let pendingSeekSec = 0;
 
       // Smoothed seasonal mood weights
       const mood = { spring: 0, summer: 0, autumn: 0, winter: 0 };
@@ -923,14 +932,33 @@
       // --- Start Tap (100% Synchronous User Gesture for iOS BGM) ---
       btnStart.addEventListener('click', () => {
         started = true;
-        cycleStartPerfMs = performance.now();
-        prevSongT = 0;
+        cycleStartPerfMs = performance.now() - startOffsetSec * 1000;
+        prevSongT = startOffsetSec;
+        pendingSeekSec = startOffsetSec;
+        if (startOffsetSec >= TIMELINE.blowEnd) {
+          seeds.forEach((sd) => {
+            sd.detached = true;
+            sd.alpha = 0;
+          });
+        }
         ensureAudio();
         requestWakeLock();
 
+        const syncSeekOnce = () => {
+          if (pendingSeekSec <= 0) return;
+          try {
+            if (Math.abs(bgm.currentTime - pendingSeekSec) > 1.5) {
+              bgm.currentTime = pendingSeekSec;
+            }
+          } catch (err) {}
+        };
         try {
-          bgm.currentTime = 0;
+          bgm.currentTime = startOffsetSec;
         } catch (err) {}
+        if (startOffsetSec > 0) {
+          bgm.addEventListener('loadedmetadata', syncSeekOnce, { once: true });
+          bgm.addEventListener('playing', syncSeekOnce, { once: true });
+        }
         try {
           bgm.volume = 0;
           const p = bgm.play();
@@ -1477,8 +1505,11 @@
 
         let songT = 0;
         if (started) {
+          if (pendingSeekSec > 0 && Math.abs(bgm.currentTime - pendingSeekSec) < 1.5) {
+            pendingSeekSec = 0;
+          }
           const audioPlaying = !bgm.paused && !bgm.ended && Number.isFinite(bgm.currentTime);
-          if (audioPlaying && (audioStarted || bgm.currentTime > 0)) {
+          if (pendingSeekSec <= 0 && audioPlaying && (audioStarted || bgm.currentTime > 0)) {
             // 1:1 real seconds from audio clock (never distorted by wrong fMP4/WebKit duration!)
             songT = bgm.currentTime % BASE_DURATION;
             cycleStartPerfMs = now - songT * 1000;
