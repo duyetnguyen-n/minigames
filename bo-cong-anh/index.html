@@ -174,6 +174,42 @@
       0% { transform: translateX(-140%) skewX(-22deg); }
       55%, 100% { transform: translateX(350%) skewX(-22deg); }
     }
+
+    .gate-hidden {
+      display: none !important;
+    }
+
+    .rotate-phone-icon {
+      width: 50px;
+      height: 82px;
+      margin: 0 auto 14px;
+      border-radius: 12px;
+      border: 2px solid rgba(253, 230, 138, 0.72);
+      background: rgba(15, 23, 46, 0.48);
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 0 24px rgba(253, 230, 138, 0.2);
+      animation: tiltPhone 2.2s ease-in-out infinite;
+    }
+
+    @keyframes tiltPhone {
+      0%, 22% { transform: rotate(0deg); }
+      55%, 85% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    #btn-skip-rotate {
+      margin-top: 4px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(241, 245, 249, 0.65);
+      font-family: inherit;
+      font-size: 11.5px;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -186,8 +222,15 @@
 
     <div id="gate">
       <h1 class="gate-title">Cánh Đồng Bồ Công Anh</h1>
-      <p class="gate-hint">Mở nhẹ âm thanh, chạm để bước vào và thổi gió qua khu vườn bốn mùa ✨</p>
-      <button type="button" id="btn-start">Chạm để bắt đầu ✨</button>
+      <div id="gate-rotate">
+        <div class="rotate-phone-icon">✨</div>
+        <p class="gate-hint">Xoay ngang điện thoại trước nhé ✨<br>Nhớ mở loa nhẹ để cảm nhận trọn vẹn khu vườn đêm.</p>
+        <button type="button" id="btn-skip-rotate">Hoặc xem luôn màn dọc</button>
+      </div>
+      <div id="gate-ready" class="gate-hidden">
+        <p class="gate-hint">Mở nhẹ âm thanh, chạm để bước vào và thổi gió qua khu vườn bốn mùa ✨</p>
+        <button type="button" id="btn-start">Chạm để bắt đầu ✨</button>
+      </div>
     </div>
   </div>
 
@@ -198,12 +241,28 @@
       const ctx = canvas.getContext('2d');
       const bgm = document.getElementById('bgm');
       const gate = document.getElementById('gate');
+      const gateRotate = document.getElementById('gate-rotate');
+      const gateReady = document.getElementById('gate-ready');
+      const btnSkipRotate = document.getElementById('btn-skip-rotate');
       const btnStart = document.getElementById('btn-start');
       const fsVideo = document.getElementById('fs-video');
       const btnReFs = document.getElementById('btn-re-fs');
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       let fsStream = null;
       let inNativeFs = false;
+      let skipRotate = false;
+
+      function syncGateOrientation() {
+        if (started) return;
+        const needRotate = !skipRotate && window.innerHeight > window.innerWidth;
+        gateRotate.classList.toggle('gate-hidden', !needRotate);
+        gateReady.classList.toggle('gate-hidden', needRotate);
+      }
+
+      btnSkipRotate.addEventListener('click', () => {
+        skipRotate = true;
+        syncGateOrientation();
+      });
 
       let vw = window.innerWidth;
       let vh = window.innerHeight;
@@ -341,6 +400,15 @@
         } catch (err) {
           fsStream = null;
         }
+      }
+
+      function reprimeCaptureStream() {
+        if (started || typeof canvas.captureStream !== 'function') return;
+        if (fsStream) {
+          try { fsStream.getTracks().forEach((tr) => tr.stop()); } catch (e) {}
+          fsStream = null;
+        }
+        requestAnimationFrame(() => primeCaptureStream());
       }
 
       function enterIOSCinemaFullscreen() {
@@ -872,11 +940,15 @@
       }
       window.addEventListener('resize', () => {
         resizeStage();
+        syncGateOrientation();
+        if (!started) reprimeCaptureStream();
         if (started) setTimeout(() => window.scrollTo(0, 72), 160);
       });
       window.addEventListener('orientationchange', () => {
         setTimeout(() => {
           resizeStage();
+          syncGateOrientation();
+          if (!started) reprimeCaptureStream();
           if (started) window.scrollTo(0, 72);
         }, 160);
       });
@@ -1908,6 +1980,7 @@
       }
 
       resizeStage();
+      syncGateOrientation();
       requestAnimationFrame((t) => {
         frame(t);
         primeCaptureStream();
