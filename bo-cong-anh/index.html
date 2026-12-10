@@ -21,23 +21,26 @@
     html,
     body {
       width: 100%;
-      height: 100%;
-      overflow: hidden;
+      min-height: 100vh;
+      min-height: calc(100lvh + 120px);
       background: #070b1a;
       color: #f8fafc;
       font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: none;
+      overscroll-behavior-y: none;
     }
 
+    /* Sticky Full-Viewport Stage for iOS Safari / Chrome Toolbar Collapse */
     #world {
-      position: fixed;
-      inset: 0;
+      position: sticky;
+      top: 0;
       width: 100vw;
-      height: 100dvh;
+      height: 100vh;
+      height: 100lvh;
       overflow: hidden;
       background: #070b1a;
+      touch-action: none;
     }
 
     #stage-canvas {
@@ -48,25 +51,27 @@
       display: block;
     }
 
-    /* Borderless Poetic Whisper (fades in briefly, no black box clutter) */
+    /* Borderless 2-Line Poetic Whisper */
     #whisper {
       position: fixed;
       left: 50%;
       bottom: max(18px, env(safe-area-inset-bottom));
       transform: translateX(-50%) translateY(8px);
       z-index: 10;
-      width: min(88vw, 600px);
+      width: min(90vw, 620px);
       text-align: center;
       pointer-events: none;
       font-family: 'Cormorant Garamond', Georgia, serif;
       font-style: italic;
-      font-size: clamp(18px, 3vw, 24px);
+      font-size: clamp(18px, 3vw, 25px);
       font-weight: 600;
+      line-height: 1.45;
+      white-space: pre-line;
       letter-spacing: 0.02em;
-      color: rgba(255, 253, 242, 0.94);
-      text-shadow: 0 2px 16px rgba(4, 7, 18, 0.92), 0 0 22px rgba(253, 230, 138, 0.35);
+      color: rgba(255, 253, 242, 0.96);
+      text-shadow: 0 2px 16px rgba(4, 7, 18, 0.94), 0 0 26px rgba(253, 230, 138, 0.42);
       opacity: 0;
-      transition: opacity 0.8s ease, transform 0.8s ease;
+      transition: opacity 0.95s ease, transform 0.95s ease;
     }
 
     #whisper.show {
@@ -85,7 +90,7 @@
       justify-content: center;
       padding: 24px;
       text-align: center;
-      background: radial-gradient(circle at 50% 45%, rgba(8, 12, 28, 0.25) 0%, rgba(5, 8, 20, 0.62) 100%);
+      background: radial-gradient(circle at 50% 45%, rgba(8, 12, 28, 0.24) 0%, rgba(5, 8, 20, 0.6) 100%);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
       transition: opacity 0.85s ease, transform 0.85s ease;
@@ -113,10 +118,10 @@
     .gate-hint {
       font-size: 13.5px;
       font-weight: 400;
-      color: rgba(241, 245, 249, 0.86);
+      color: rgba(241, 245, 249, 0.88);
       text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
       margin-bottom: 24px;
-      max-width: 380px;
+      max-width: 390px;
       line-height: 1.5;
     }
 
@@ -125,7 +130,7 @@
       overflow: hidden;
       padding: 13px 30px;
       border-radius: 999px;
-      border: 1px solid rgba(253, 230, 138, 0.62);
+      border: 1px solid rgba(253, 230, 138, 0.65);
       background: rgba(15, 23, 46, 0.56);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
@@ -136,7 +141,7 @@
       letter-spacing: 0.04em;
       cursor: pointer;
       box-shadow: 0 10px 36px rgba(0, 0, 0, 0.45), 0 0 28px rgba(253, 230, 138, 0.22);
-      transition: transform 0.16s ease, background 0.25s ease;
+      transition: transform 0.16s ease;
     }
 
     #btn-start:active {
@@ -167,7 +172,7 @@
 
     <div id="gate">
       <h1 class="gate-title">Cánh Đồng Bồ Công Anh</h1>
-      <p class="gate-hint">Mở nhẹ âm thanh, chạm để bước vào và thổi gió qua khu vườn đêm ✨</p>
+      <p class="gate-hint">Mở nhẹ âm thanh, chạm để bước vào và thổi gió qua khu vườn bốn mùa ✨</p>
       <button type="button" id="btn-start">Chạm để bắt đầu ✨</button>
     </div>
   </div>
@@ -187,16 +192,15 @@
       let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
       let isPortrait = vh > vw;
 
+      const BASE_DURATION = 151.88; // Exact Firefly Wedding M4A duration (sec)
       let started = false;
-      let act = 'blow'; // 'blow' | 'seasons' | 'rebirth'
-      let actTime = 0;
+      let fallbackClock = 0;
+      let prevSongT = 0;
+      let audioStarted = false;
 
-      // Season weights smoothed seamlessly (night, spring, summer, autumn, winter)
+      // Smoothed seasonal mood weights
       const mood = { spring: 0, summer: 0, autumn: 0, winter: 0 };
       let targetMood = { spring: 0, summer: 0, autumn: 0, winter: 0 };
-      let seasonIdx = 0;
-      let seasonTimer = 0;
-      const SEASON_DURS = [5.5, 5.5, 6.2, 6.2];
 
       // Wind & Touch Physics
       let pointerX = vw * 0.5;
@@ -207,10 +211,23 @@
       let swipeWind = 0;
       let swipeDir = 1;
       let micLevel = 0;
+      let autoWind = 0;
       let totalWind = 0;
       let gustWaveX = -1;
+      let windGlissPlayed = false;
       let tiltX = 0;
       let tiltY = 0;
+
+      // Poetic Couplets Synced to Music Timeline
+      const COUPLETS = [
+        { time: 1.5, text: 'Đêm nghiêng bên suối trăng ngà\nMột cơn gió khẽ, ngàn hoa theo trời…' },
+        { time: 29.0, text: 'Xuân về mưa bụi giăng tơ\nCánh hoa theo gió, giấc mơ dịu dàng.' },
+        { time: 58.0, text: 'Hạ sang nắng rót triền đồi\nĐom đóm thắp sáng khoảng trời mênh mang.' },
+        { time: 86.0, text: 'Thu nghiêng chiếc lá phong vàng\nGió đưa nỗi nhớ lang thang lưng trời.' },
+        { time: 113.0, text: 'Đông qua tuyết trắng lặng rơi\nGiữ mầm xanh ngủ, đợi lời xuân sang.' },
+        { time: 132.0, text: 'Rồi hoa lại nở dịu dàng\nTrọn vòng bốn mùa, ngỡ ngàng như xưa.' },
+      ];
+      let shownCouplets = new Set();
 
       // Mic Analyzer
       let micAvailable = false;
@@ -219,7 +236,7 @@
       let micBaseline = 0.04;
       let micCalibrated = false;
 
-      // Web Audio Chimes
+      // Web Audio Ambient Chimes
       let audioCtx = null;
       function ensureAudio() {
         if (!audioCtx) {
@@ -230,7 +247,7 @@
         return audioCtx;
       }
 
-      function playChime(freq, dur = 0.65, vol = 0.032, type = 'sine') {
+      function playChime(freq, dur = 0.65, vol = 0.026, type = 'sine') {
         const ac = ensureAudio();
         if (!ac) return;
         const now = ac.currentTime;
@@ -249,13 +266,13 @@
 
       function playWindGliss() {
         [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((f, idx) => {
-          setTimeout(() => playChime(f, 0.55, 0.024, 'sine'), idx * 55);
+          setTimeout(() => playChime(f, 0.55, 0.02, 'sine'), idx * 55);
         });
       }
 
-      // Ephemeral Whisper Text
+      // Ephemeral Whisper Display
       let whisperTimer = null;
-      function showWhisper(text, ms = 3000) {
+      function showWhisper(text, ms = 5400) {
         clearTimeout(whisperTimer);
         whisperEl.textContent = text;
         whisperEl.classList.add('show');
@@ -264,7 +281,7 @@
         }, ms);
       }
 
-      // Wake Lock & Visibility
+      // Wake Lock & Page Visibility
       let wakeLockSentinel = null;
       async function requestWakeLock() {
         try {
@@ -287,44 +304,226 @@
         }
       });
 
-      // --- Offscreen Moon Canvas (prevents destination-out hole on main sky!) ---
+      // =========================================================================
+      // PRE-RENDERED OFFSCREEN BOTANICAL & CELESTIAL SPRITES (Ultra Crisp 60fps)
+      // =========================================================================
+
+      // 1. Offscreen Crescent Moon (200x200)
       const moonCanvas = document.createElement('canvas');
       moonCanvas.width = 200;
       moonCanvas.height = 200;
-      const mCtx = moonCanvas.getContext('2d');
       (function buildMoonSprite() {
-        mCtx.clearRect(0, 0, 200, 200);
-        const halo = mCtx.createRadialGradient(100, 100, 18, 100, 100, 96);
-        halo.addColorStop(0, 'rgba(254, 249, 195, 0.55)');
-        halo.addColorStop(0.35, 'rgba(224, 242, 254, 0.2)');
+        const mc = moonCanvas.getContext('2d');
+        const halo = mc.createRadialGradient(100, 100, 16, 100, 100, 96);
+        halo.addColorStop(0, 'rgba(254, 249, 195, 0.58)');
+        halo.addColorStop(0.38, 'rgba(224, 242, 254, 0.2)');
         halo.addColorStop(1, 'rgba(224, 242, 254, 0)');
-        mCtx.fillStyle = halo;
-        mCtx.beginPath();
-        mCtx.arc(100, 100, 96, 0, Math.PI * 2);
-        mCtx.fill();
+        mc.fillStyle = halo;
+        mc.beginPath();
+        mc.arc(100, 100, 96, 0, Math.PI * 2);
+        mc.fill();
 
         const disc = document.createElement('canvas');
         disc.width = 120;
         disc.height = 120;
-        const dCtx = disc.getContext('2d');
-        const g = dCtx.createLinearGradient(25, 25, 95, 95);
-        g.addColorStop(0, '#fffef2');
+        const dc = disc.getContext('2d');
+        const g = dc.createLinearGradient(25, 25, 95, 95);
+        g.addColorStop(0, '#fffef4');
         g.addColorStop(0.65, '#fef08a');
         g.addColorStop(1, '#e2e8f0');
-        dCtx.fillStyle = g;
-        dCtx.beginPath();
-        dCtx.arc(60, 60, 34, 0, Math.PI * 2);
-        dCtx.fill();
-
-        dCtx.globalCompositeOperation = 'destination-out';
-        dCtx.beginPath();
-        dCtx.arc(46, 51, 31, 0, Math.PI * 2);
-        dCtx.fill();
-        mCtx.drawImage(disc, 40, 40);
+        dc.fillStyle = g;
+        dc.beginPath();
+        dc.arc(60, 60, 34, 0, Math.PI * 2);
+        dc.fill();
+        dc.globalCompositeOperation = 'destination-out';
+        dc.beginPath();
+        dc.arc(46, 51, 31, 0, Math.PI * 2);
+        dc.fill();
+        mc.drawImage(disc, 40, 40);
       })();
 
-      // --- Procedural World Geometry & Particles ---
+      // 2. Botanical Dandelion Seed Sprite (96x96 — 24 feathery pappus filaments + slender stalk + golden achene)
+      const seedSprite = document.createElement('canvas');
+      seedSprite.width = 96;
+      seedSprite.height = 96;
+      (function buildSeedSprite() {
+        const sc = seedSprite.getContext('2d');
+        // Center of umbrella crown at (48, 34), seed kernel at (48, 72)
+        const halo = sc.createRadialGradient(48, 34, 2, 48, 34, 34);
+        halo.addColorStop(0, 'rgba(255, 253, 242, 0.56)');
+        halo.addColorStop(0.42, 'rgba(186, 230, 253, 0.22)');
+        halo.addColorStop(1, 'rgba(186, 230, 253, 0)');
+        sc.fillStyle = halo;
+        sc.beginPath();
+        sc.arc(48, 34, 34, 0, Math.PI * 2);
+        sc.fill();
+
+        // Delicate translucent stalk
+        const stalkG = sc.createLinearGradient(48, 34, 48, 72);
+        stalkG.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+        stalkG.addColorStop(1, 'rgba(254, 240, 138, 0.72)');
+        sc.strokeStyle = stalkG;
+        sc.lineWidth = 1.3;
+        sc.beginPath();
+        sc.moveTo(48, 34);
+        sc.lineTo(48, 71);
+        sc.stroke();
+
+        // Slender ribbed golden-brown achene kernel
+        sc.fillStyle = '#fde68a';
+        sc.beginPath();
+        sc.ellipse(48, 73, 2.1, 4.6, 0, 0, Math.PI * 2);
+        sc.fill();
+        sc.fillStyle = '#b45309';
+        sc.beginPath();
+        sc.ellipse(48, 74.5, 1.3, 3.1, 0, 0, Math.PI * 2);
+        sc.fill();
+
+        // Tiny bright hub at top of stalk
+        sc.fillStyle = '#ffffff';
+        sc.beginPath();
+        sc.arc(48, 34, 1.6, 0, Math.PI * 2);
+        sc.fill();
+
+        // 24 Delicate Curved Gossamer Pappus Filaments + Micro-Barbs
+        for (let i = 0; i < 24; i++) {
+          const frac = i / 23;
+          const a = -Math.PI * 0.68 + frac * Math.PI * 1.36;
+          const len = 21 + ((i % 3) * 2.5);
+          const tx = 48 + Math.sin(a) * len;
+          const ty = 34 - Math.cos(a) * len * 0.78;
+          const cx = 48 + Math.sin(a) * (len * 0.45);
+          const cy = 34 - Math.cos(a) * (len * 0.56);
+
+          sc.strokeStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.86)' : 'rgba(224, 242, 254, 0.62)';
+          sc.lineWidth = 0.78;
+          sc.beginPath();
+          sc.moveTo(48, 34);
+          sc.quadraticCurveTo(cx, cy, tx, ty);
+          sc.stroke();
+
+          // Tiny delicate tip glint
+          sc.fillStyle = 'rgba(255, 255, 255, 0.75)';
+          sc.beginPath();
+          sc.arc(tx, ty, 0.65, 0, Math.PI * 2);
+          sc.fill();
+        }
+      })();
+
+      // 3. Detailed Multi-Petal Golden Dandelion Flower Sprite (84x84)
+      const yellowFlowerSprite = document.createElement('canvas');
+      yellowFlowerSprite.width = 84;
+      yellowFlowerSprite.height = 84;
+      (function buildYellowFlowerSprite() {
+        const yc = yellowFlowerSprite.getContext('2d');
+        const glow = yc.createRadialGradient(42, 42, 4, 42, 42, 38);
+        glow.addColorStop(0, 'rgba(254, 240, 138, 0.48)');
+        glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+        yc.fillStyle = glow;
+        yc.beginPath();
+        yc.arc(42, 42, 38, 0, Math.PI * 2);
+        yc.fill();
+
+        // Outer ring petals (22 petals)
+        yc.save();
+        yc.translate(42, 42);
+        for (let ring = 0; ring < 2; ring++) {
+          const cnt = ring === 0 ? 22 : 16;
+          const pLen = ring === 0 ? 18 : 12;
+          const pWid = ring === 0 ? 2.4 : 2.0;
+          const col = ring === 0 ? '#facc15' : '#fde047';
+          for (let i = 0; i < cnt; i++) {
+            yc.save();
+            yc.rotate((i / cnt) * Math.PI * 2 + ring * 0.14);
+            yc.fillStyle = col;
+            yc.beginPath();
+            yc.ellipse(0, -pLen * 0.65, pWid, pLen * 0.55, 0, 0, Math.PI * 2);
+            yc.fill();
+            yc.restore();
+          }
+        }
+        yc.fillStyle = '#d97706';
+        yc.beginPath();
+        yc.arc(0, 0, 5.2, 0, Math.PI * 2);
+        yc.fill();
+        yc.fillStyle = '#fef08a';
+        yc.beginPath();
+        yc.arc(0, 0, 2.8, 0, Math.PI * 2);
+        yc.fill();
+        yc.restore();
+      })();
+
+      // 4. Crisp 5-Lobed Autumn Maple Leaf Sprites (4 colors, 64x64)
+      const mapleSprites = ['#fb923c', '#f59e0b', '#ef4444', '#fde047'].map((col) => {
+        const mc = document.createElement('canvas');
+        mc.width = 64;
+        mc.height = 64;
+        const c = mc.getContext('2d');
+        c.translate(32, 34);
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(0, 14);
+        c.lineTo(0, 22); // stem
+        c.moveTo(0, 12);
+        c.lineTo(-10, 14);
+        c.lineTo(-8, 6);
+        c.lineTo(-22, 2);
+        c.lineTo(-15, -4);
+        c.lineTo(-20, -14);
+        c.lineTo(-9, -11);
+        c.lineTo(0, -24);
+        c.lineTo(9, -11);
+        c.lineTo(20, -14);
+        c.lineTo(15, -4);
+        c.lineTo(22, 2);
+        c.lineTo(8, 6);
+        c.lineTo(10, 14);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = 'rgba(120, 53, 15, 0.35)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(0, 18);
+        c.lineTo(0, -18);
+        c.moveTo(0, 2);
+        c.lineTo(-14, -8);
+        c.moveTo(0, 2);
+        c.lineTo(14, -8);
+        c.stroke();
+        return mc;
+      });
+
+      // 5. Soft Crystalline Bokeh Snowflake Sprite (48x48)
+      const snowSprite = document.createElement('canvas');
+      snowSprite.width = 48;
+      snowSprite.height = 48;
+      (function buildSnowSprite() {
+        const sc = snowSprite.getContext('2d');
+        const g = sc.createRadialGradient(24, 24, 1, 24, 24, 22);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        g.addColorStop(0.38, 'rgba(224, 242, 254, 0.55)');
+        g.addColorStop(1, 'rgba(224, 242, 254, 0)');
+        sc.fillStyle = g;
+        sc.beginPath();
+        sc.arc(24, 24, 22, 0, Math.PI * 2);
+        sc.fill();
+        sc.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+        sc.lineWidth = 1.1;
+        sc.translate(24, 24);
+        for (let i = 0; i < 6; i++) {
+          sc.rotate(Math.PI / 3);
+          sc.beginPath();
+          sc.moveTo(0, 0);
+          sc.lineTo(0, -12);
+          sc.stroke();
+        }
+      })();
+
+      // =========================================================================
+      // WORLD ENTITIES
+      // =========================================================================
       const stars = [];
+      const shootingStars = [];
       const clouds = [];
       const treeBlobs = [];
       const grassBlades = [];
@@ -332,6 +531,7 @@
       const puffs = [];
       const seeds = [];
       const fireflies = [];
+      const bokehOrbs = [];
       const windRibbons = [];
       const petals = [];
       const rainDrops = [];
@@ -341,7 +541,6 @@
       const fallingSeeds = [];
       const landingRipples = [];
 
-      // Aspect-adaptive scene coordinates (looks gorgeous in both 16:9 Landscape and iPhone Portrait!)
       function getLayout() {
         isPortrait = vh > vw;
         const horizonY = isPortrait ? vh * 0.48 : vh * 0.53;
@@ -349,7 +548,7 @@
           horizonY,
           moonX: isPortrait ? vw * 0.72 : vw * 0.64,
           moonY: isPortrait ? vh * 0.16 : vh * 0.19,
-          moonSize: isPortrait ? 118 : Math.min(165, vh * 0.28),
+          moonSize: isPortrait ? 124 : Math.min(170, vh * 0.29),
           treeX: isPortrait ? vw * 0.28 : vw * 0.34,
           treeBaseY: horizonY + (isPortrait ? vh * 0.04 : vh * 0.025),
           treeScale: isPortrait ? Math.min(vw / 420, 1.05) : Math.min(vh / 440, 1.35),
@@ -361,10 +560,10 @@
       function initScenery() {
         const L = getLayout();
 
-        // 220 Twinkling Stars (concentrated around diagonal Milky Way)
+        // 240 Twinkling Stars
         stars.length = 0;
-        for (let i = 0; i < 220; i++) {
-          const onBand = Math.random() < 0.55;
+        for (let i = 0; i < 240; i++) {
+          const onBand = Math.random() < 0.56;
           let x;
           let y;
           if (onBand) {
@@ -378,14 +577,14 @@
           stars.push({
             x,
             y,
-            r: 0.55 + Math.random() * 1.4,
-            spark: Math.random() < 0.07,
+            r: 0.55 + Math.random() * 1.45,
+            spark: Math.random() < 0.08,
             phase: Math.random() * Math.PI * 2,
             speed: 0.8 + Math.random() * 2.2,
           });
         }
 
-        // Painterly Horizon & Sky Clouds
+        // Clouds
         clouds.length = 0;
         for (let i = 0; i < 12; i++) {
           clouds.push({
@@ -398,7 +597,7 @@
           });
         }
 
-        // Hilltop Oak Tree Foliage Clusters (approx 145 soft overlapping blobs)
+        // Oak Canopy
         treeBlobs.length = 0;
         const crownAnchors = [
           { dx: 0, dy: -102, r: 42 },
@@ -424,11 +623,11 @@
           }
         });
 
-        // 380 Grass Blades in 3 Depth Planes
+        // 420 Swaying Grass Blades
         grassBlades.length = 0;
-        const grassCount = isPortrait ? 280 : 380;
+        const grassCount = isPortrait ? 300 : 420;
         for (let i = 0; i < grassCount; i++) {
-          const depth = Math.random(); // 0 = distant hill, 1 = tall foreground
+          const depth = Math.random();
           const gx = Math.random() * vw;
           const hillProfile = L.horizonY + (0.04 + 0.09 * Math.sin((gx / vw) * Math.PI)) * vh;
           const minY = Math.max(hillProfile, isPortrait ? vh * 0.54 : vh * 0.58);
@@ -445,7 +644,7 @@
         }
         grassBlades.sort((a, b) => a.depth - b.depth);
 
-        // Golden Yellow Dandelion Flowers scattered naturally
+        // Golden Yellow Dandelions
         yellowFlowers.length = 0;
         const flowerCount = isPortrait ? 14 : 20;
         for (let i = 0; i < flowerCount; i++) {
@@ -455,14 +654,14 @@
             x: fx,
             y: fy,
             stemH: 26 + Math.random() * 34,
-            r: 6 + (fy - vh * 0.65) / (vh * 0.35) * 6,
+            size: (24 + ((fy - vh * 0.65) / (vh * 0.35)) * 18) * (isPortrait ? 0.88 : 1),
             phase: Math.random() * Math.PI * 2,
           });
         }
 
-        // Fireflies
+        // Fireflies + Dreamy Bokeh Orbs
         if (fireflies.length === 0) {
-          for (let i = 0; i < 46; i++) {
+          for (let i = 0; i < 55; i++) {
             fireflies.push({
               x: Math.random() * vw,
               y: vh * (0.28 + Math.random() * 0.68),
@@ -470,7 +669,17 @@
               vy: (Math.random() - 0.5) * 10,
               r: 1.8 + Math.random() * 2.8,
               phase: Math.random() * Math.PI * 2,
-              hue: Math.random() < 0.72 ? 'gold' : 'cyan',
+              hue: Math.random() < 0.74 ? 'gold' : 'cyan',
+            });
+          }
+          for (let i = 0; i < 8; i++) {
+            bokehOrbs.push({
+              x: Math.random() * vw,
+              y: vh * (0.35 + Math.random() * 0.62),
+              vx: (Math.random() - 0.5) * 10,
+              vy: (Math.random() - 0.5) * 6,
+              r: 22 + Math.random() * 26,
+              phase: Math.random() * Math.PI * 2,
             });
           }
         }
@@ -478,69 +687,73 @@
         rebuildDandelions();
       }
 
+      // Build Dense Botanical 3-Shell Dandelion Puffballs (~680+ crispy seeds!)
       function rebuildDandelions() {
         puffs.length = 0;
         seeds.length = 0;
 
-        // Place 22 lush dandelion puffballs across foreground left, center path & right stream bank
         const spots = isPortrait
           ? [
-              { x: 0.10, y: 0.78, s: 1.0 }, { x: 0.21, y: 0.88, s: 1.15 },
-              { x: 0.34, y: 0.83, s: 0.92 }, { x: 0.46, y: 0.76, s: 0.85 },
-              { x: 0.56, y: 0.87, s: 1.08 }, { x: 0.68, y: 0.80, s: 0.94 },
-              { x: 0.79, y: 0.89, s: 1.15 }, { x: 0.89, y: 0.79, s: 0.98 },
-              { x: 0.16, y: 0.70, s: 0.72 }, { x: 0.38, y: 0.71, s: 0.72 },
-              { x: 0.63, y: 0.72, s: 0.74 }, { x: 0.84, y: 0.70, s: 0.70 },
-              { x: 0.06, y: 0.89, s: 0.96 }, { x: 0.43, y: 0.93, s: 1.05 },
+              { x: 0.10, y: 0.78, s: 1.05 }, { x: 0.22, y: 0.88, s: 1.22 },
+              { x: 0.35, y: 0.83, s: 0.96 }, { x: 0.47, y: 0.76, s: 0.88 },
+              { x: 0.57, y: 0.87, s: 1.12 }, { x: 0.69, y: 0.80, s: 0.96 },
+              { x: 0.80, y: 0.89, s: 1.22 }, { x: 0.90, y: 0.79, s: 1.02 },
+              { x: 0.16, y: 0.70, s: 0.74 }, { x: 0.39, y: 0.71, s: 0.74 },
+              { x: 0.64, y: 0.72, s: 0.76 }, { x: 0.85, y: 0.70, s: 0.72 },
+              { x: 0.06, y: 0.89, s: 1.02 }, { x: 0.44, y: 0.93, s: 1.1 },
             ]
           : [
-              { x: 0.06, y: 0.76, s: 0.82 }, { x: 0.125, y: 0.81, s: 1.18 },
-              { x: 0.20, y: 0.88, s: 1.24 }, { x: 0.28, y: 0.84, s: 0.96 },
-              { x: 0.34, y: 0.81, s: 0.92 }, { x: 0.415, y: 0.79, s: 0.95 },
-              { x: 0.49, y: 0.86, s: 1.02 }, { x: 0.58, y: 0.84, s: 0.88 },
-              { x: 0.65, y: 0.83, s: 0.95 }, { x: 0.72, y: 0.82, s: 0.92 },
-              { x: 0.79, y: 0.87, s: 1.05 }, { x: 0.87, y: 0.89, s: 1.22 },
-              { x: 0.93, y: 0.80, s: 0.98 }, { x: 0.24, y: 0.73, s: 0.74 },
-              { x: 0.53, y: 0.75, s: 0.72 }, { x: 0.75, y: 0.74, s: 0.74 },
-              { x: 0.84, y: 0.76, s: 0.76 }, { x: 0.04, y: 0.90, s: 1.02 },
-              { x: 0.37, y: 0.92, s: 1.12 }, { x: 0.61, y: 0.92, s: 1.05 },
+              { x: 0.06, y: 0.76, s: 0.84 }, { x: 0.125, y: 0.81, s: 1.25 },
+              { x: 0.20, y: 0.88, s: 1.3 }, { x: 0.28, y: 0.84, s: 1.0 },
+              { x: 0.34, y: 0.81, s: 0.94 }, { x: 0.415, y: 0.79, s: 0.98 },
+              { x: 0.49, y: 0.86, s: 1.06 }, { x: 0.58, y: 0.84, s: 0.9 },
+              { x: 0.65, y: 0.83, s: 0.98 }, { x: 0.72, y: 0.82, s: 0.94 },
+              { x: 0.79, y: 0.87, s: 1.08 }, { x: 0.87, y: 0.89, s: 1.28 },
+              { x: 0.93, y: 0.80, s: 1.02 }, { x: 0.24, y: 0.73, s: 0.76 },
+              { x: 0.53, y: 0.75, s: 0.74 }, { x: 0.75, y: 0.74, s: 0.76 },
+              { x: 0.84, y: 0.76, s: 0.78 }, { x: 0.04, y: 0.90, s: 1.06 },
+              { x: 0.37, y: 0.92, s: 1.16 }, { x: 0.61, y: 0.92, s: 1.08 },
             ];
 
         spots.forEach((sp, pIdx) => {
           const px = sp.x * vw;
           const py = sp.y * vh;
-          const baseR = (isPortrait ? 20 : 25) * sp.s;
-          const stemLen = 44 * sp.s + Math.random() * 24;
+          const baseR = (isPortrait ? 21 : 27) * sp.s;
+          const stemLen = 48 * sp.s + Math.random() * 26;
           puffs.push({
             nx: sp.x,
             ny: sp.y,
             x: px,
             y: py,
-            rootY: Math.min(vh + 8, py + stemLen),
+            rootY: Math.min(vh + 10, py + stemLen),
             r: baseR,
+            s: sp.s,
             sway: 0,
             phase: Math.random() * Math.PI * 2,
           });
 
-          const count = Math.round(14 + sp.s * 5);
+          // 34–42 seeds per puff across 3 radial depth shells for spherical fullness!
+          const count = Math.round(28 + sp.s * 12);
           for (let i = 0; i < count; i++) {
             const frac = i / count;
             const phi = i * 2.3999632 + pIdx * 0.7;
-            const rad = (0.28 + Math.sqrt(frac) * 0.72) * baseR;
+            const shell = frac < 0.28 ? 0 : (frac < 0.66 ? 1 : 2);
+            const rad = (0.24 + Math.sqrt(frac) * 0.76) * baseR;
             seeds.push({
               puffIdx: pIdx,
+              shell,
               ox: Math.cos(phi) * rad,
               oy: Math.sin(phi) * rad,
               x: px + Math.cos(phi) * rad,
               y: py + Math.sin(phi) * rad,
               vx: 0,
               vy: 0,
-              angle: phi,
+              angle: phi + Math.PI * 0.5, // radiate outward like a real dandelion head!
               detached: false,
-              detachThreshold: 0.14 + Math.random() * 0.76,
-              alpha: 1,
-              scale: (0.62 + (sp.s - 0.7) * 0.45),
-              glow: 0.65 + Math.random() * 0.35,
+              detachThreshold: 0.14 + Math.random() * 0.74,
+              alpha: shell === 0 ? 0.52 : (shell === 1 ? 0.78 : 0.96),
+              baseAlpha: shell === 0 ? 0.52 : (shell === 1 ? 0.78 : 0.96),
+              spriteSize: (16 + sp.s * 10) * (shell === 0 ? 0.85 : 1),
             });
           }
         });
@@ -558,8 +771,16 @@
         ctx.imageSmoothingQuality = 'high';
         initScenery();
       }
-      window.addEventListener('resize', resizeStage);
-      window.addEventListener('orientationchange', () => setTimeout(resizeStage, 140));
+      window.addEventListener('resize', () => {
+        resizeStage();
+        if (started) setTimeout(() => window.scrollTo(0, 72), 160);
+      });
+      window.addEventListener('orientationchange', () => {
+        setTimeout(() => {
+          resizeStage();
+          if (started) window.scrollTo(0, 72);
+        }, 160);
+      });
 
       window.addEventListener('deviceorientation', (e) => {
         if (e.gamma === null || e.beta === null) return;
@@ -602,25 +823,28 @@
         }
       }
 
-      // --- Start Tap (Zero Controls Remain!) ---
+      // --- Start Tap (Syncs to Exact 151.88s Music Clock!) ---
       btnStart.addEventListener('click', async () => {
         started = true;
         ensureAudio();
         requestWakeLock();
 
-        // Start user's uploaded M4A soundtrack cleanly with gentle fade-in
         try {
           bgm.volume = 0;
           await bgm.play();
+          audioStarted = true;
           let v = 0;
           const fade = setInterval(() => {
-            v = Math.min(0.85, v + 0.05);
+            v = Math.min(0.88, v + 0.05);
             bgm.volume = v;
-            if (v >= 0.85) clearInterval(fade);
+            if (v >= 0.88) clearInterval(fade);
           }, 80);
-        } catch (err) {}
+        } catch (err) {
+          audioStarted = false;
+        }
 
-        // Try fullscreen + landscape lock automatically on supported Android devices
+        // Collapse iOS Safari/Chrome toolbars & try fullscreen/landscape on Android
+        setTimeout(() => window.scrollTo(0, 72), 60);
         try {
           if (world.requestFullscreen) await world.requestFullscreen();
           else if (world.webkitRequestFullscreen) world.webkitRequestFullscreen();
@@ -634,7 +858,6 @@
         initMicrophone();
         gate.classList.add('fade-out');
         setTimeout(() => { gate.classList.add('hidden'); }, 860);
-        showWhisper('Thổi nhẹ hoặc vuốt gió qua cánh đồng… ✨', 3600);
       });
 
       // --- Pointer Wind & Water Ripples ---
@@ -650,7 +873,7 @@
         const L = getLayout();
         if (pointerY > L.streamTopY && pointerY < vh * 0.78 && pointerX > vw * 0.45) {
           waterRipples.push({ x: pointerX, y: pointerY, r: 4, maxR: 48, alpha: 0.8 });
-          playChime(780 + Math.random() * 240, 0.45, 0.02, 'sine');
+          playChime(780 + Math.random() * 240, 0.45, 0.018, 'sine');
         }
       });
 
@@ -664,35 +887,33 @@
 
         if ((pointerDown || e.pointerType === 'mouse') && speed > 4) {
           swipeDir = dx >= 0 ? 1 : -1;
-          swipeWind = Math.min(1, swipeWind + (speed / 58) * 0.32);
+          swipeWind = Math.min(1, swipeWind + (speed / 55) * 0.34);
 
-          if (windRibbons.length < 34 && Math.random() < 0.7) {
+          if (windRibbons.length < 34 && Math.random() < 0.72) {
             windRibbons.push({
               x: nx,
               y: ny,
               vx: dx * 3.1,
               vy: dy * 2.1 - 12,
-              len: 30 + Math.random() * 40,
+              len: 32 + Math.random() * 42,
               life: 1,
             });
           }
 
-          if (act === 'seasons') {
-            autumnLeaves.forEach((lf) => {
-              const d = Math.hypot(lf.x - nx, lf.y - ny);
-              if (d < 130 && d > 1) {
-                lf.vx += ((lf.x - nx) / d) * 240;
-                lf.vy -= 140;
-              }
-            });
-            snowflakes.forEach((sf) => {
-              const d = Math.hypot(sf.x - nx, sf.y - ny);
-              if (d < 120 && d > 1) {
-                sf.vx += ((sf.x - nx) / d) * 180;
-                sf.vy -= 90;
-              }
-            });
-          }
+          autumnLeaves.forEach((lf) => {
+            const d = Math.hypot(lf.x - nx, lf.y - ny);
+            if (d < 135 && d > 1) {
+              lf.vx += ((lf.x - nx) / d) * 260;
+              lf.vy -= 150;
+            }
+          });
+          snowflakes.forEach((sf) => {
+            const d = Math.hypot(sf.x - nx, sf.y - ny);
+            if (d < 125 && d > 1) {
+              sf.vx += ((sf.x - nx) / d) * 190;
+              sf.vy -= 95;
+            }
+          });
         }
         prevPointerX = nx;
         prevPointerY = ny;
@@ -703,7 +924,7 @@
       window.addEventListener('pointerup', () => { pointerDown = false; });
       window.addEventListener('pointercancel', () => { pointerDown = false; });
 
-      // --- Color Blend & Draw Helpers ---
+      // --- Color Blend & Botanical Draw Helpers ---
       function lerpVal(a, b, t) {
         return a + (b - a) * t;
       }
@@ -735,112 +956,36 @@
         return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
       }
 
-      function drawSeed(x, y, ang, scale, alpha, glow) {
+      function drawSeedSprite(x, y, ang, size, alpha) {
         if (alpha <= 0.02) return;
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(ang);
-        ctx.scale(scale, scale);
         ctx.globalAlpha = alpha;
-
-        const radG = ctx.createRadialGradient(0, 0, 0, 0, 0, 11);
-        radG.addColorStop(0, `rgba(255, 252, 230, ${(0.58 * glow).toFixed(2)})`);
-        radG.addColorStop(0.55, `rgba(125, 211, 252, ${(0.22 * glow).toFixed(2)})`);
-        radG.addColorStop(1, 'rgba(125, 211, 252, 0)');
-        ctx.fillStyle = radG;
-        ctx.beginPath();
-        ctx.arc(0, 0, 11, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(255, 253, 245, 0.86)';
-        ctx.lineWidth = 0.88;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, 9);
-        ctx.stroke();
-
-        ctx.fillStyle = '#fef3c7';
-        ctx.beginPath();
-        ctx.ellipse(0, 9, 1.25, 2.2, 0, 0, Math.PI * 2);
-        ctx.fill();
-
-        for (let f = -3; f <= 3; f++) {
-          const fa = f * 0.28;
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.quadraticCurveTo(Math.sin(fa) * 3.6, -3.5, Math.sin(fa) * 7.6, -Math.cos(fa) * 6.5);
-          ctx.stroke();
-        }
+        // Anchor crown at center (0.5, 0.354)
+        ctx.drawImage(seedSprite, -size * 0.5, -size * 0.354, size, size);
         ctx.restore();
       }
-
-      // --- State Transitions ---
-      let windGlissPlayed = false;
 
       function setSeasonMood(name) {
         targetMood = { spring: 0, summer: 0, autumn: 0, winter: 0 };
         if (name && name !== 'night') targetMood[name] = 1;
       }
 
-      function startSeasons() {
-        act = 'seasons';
-        actTime = 0;
-        seasonIdx = 0;
-        seasonTimer = 0;
-        applySeason(0);
-      }
-
-      function applySeason(idx) {
-        seasonIdx = idx;
-        seasonTimer = 0;
-        const names = ['spring', 'summer', 'autumn', 'winter'];
-        const whispers = [
-          'Xuân về, cánh hoa bay khẽ qua cánh đồng…',
-          'Hạ sang, nắng ấm và đom đóm bừng sáng…',
-          'Thu tới, lá phong khẽ rụng từ gốc cây đồi…',
-          'Đông qua, tuyết phủ lấp lánh dưới ánh trăng…',
-        ];
-        setSeasonMood(names[idx]);
-        showWhisper(whispers[idx], 3200);
-        playChime(idx % 2 === 0 ? 523.25 : 587.33, 0.9, 0.025, 'triangle');
-      }
-
-      function startRebirth() {
-        act = 'rebirth';
-        actTime = 0;
-        setSeasonMood('night');
-        showWhisper('Rồi hạt bồ công anh rơi xuống, nở lại khu vườn như ban đầu… ✨', 3600);
-        playWindGliss();
-
-        fallingSeeds.length = 0;
-        landingRipples.length = 0;
-        puffs.forEach((p, idx) => {
-          fallingSeeds.push({
-            startX: p.x + (Math.random() - 0.5) * 140,
-            startY: -20 - Math.random() * 140,
-            x: p.x,
-            y: -30,
-            targetX: p.x,
-            targetY: p.y,
-            delay: idx * 0.08,
-            landed: false,
-          });
-        });
-      }
-
-      function finishRebirthToBlow() {
-        act = 'blow';
-        actTime = 0;
+      function resetMusicCycle() {
+        shownCouplets.clear();
         windGlissPlayed = false;
         petals.length = 0;
         autumnLeaves.length = 0;
         snowflakes.length = 0;
         rainDrops.length = 0;
+        fallingSeeds.length = 0;
+        landingRipples.length = 0;
+        setSeasonMood('night');
         rebuildDandelions();
-        showWhisper('Khu vườn đã nở rộ trở lại — bạn có thể thổi tiếp ✨', 3000);
       }
 
-      // --- Render Procedural Scene Layers ---
+      // --- Procedural Scene Renderers ---
       function drawMilkyWay(L, now) {
         const skyTop = mixRGB([8, 13, 32], [18, 28, 58], [26, 36, 78], [32, 22, 46], [10, 18, 42]);
         const skyMid = mixRGB([26, 36, 76], [42, 62, 108], [62, 82, 128], [88, 48, 72], [28, 46, 86]);
@@ -853,17 +998,16 @@
         ctx.fillStyle = skyGrad;
         ctx.fillRect(0, 0, vw, L.horizonY + 35);
 
-        // Diagonal Milky Way Nebula Glow
-        const nebulaOpacity = 1 - mood.summer * 0.45 - mood.winter * 0.2;
+        const nebulaOpacity = 1 - mood.summer * 0.42 - mood.winter * 0.18;
         if (nebulaOpacity > 0.08) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = nebulaOpacity;
           const spots = [
-            { x: 0.34, y: 0.38, r: 0.25, c: 'rgba(139, 92, 246, 0.16)' },
-            { x: 0.48, y: 0.26, r: 0.26, c: 'rgba(56, 189, 248, 0.14)' },
-            { x: 0.56, y: 0.16, r: 0.22, c: 'rgba(236, 72, 153, 0.11)' },
-            { x: 0.26, y: 0.44, r: 0.22, c: 'rgba(99, 102, 241, 0.13)' },
+            { x: 0.34, y: 0.38, r: 0.25, c: 'rgba(139, 92, 246, 0.17)' },
+            { x: 0.48, y: 0.26, r: 0.26, c: 'rgba(56, 189, 248, 0.15)' },
+            { x: 0.56, y: 0.16, r: 0.22, c: 'rgba(236, 72, 153, 0.12)' },
+            { x: 0.26, y: 0.44, r: 0.22, c: 'rgba(99, 102, 241, 0.14)' },
           ];
           spots.forEach((sp) => {
             const sx = sp.x * vw + tiltX * 12;
@@ -880,8 +1024,8 @@
           ctx.restore();
         }
 
-        // Twinkling Stars
-        const starVis = Math.max(0.25, 1 - mood.summer * 0.55);
+        // Stars
+        const starVis = Math.max(0.28, 1 - mood.summer * 0.5);
         stars.forEach((st) => {
           const al = (0.35 + 0.65 * Math.sin(now * 0.001 * st.speed + st.phase)) * starVis;
           const sx = st.x + tiltX * 8;
@@ -892,9 +1036,9 @@
           ctx.fill();
 
           if (st.spark && al > 0.72) {
-            ctx.strokeStyle = `rgba(254, 249, 195, ${(al * 0.7).toFixed(2)})`;
-            ctx.lineWidth = 0.8;
-            const arm = st.r * 3.8;
+            ctx.strokeStyle = `rgba(254, 249, 195, ${(al * 0.72).toFixed(2)})`;
+            ctx.lineWidth = 0.85;
+            const arm = st.r * 4.2;
             ctx.beginPath();
             ctx.moveTo(sx - arm, sy);
             ctx.lineTo(sx + arm, sy);
@@ -903,13 +1047,44 @@
             ctx.stroke();
           }
         });
+
+        // Shooting Stars
+        if (Math.random() < 0.004 && shootingStars.length < 2) {
+          shootingStars.push({
+            x: vw * (0.2 + Math.random() * 0.65),
+            y: L.horizonY * (0.08 + Math.random() * 0.3),
+            vx: -380 - Math.random() * 200,
+            vy: 140 + Math.random() * 90,
+            life: 1,
+          });
+        }
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        for (let i = shootingStars.length - 1; i >= 0; i--) {
+          const ss = shootingStars[i];
+          ss.x += ss.vx * 0.016;
+          ss.y += ss.vy * 0.016;
+          ss.life -= 0.025;
+          if (ss.life <= 0) { shootingStars.splice(i, 1); continue; }
+          const tailX = ss.x - ss.vx * 0.16;
+          const tailY = ss.y - ss.vy * 0.16;
+          const sg = ctx.createLinearGradient(ss.x, ss.y, tailX, tailY);
+          sg.addColorStop(0, `rgba(255, 255, 255, ${ss.life.toFixed(2)})`);
+          sg.addColorStop(1, 'rgba(125, 211, 252, 0)');
+          ctx.strokeStyle = sg;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(ss.x, ss.y);
+          ctx.lineTo(tailX, tailY);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       function drawMoonAndClouds(L, dt) {
         const ms = L.moonSize;
         ctx.drawImage(moonCanvas, L.moonX - ms * 0.5 + tiltX * 14, L.moonY - ms * 0.5 + tiltY * 9, ms, ms);
 
-        // Soft Moonlit Drifting Clouds
         const cloudCol = mixRGB([44, 62, 102], [116, 138, 178], [164, 152, 158], [134, 78, 86], [78, 106, 148]);
         const rimCol = mixRGB([148, 178, 224], [218, 234, 252], [254, 232, 192], [253, 186, 116], [204, 228, 252]);
         clouds.forEach((cl) => {
@@ -924,10 +1099,9 @@
           ctx.ellipse(cl.x + cl.rx * 0.44 + tiltX * 16, cl.y + cl.ry * 0.22 + tiltY * 8, cl.rx * 0.58, cl.ry * 0.68, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // Moonlit upper rim highlight
           ctx.strokeStyle = rimCol;
           ctx.lineWidth = 1.6;
-          ctx.globalAlpha = cl.alpha * 0.55;
+          ctx.globalAlpha = cl.alpha * 0.58;
           ctx.beginPath();
           ctx.ellipse(cl.x + tiltX * 16, cl.y - 2 + tiltY * 8, cl.rx * 0.85, cl.ry * 0.8, 0, Math.PI * 1.15, Math.PI * 1.85);
           ctx.stroke();
@@ -939,7 +1113,6 @@
         const ridgeFar = mixRGB([26, 40, 74], [48, 72, 112], [68, 86, 122], [72, 52, 74], [44, 68, 108]);
         const ridgeMid = mixRGB([19, 34, 62], [32, 62, 92], [44, 72, 94], [58, 42, 54], [32, 54, 88]);
 
-        // Distant Valley Hills (higher on far right & center-right behind the oak ridge)
         ctx.fillStyle = ridgeFar;
         ctx.beginPath();
         ctx.moveTo(0, vh);
@@ -964,7 +1137,7 @@
         ctx.closePath();
         ctx.fill();
 
-        // Moonlit Valley Stream winding across the right meadow valley
+        // Moonlit Valley Stream
         const waterTop = mixRGB([44, 68, 112], [88, 134, 174], [122, 152, 176], [134, 92, 96], [84, 122, 168]);
         const waterBot = mixRGB([19, 34, 68], [32, 68, 98], [46, 84, 112], [58, 46, 62], [38, 64, 104]);
         const streamG = ctx.createLinearGradient(0, L.streamTopY, 0, L.streamTopY + vh * 0.18);
@@ -980,14 +1153,14 @@
         ctx.closePath();
         ctx.fill();
 
-        // Shimmering Moon Reflections on Water
+        // Soft River Mist + Shimmering Moonlight Reflections
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         for (let i = 0; i < 18; i++) {
           const t = i / 18;
           const rx = L.streamStartX + vw * 0.06 + t * (vw * 0.28) + Math.sin(now * 0.0018 + i) * 8;
           const ry = L.streamTopY + vh * (0.015 + t * 0.085);
-          const al = 0.18 + 0.35 * Math.abs(Math.sin(now * 0.0026 + i * 1.3));
+          const al = 0.2 + 0.36 * Math.abs(Math.sin(now * 0.0026 + i * 1.3));
           ctx.strokeStyle = `rgba(254, 249, 195, ${al.toFixed(2)})`;
           ctx.lineWidth = 1.4;
           ctx.beginPath();
@@ -997,7 +1170,6 @@
         }
         ctx.restore();
 
-        // Tap Water Ripples
         for (let i = waterRipples.length - 1; i >= 0; i--) {
           const rp = waterRipples[i];
           rp.r += 0.6;
@@ -1021,7 +1193,6 @@
         hillGrad.addColorStop(0.55, grassMid);
         hillGrad.addColorStop(1, grassDeep);
 
-        // Sweeping Main Foreground Hill (rises to left-center oak tree ridge, dips past stream on right)
         ctx.fillStyle = hillGrad;
         ctx.beginPath();
         ctx.moveTo(0, L.treeBaseY + 12);
@@ -1032,10 +1203,9 @@
         ctx.closePath();
         ctx.fill();
 
-        // Winding Moonlit Dirt Footpath Leading to the Hilltop Oak Tree
         const pathCol = mixRGB([96, 112, 88], [134, 148, 114], [156, 148, 102], [148, 108, 72], [164, 184, 206]);
         ctx.save();
-        ctx.globalAlpha = 0.58;
+        ctx.globalAlpha = 0.56;
         ctx.fillStyle = pathCol;
         ctx.beginPath();
         ctx.moveTo(L.treeX - 10, L.treeBaseY + 6);
@@ -1057,7 +1227,6 @@
         ctx.translate(tx, ty);
         ctx.scale(s, s);
 
-        // Dark Organic Branching Trunk
         const trunkCol = mixRGB([16, 26, 36], [28, 34, 40], [34, 32, 32], [38, 24, 22], [32, 42, 58]);
         ctx.strokeStyle = trunkCol;
         ctx.fillStyle = trunkCol;
@@ -1077,7 +1246,6 @@
         ctx.quadraticCurveTo(26, -74, 46 + sway, -88);
         ctx.stroke();
 
-        // Seasonal Foliage Crown
         treeBlobs.forEach((b) => {
           const leafJit = Math.sin(now * 0.002 + b.phase) * (1.2 + totalWind * 6);
           const bx = b.dx + sway + leafJit;
@@ -1128,7 +1296,6 @@
           ctx.stroke();
         });
 
-        // Scattered Golden Yellow Dandelion Flowers
         yellowFlowers.forEach((yf) => {
           const sway = Math.sin(now * 0.002 + yf.phase) * (2.5 + totalWind * 14) + totalWind * 12 * swipeDir;
           const fx = yf.x + sway;
@@ -1141,31 +1308,136 @@
           ctx.quadraticCurveTo(yf.x + sway * 0.4, yf.y - yf.stemH * 0.5, fx, fy);
           ctx.stroke();
 
-          ctx.fillStyle = mood.winter > 0.5 ? '#bae6fd' : '#facc15';
-          ctx.beginPath();
-          ctx.arc(fx, fy, yf.r, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.fillStyle = '#fef08a';
-          ctx.beginPath();
-          ctx.arc(fx, fy, yf.r * 0.55, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.drawImage(yellowFlowerSprite, fx - yf.size * 0.5, fy - yf.size * 0.5, yf.size, yf.size);
         });
       }
 
-      // --- Main 60fps Loop ---
+      // Draw Realistic Dandelion Stem + Green Bract Sepals + Soft Sphere Halo
+      function drawDandelionStemAndCalyx(p, swayX, stemCol, seedPresence = 1) {
+        const hx = p.x + swayX;
+        const hy = p.y;
+
+        ctx.strokeStyle = stemCol;
+        ctx.lineWidth = Math.max(1.5, p.r * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.rootY);
+        ctx.quadraticCurveTo(p.x + swayX * 0.4, (p.rootY + hy) * 0.5, hx, hy);
+        ctx.stroke();
+
+        // Downward-curling green calyx bracts beneath seed head
+        ctx.fillStyle = '#365314';
+        ctx.beginPath();
+        ctx.moveTo(hx - p.r * 0.18, hy + 2);
+        ctx.quadraticCurveTo(hx, hy - 2, hx + p.r * 0.18, hy + 2);
+        ctx.quadraticCurveTo(hx + p.r * 0.25, hy + 8, hx + p.r * 0.1, hy + 6);
+        ctx.lineTo(hx - p.r * 0.1, hy + 6);
+        ctx.quadraticCurveTo(hx - p.r * 0.25, hy + 8, hx - p.r * 0.18, hy + 2);
+        ctx.fill();
+
+        // Soft cotton-ball inner volume glow when seeds are attached
+        if (seedPresence > 0.05) {
+          const innerG = ctx.createRadialGradient(hx, hy, 2, hx, hy, p.r * 1.18);
+          innerG.addColorStop(0, `rgba(255, 253, 240, ${(0.28 * seedPresence).toFixed(2)})`);
+          innerG.addColorStop(0.55, `rgba(224, 242, 254, ${(0.14 * seedPresence).toFixed(2)})`);
+          innerG.addColorStop(1, 'rgba(224, 242, 254, 0)');
+          ctx.fillStyle = innerG;
+          ctx.beginPath();
+          ctx.arc(hx, hy, p.r * 1.18, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Tiny receptacle core visible when empty
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+        ctx.beginPath();
+        ctx.arc(hx, hy, Math.max(2.2, p.r * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // =========================================================================
+      // MAIN 60FPS MUSIC-SYNCHRONIZED CINEMA LOOP (151.88s)
+      // =========================================================================
       let lastTime = performance.now();
       function frame(now) {
         const dt = Math.min(0.033, (now - lastTime) / 1000);
         lastTime = now;
-        if (started) actTime += dt;
+
+        let songT = 0;
+        const songDur = (Number.isFinite(bgm.duration) && bgm.duration > 30) ? bgm.duration : BASE_DURATION;
+        if (started) {
+          fallbackClock += dt;
+          if (audioStarted && !bgm.paused && Number.isFinite(bgm.currentTime)) {
+            songT = (bgm.currentTime / songDur) * BASE_DURATION;
+          } else {
+            songT = fallbackClock % BASE_DURATION;
+          }
+          // Loop Reset when music restarts seamlessly
+          if (songT < prevSongT - 10) {
+            resetMusicCycle();
+          }
+          prevSongT = songT;
+        }
 
         // Smooth Seasonal Mood Blending
         ['spring', 'summer', 'autumn', 'winter'].forEach((k) => {
-          mood[k] += (targetMood[k] - mood[k]) * Math.min(1, dt * 0.9);
+          mood[k] += (targetMood[k] - mood[k]) * Math.min(1, dt * 0.85);
         });
 
-        // Mic + Swipe Wind Force
+        // Timeline Act & Poetic Couplets (Exact 151.88s Choreography)
+        if (started) {
+          COUPLETS.forEach((cp, idx) => {
+            if (songT >= cp.time && !shownCouplets.has(idx)) {
+              shownCouplets.add(idx);
+              showWhisper(cp.text, 5600);
+            }
+          });
+
+          if (songT < 28.0) {
+            act = 'blow';
+            setSeasonMood('night');
+            // Auto-Breeze Fallback at 21.5s..27.5s if user just listens without blowing!
+            autoWind = (songT > 21.5) ? Math.min(1, ((songT - 21.5) / 4.2)) : 0;
+          } else if (songT < 57.0) {
+            act = 'seasons';
+            autoWind = 0;
+            setSeasonMood('spring');
+          } else if (songT < 85.0) {
+            act = 'seasons';
+            autoWind = 0;
+            setSeasonMood('summer');
+          } else if (songT < 112.0) {
+            act = 'seasons';
+            autoWind = 0;
+            setSeasonMood('autumn');
+          } else if (songT < 131.0) {
+            act = 'seasons';
+            autoWind = 0;
+            setSeasonMood('winter');
+          } else {
+            if (act !== 'rebirth') {
+              act = 'rebirth';
+              setSeasonMood('night');
+              fallingSeeds.length = 0;
+              landingRipples.length = 0;
+              puffs.forEach((p, idx) => {
+                fallingSeeds.push({
+                  startX: p.x + (Math.random() - 0.5) * 140,
+                  startY: -25 - Math.random() * 140,
+                  x: p.x,
+                  y: -30,
+                  targetX: p.x,
+                  targetY: p.y,
+                  delay: idx * 0.14,
+                  landed: false,
+                });
+              });
+            }
+            autoWind = 0;
+          }
+        } else {
+          autoWind = 0;
+        }
+
+        // Mic + Swipe + Auto-Breeze Wind Force
         if (micAvailable && micAnalyser && micCalibrated) {
           micAnalyser.getByteFrequencyData(micFreqData);
           let sum = 0;
@@ -1177,7 +1449,7 @@
           micLevel *= 0.86;
         }
         swipeWind *= Math.pow(0.05, dt);
-        totalWind = Math.min(1, Math.max(micLevel, swipeWind));
+        totalWind = Math.min(1, Math.max(micLevel, swipeWind, autoWind));
 
         if (totalWind > 0.65 && gustWaveX < 0) {
           gustWaveX = 0;
@@ -1193,18 +1465,18 @@
 
         const L = getLayout();
 
-        // 1. Sky, Milky Way, Crescent Moon & Drifting Clouds
+        // 1. Sky, Milky Way, Crescent Moon & Clouds
         drawMilkyWay(L, now);
         drawMoonAndClouds(L, dt);
 
-        // Volumetric Summer Sunbeams
+        // Summer Golden Sunbeams
         if (mood.summer > 0.05) {
           ctx.save();
           ctx.globalCompositeOperation = 'lighter';
           for (let i = 0; i < 5; i++) {
             const bx = vw * (0.22 + i * 0.15) + Math.sin(now * 0.0008 + i) * 24;
             const beamG = ctx.createLinearGradient(vw * 0.84, 0, bx, vh);
-            beamG.addColorStop(0, `rgba(254, 243, 199, ${(0.15 * mood.summer).toFixed(2)})`);
+            beamG.addColorStop(0, `rgba(254, 243, 199, ${(0.16 * mood.summer).toFixed(2)})`);
             beamG.addColorStop(1, 'rgba(254, 243, 199, 0)');
             ctx.fillStyle = beamG;
             ctx.beginPath();
@@ -1217,7 +1489,7 @@
           ctx.restore();
         }
 
-        // 2. Valley Mountains & Shimmering Stream
+        // 2. Valley Hills, Shimmering Stream & Mist
         drawMountainsAndStream(L, now);
 
         // 3. Sweeping Meadow Hill & Winding Footpath
@@ -1226,29 +1498,25 @@
         // 4. Living Hilltop Oak Tree
         drawOakTree(L, now);
 
-        // 5. Swaying Grass & Yellow Dandelion Blossoms
+        // 5. Swaying Grass & Multi-Petal Yellow Dandelions
         drawGrassAndWildflowers(now);
 
-        // 6. Interactive Dandelion Puffballs & Flying Seeds
-        let detachedCount = 0;
+        // 6. Interactive 3-Shell Dandelion Puffballs
         const stemCol = mixRGB([26, 74, 52], [38, 108, 68], [46, 114, 54], [92, 68, 36], [68, 92, 120]);
-        puffs.forEach((p) => {
+        puffs.forEach((p, idx) => {
           p.sway = Math.sin(now * 0.0021 + p.phase) * (2.5 + totalWind * 14) + totalWind * 14 * swipeDir;
-          const hx = p.x + p.sway;
-          const hy = p.y;
-
-          ctx.strokeStyle = stemCol;
-          ctx.lineWidth = Math.max(1.4, p.r * 0.09);
-          ctx.beginPath();
-          ctx.moveTo(p.x, p.rootY);
-          ctx.quadraticCurveTo(p.x + p.sway * 0.4, (p.rootY + hy) * 0.5, hx, hy);
-          ctx.stroke();
-
-          // Warm flower core receptacle visible when blown empty!
-          ctx.fillStyle = 'rgba(254, 240, 138, 0.72)';
-          ctx.beginPath();
-          ctx.arc(hx, hy, Math.max(2, p.r * 0.12), 0, Math.PI * 2);
-          ctx.fill();
+          let attachedRatio = 0;
+          if (act === 'blow') {
+            let att = 0;
+            let tot = 0;
+            seeds.forEach((sd) => {
+              if (sd.puffIdx === idx) { tot += 1; if (!sd.detached) att += 1; }
+            });
+            attachedRatio = tot > 0 ? att / tot : 0;
+          } else if (act === 'rebirth' && songT > 138.0) {
+            attachedRatio = Math.min(1, (songT - 138.0) / 12.0);
+          }
+          drawDandelionStemAndCalyx(p, p.sway, stemCol, attachedRatio);
         });
 
         if (act === 'blow' || act === 'seasons') {
@@ -1263,19 +1531,18 @@
                 const force = 150 + totalWind * 440;
                 sd.vx = force * swipeDir * (0.65 + Math.random() * 0.7);
                 sd.vy = -65 - Math.random() * (145 + totalWind * 115);
-                if (Math.random() < 0.07) playChime(740 + Math.random() * 480, 0.35, 0.012, 'sine');
+                if (Math.random() < 0.04) playChime(740 + Math.random() * 480, 0.35, 0.01, 'sine');
               }
             }
 
             if (sd.detached) {
-              detachedCount += 1;
-              sd.vx += (44 * swipeDir + totalWind * 170 * swipeDir) * dt;
+              sd.vx += (42 * swipeDir + totalWind * 170 * swipeDir) * dt;
               sd.vy += (Math.sin(now * 0.003 + sd.angle) * 28 - 16) * dt;
               sd.x += sd.vx * dt;
               sd.y += sd.vy * dt;
               sd.angle += sd.vx * 0.004 * dt;
               if (sd.x < -40 || sd.x > vw + 40 || sd.y < -40) {
-                sd.alpha = Math.max(0, sd.alpha - dt * (act === 'seasons' ? 0.35 : 0.9));
+                sd.alpha = Math.max(0, sd.alpha - dt * (act === 'seasons' ? 0.32 : 0.85));
               }
             } else {
               const jit = Math.sin(now * 0.007 + sd.angle * 3) * (0.8 + totalWind * 4);
@@ -1283,15 +1550,11 @@
               sd.y = p.y + sd.oy + jit * 0.35;
             }
 
-            if (sd.alpha > 0.02) drawSeed(sd.x, sd.y, sd.angle, sd.scale, sd.alpha, sd.glow);
+            if (sd.alpha > 0.02) drawSeedSprite(sd.x, sd.y, sd.angle, sd.spriteSize, sd.alpha);
           });
-
-          if (act === 'blow' && started && detachedCount >= seeds.length * 0.62) {
-            startSeasons();
-          }
         }
 
-        // 7. Ambient Glowing Fireflies & Wind Ribbons
+        // 7. Ambient Fireflies, Dreamy Bokeh Orbs & Wind Ribbons
         const ffVis = Math.max(0.28, 1 + mood.summer * 0.45 - mood.winter * 0.65);
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
@@ -1314,9 +1577,25 @@
           ctx.arc(f.x, f.y, rad, 0, Math.PI * 2);
           ctx.fill();
         });
+
+        bokehOrbs.forEach((bo) => {
+          bo.x += (bo.vx + totalWind * 40 * swipeDir) * dt;
+          bo.y += (bo.vy + Math.sin(now * 0.0009 + bo.phase) * 4) * dt;
+          if (bo.x < -50) bo.x = vw + 50;
+          if (bo.x > vw + 50) bo.x = -50;
+          const al = (0.045 + 0.055 * Math.abs(Math.sin(now * 0.0012 + bo.phase))) * ffVis;
+          const bg = ctx.createRadialGradient(bo.x, bo.y, 0, bo.x, bo.y, bo.r);
+          bg.addColorStop(0, `rgba(254, 249, 195, ${al.toFixed(3)})`);
+          bg.addColorStop(0.65, `rgba(125, 211, 252, ${(al * 0.45).toFixed(3)})`);
+          bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(bo.x, bo.y, bo.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
         ctx.restore();
 
-        if (totalWind > 0.26 && windRibbons.length < 34 && Math.random() < totalWind * 0.62) {
+        if (totalWind > 0.24 && windRibbons.length < 34 && Math.random() < totalWind * 0.65) {
           windRibbons.push({
             x: swipeDir >= 0 ? -40 : vw + 40,
             y: vh * (0.3 + Math.random() * 0.62),
@@ -1340,65 +1619,53 @@
           ctx.stroke();
         }
 
-        // 8. 4-Season Choreography
+        // 8. 4-Season Atmospheric Particle Spawners
         if (act === 'seasons') {
-          seasonTimer += dt;
-
-          // Spring (0): Pink sakura petals & gentle drizzle
-          if (seasonIdx === 0) {
-            if (petals.length < 48 && Math.random() < 0.6) {
+          if (songT >= 28.0 && songT < 57.0) {
+            // Spring: sakura petals & soft drizzle
+            if (petals.length < 50 && Math.random() < 0.62) {
               petals.push({
                 x: -20 + Math.random() * (vw * 0.85),
                 y: -15,
                 vx: 55 + Math.random() * 65,
                 vy: 42 + Math.random() * 44,
                 rot: Math.random() * Math.PI * 2,
-                size: 4 + Math.random() * 4,
+                size: 4.5 + Math.random() * 4,
               });
             }
-            if (rainDrops.length < 34 && Math.random() < 0.42) {
+            if (rainDrops.length < 36 && Math.random() < 0.44) {
               rainDrops.push({ x: Math.random() * vw, y: -15, vy: 460 + Math.random() * 160, len: 14 });
             }
-          }
-
-          // Autumn (2): Falling leaves swirling straight from the oak canopy!
-          if (seasonIdx === 2) {
-            if (autumnLeaves.length < 72 && Math.random() < 0.78) {
-              const fromTree = Math.random() < 0.7;
-              const cols = ['#fb923c', '#f59e0b', '#ef4444', '#facc15'];
+          } else if (songT >= 85.0 && songT < 112.0) {
+            // Autumn: crisp 5-lobed maple leaves pouring off the oak canopy
+            if (autumnLeaves.length < 75 && Math.random() < 0.82) {
+              const fromTree = Math.random() < 0.72;
               autumnLeaves.push({
                 x: fromTree ? L.treeX + (Math.random() - 0.5) * 90 * L.treeScale : Math.random() * vw,
                 y: fromTree ? L.treeBaseY - 78 * L.treeScale + (Math.random() - 0.5) * 40 : -20,
-                vx: 50 + Math.random() * 70,
-                vy: 54 + Math.random() * 62,
+                vx: 52 + Math.random() * 75,
+                vy: 56 + Math.random() * 64,
                 rot: Math.random() * Math.PI * 2,
-                vRot: (Math.random() - 0.5) * 4,
-                size: 5 + Math.random() * 4.5,
-                color: cols[Math.floor(Math.random() * cols.length)],
-                alpha: 0.92,
+                vRot: (Math.random() - 0.5) * 4.2,
+                size: 16 + Math.random() * 14,
+                spriteIdx: Math.floor(Math.random() * mapleSprites.length),
+                alpha: 0.94,
               });
             }
-          }
-
-          // Winter (3): Layered moonlight snowfall
-          if (seasonIdx === 3) {
-            if (snowflakes.length < 120 && Math.random() < 0.88) {
+          } else if (songT >= 112.0 && songT < 131.0) {
+            // Winter: crystalline bokeh snowflakes
+            if (snowflakes.length < 130 && Math.random() < 0.9) {
               const depth = Math.random();
               snowflakes.push({
                 x: Math.random() * (vw + 60) - 30,
                 y: -15,
                 vx: (Math.random() - 0.5) * 28 - 12,
                 vy: 38 + depth * 74,
-                r: 1.5 + depth * 3.4,
-                alpha: 0.35 + depth * 0.55,
+                size: 10 + depth * 18,
+                alpha: 0.42 + depth * 0.56,
                 phase: Math.random() * Math.PI * 2,
               });
             }
-          }
-
-          if (seasonTimer >= SEASON_DURS[seasonIdx]) {
-            if (seasonIdx < 3) applySeason(seasonIdx + 1);
-            else startRebirth();
           }
         }
 
@@ -1412,7 +1679,7 @@
           ctx.save();
           ctx.translate(pt.x, pt.y);
           ctx.rotate(pt.rot);
-          ctx.fillStyle = 'rgba(251, 207, 232, 0.88)';
+          ctx.fillStyle = 'rgba(251, 207, 232, 0.9)';
           ctx.beginPath();
           ctx.ellipse(0, 0, pt.size, pt.size * 0.55, 0, 0, Math.PI * 2);
           ctx.fill();
@@ -1440,47 +1707,43 @@
         for (let i = autumnLeaves.length - 1; i >= 0; i--) {
           const lf = autumnLeaves[i];
           lf.vx *= 0.985;
-          lf.x += (lf.vx + Math.sin(now * 0.002 + i) * 28) * dt;
+          lf.x += (lf.vx + Math.sin(now * 0.002 + i) * 28 + totalWind * 120 * swipeDir) * dt;
           lf.y += lf.vy * dt;
           lf.rot += lf.vRot * dt;
-          if (act !== 'seasons' || seasonIdx !== 2) lf.alpha -= dt * 0.42;
-          if (lf.y > vh + 24 || lf.x > vw + 40 || lf.alpha <= 0.02) { autumnLeaves.splice(i, 1); continue; }
+          if (songT < 85.0 || songT >= 112.0) lf.alpha -= dt * 0.45;
+          if (lf.y > vh + 28 || lf.x > vw + 44 || lf.alpha <= 0.02) { autumnLeaves.splice(i, 1); continue; }
           ctx.save();
           ctx.translate(lf.x, lf.y);
           ctx.rotate(lf.rot);
           ctx.globalAlpha = lf.alpha;
-          ctx.fillStyle = lf.color;
-          ctx.beginPath();
-          ctx.moveTo(0, -lf.size);
-          ctx.quadraticCurveTo(lf.size * 0.8, -lf.size * 0.2, 0, lf.size);
-          ctx.quadraticCurveTo(-lf.size * 0.8, -lf.size * 0.2, 0, -lf.size);
-          ctx.fill();
+          ctx.drawImage(mapleSprites[lf.spriteIdx], -lf.size * 0.5, -lf.size * 0.5, lf.size, lf.size);
           ctx.restore();
         }
 
         for (let i = snowflakes.length - 1; i >= 0; i--) {
           const sf = snowflakes[i];
           sf.vx *= 0.97;
-          sf.x += (sf.vx + Math.sin(now * 0.0018 + sf.phase) * 22) * dt;
+          sf.x += (sf.vx + Math.sin(now * 0.0018 + sf.phase) * 22 + totalWind * 100 * swipeDir) * dt;
           sf.y += sf.vy * dt;
-          if (act !== 'seasons' || seasonIdx !== 3) sf.alpha -= dt * 0.36;
-          if (sf.y > vh + 20 || sf.alpha <= 0.02) { snowflakes.splice(i, 1); continue; }
-          ctx.fillStyle = `rgba(224, 242, 254, ${sf.alpha.toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(sf.x, sf.y, sf.r, 0, Math.PI * 2);
-          ctx.fill();
+          if (songT < 112.0 || songT >= 131.0) sf.alpha -= dt * 0.4;
+          if (sf.y > vh + 24 || sf.alpha <= 0.02) { snowflakes.splice(i, 1); continue; }
+          ctx.save();
+          ctx.globalAlpha = sf.alpha;
+          ctx.drawImage(snowSprite, sf.x - sf.size * 0.5, sf.y - sf.size * 0.5, sf.size, sf.size);
+          ctx.restore();
         }
 
-        // 9. Act Rebirth: Falling Seeds Land -> Bloom Rings -> Fluffy White Puffballs Reform!
+        // 9. Act Rebirth (131s .. 151.88s): Falling Seeds -> Golden Blooms -> Full Puffballs!
         if (act === 'rebirth') {
+          const rTime = Math.max(0, songT - 131.0);
           fallingSeeds.forEach((fs) => {
-            const localT = Math.max(0, actTime - fs.delay);
-            const pDrop = Math.min(1, localT / 2.2);
+            const localT = Math.max(0, rTime - fs.delay);
+            const pDrop = Math.min(1, localT / 3.4);
             if (pDrop < 1) {
-              const ease = 1 - Math.pow(1 - pDrop, 2.5);
+              const ease = 1 - Math.pow(1 - pDrop, 2.4);
               fs.x = fs.startX + (fs.targetX - fs.startX) * ease + Math.sin(localT * 3 + fs.delay * 5) * (1 - pDrop) * 26;
               fs.y = fs.startY + (fs.targetY - fs.startY) * ease;
-              drawSeed(fs.x, fs.y, Math.sin(localT * 2) * 0.2, 1.05, 1, 1);
+              drawSeedSprite(fs.x, fs.y, Math.sin(localT * 2) * 0.2, 24, 1);
             } else if (!fs.landed) {
               fs.landed = true;
               landingRipples.push({ x: fs.targetX, y: fs.targetY, r: 4, alpha: 0.9 });
@@ -1500,35 +1763,33 @@
             ctx.stroke();
           }
 
-          if (actTime > 2.2) {
-            const reform = Math.min(1, (actTime - 2.2) / 3.4);
-            puffs.forEach((p, idx) => {
-              const pProg = Math.max(0, Math.min(1, reform * 1.25 - idx * 0.02));
-              if (pProg <= 0.02) return;
-              const goldA = Math.sin(pProg * Math.PI) * 0.72;
-              if (goldA > 0.05) {
-                const gg = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, p.r * 1.15);
-                gg.addColorStop(0, `rgba(254, 240, 138, ${goldA.toFixed(2)})`);
-                gg.addColorStop(1, 'rgba(250, 204, 21, 0)');
-                ctx.fillStyle = gg;
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, p.r * 1.15, 0, Math.PI * 2);
-                ctx.fill();
-              }
-            });
+          // 136s..143s Golden Blossom Burst -> 141s..150.5s Reform Fluffy White Dandelions
+          if (songT > 136.0) {
+            const bloomP = Math.min(1, (songT - 136.0) / 5.5);
+            const reformP = Math.max(0, Math.min(1, (songT - 140.5) / 9.8));
+            const goldAlpha = Math.sin(bloomP * Math.PI) * (1 - reformP * 0.85);
+            if (goldAlpha > 0.03) {
+              puffs.forEach((p) => {
+                const sz = p.r * 2.1 * (0.4 + bloomP * 0.6);
+                ctx.save();
+                ctx.globalAlpha = goldAlpha;
+                ctx.drawImage(yellowFlowerSprite, p.x + p.sway - sz * 0.5, p.y - sz * 0.5, sz, sz);
+                ctx.restore();
+              });
+            }
 
-            seeds.forEach((sd) => {
-              const p = puffs[sd.puffIdx];
-              const sProg = Math.max(0, Math.min(1, reform * 1.2 - sd.puffIdx * 0.015));
-              if (sProg > 0.05) {
-                const rx = p.x + p.sway + sd.ox * sProg;
-                const ry = p.y + sd.oy * sProg;
-                drawSeed(rx, ry, sd.angle, sd.scale * sProg, sProg, sd.glow);
-              }
-            });
+            if (reformP > 0.02) {
+              seeds.forEach((sd) => {
+                const p = puffs[sd.puffIdx];
+                const sProg = Math.max(0, Math.min(1, reformP * 1.25 - sd.puffIdx * 0.015));
+                if (sProg > 0.05) {
+                  const rx = p.x + p.sway + sd.ox * sProg;
+                  const ry = p.y + sd.oy * sProg;
+                  drawSeedSprite(rx, ry, sd.angle, sd.spriteSize * sProg, sd.baseAlpha * sProg);
+                }
+              });
+            }
           }
-
-          if (actTime >= 6.4) finishRebirthToBlow();
         }
 
         requestAnimationFrame(frame);
