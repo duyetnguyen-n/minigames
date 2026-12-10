@@ -1624,6 +1624,7 @@
       uRippleOrigin: { value: new THREE.Vector3(0, 0, 0) },
       uRippleRadius: { value: 0 },
       uRippleAmp: { value: 0 },
+      uRippleColor: { value: new THREE.Color(0x88b8ff) },
       uMusicEnergy: { value: 0.25 },
       uComboGlow: { value: 0 },
       uPixelRatio: { value: initPR },
@@ -1661,6 +1662,7 @@
         uniform vec3 uRippleOrigin;
         uniform float uRippleRadius;
         uniform float uRippleAmp;
+        uniform vec3 uRippleColor;
         uniform float uMusicEnergy;
         uniform float uComboGlow;
         uniform float uPixelRatio;
@@ -1920,7 +1922,7 @@
             float wave = exp(-pow(rDist - uRippleRadius, 2.0) * 1.45) * uRippleAmp;
             if (wave > 0.005 && rDist > 0.01) {
               pos += normalize(rDiff) * wave * 1.35;
-              adjCol += vec3(0.38, 0.42, 0.56) * min(1.0, wave);
+              adjCol += uRippleColor * 0.72 * min(1.0, wave);
             }
           }
 
@@ -1978,6 +1980,8 @@
     mCtx.fillStyle = mGrad;
     mCtx.fillRect(0, 0, 64, 64);
     const meteorTex = new THREE.CanvasTexture(meteorCanvas);
+    bgStarsMat.map = meteorTex;
+    bgStarsMat.needsUpdate = true;
 
     const meteorGroup = new THREE.Group();
     const meteorHeadMat = new THREE.SpriteMaterial({
@@ -2063,13 +2067,20 @@
       meteorTrailMat.opacity = env * 0.88;
     }
 
-    // Touch Spark Trail & Starburst Pool (240 additive sparks) + User Sky Lantern Pool (16 floating sprites)
-    const FX_MAX = 240;
+    // 1,400-Particle 3D Choreography Engine + 6 Tilted 3D Neon Shock Rings
+    const FX_MAX = 1400;
     const fxPos = new Float32Array(FX_MAX * 3);
     const fxVel = new Float32Array(FX_MAX * 3);
     const fxCol = new Float32Array(FX_MAX * 3);
+    const fxBaseCol = new Float32Array(FX_MAX * 3);
     const fxLife = new Float32Array(FX_MAX);
     const fxMaxLife = new Float32Array(FX_MAX);
+    const fxGrav = new Float32Array(FX_MAX);
+    const fxSwirl = new Float32Array(FX_MAX);
+    const fxDrag = new Float32Array(FX_MAX);
+    const fxOrigX = new Float32Array(FX_MAX);
+    const fxOrigY = new Float32Array(FX_MAX);
+    const fxOrigZ = new Float32Array(FX_MAX);
     let fxCursor = 0;
 
     for (let i = 0; i < FX_MAX; i++) { fxPos[i * 3 + 1] = 9999; }
@@ -2077,8 +2088,8 @@
     fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3));
     fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
     const fxMat = new THREE.PointsMaterial({
-      size: 0.44, map: meteorTex, vertexColors: true,
-      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.95,
+      size: 0.42, map: meteorTex, vertexColors: true,
+      blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.96,
     });
     const fxPoints = new THREE.Points(fxGeo, fxMat);
     fxPoints.frustumCulled = false;
@@ -2091,14 +2102,19 @@
       [1.0, 0.96, 0.88],
     ];
 
-    function spawnSpark(x, y, z, vx, vy, vz, r, g, b, life = 1.0) {
+    function spawnSpark(x, y, z, vx, vy, vz, r, g, b, life = 1.0, grav = 0.35, swirl = 0, ox = x, oy = y, oz = z, drag = 0.28) {
       const i = fxCursor;
       fxCursor = (fxCursor + 1) % FX_MAX;
       fxPos[i * 3] = x; fxPos[i * 3 + 1] = y; fxPos[i * 3 + 2] = z;
       fxVel[i * 3] = vx; fxVel[i * 3 + 1] = vy; fxVel[i * 3 + 2] = vz;
+      fxBaseCol[i * 3] = r; fxBaseCol[i * 3 + 1] = g; fxBaseCol[i * 3 + 2] = b;
       fxCol[i * 3] = r; fxCol[i * 3 + 1] = g; fxCol[i * 3 + 2] = b;
       fxLife[i] = life;
       fxMaxLife[i] = life;
+      fxGrav[i] = grav;
+      fxSwirl[i] = swirl;
+      fxDrag[i] = drag;
+      fxOrigX[i] = ox; fxOrigY[i] = oy; fxOrigZ[i] = oz;
     }
 
     function spawnTrailSparks(pt, count = 3) {
@@ -2136,7 +2152,6 @@
 
     function stepSparks(dt) {
       let dirty = false;
-      const drag = Math.pow(0.28, dt);
       for (let i = 0; i < FX_MAX; i++) {
         if (fxLife[i] <= 0) continue;
         dirty = true;
@@ -2146,20 +2161,115 @@
           fxCol[i * 3] = 0; fxCol[i * 3 + 1] = 0; fxCol[i * 3 + 2] = 0;
           continue;
         }
-        fxVel[i * 3] *= drag;
-        fxVel[i * 3 + 1] = fxVel[i * 3 + 1] * drag + 0.35 * dt;
-        fxVel[i * 3 + 2] *= drag;
-        fxPos[i * 3] += fxVel[i * 3] * dt;
+        const dStep = Math.pow(fxDrag[i], dt);
+        fxVel[i * 3] *= dStep;
+        fxVel[i * 3 + 1] = fxVel[i * 3 + 1] * dStep + fxGrav[i] * dt;
+        fxVel[i * 3 + 2] *= dStep;
+        fxPos[i * 3]     += fxVel[i * 3] * dt;
         fxPos[i * 3 + 1] += fxVel[i * 3 + 1] * dt;
         fxPos[i * 3 + 2] += fxVel[i * 3 + 2] * dt;
-        const fadeStep = Math.pow(0.22, dt);
-        fxCol[i * 3] *= fadeStep;
-        fxCol[i * 3 + 1] *= fadeStep;
-        fxCol[i * 3 + 2] *= fadeStep;
+
+        if (Math.abs(fxSwirl[i]) > 0.01) {
+          const ox = fxOrigX[i], oz = fxOrigZ[i];
+          const rx = fxPos[i * 3] - ox, rz = fxPos[i * 3 + 2] - oz;
+          const ang = fxSwirl[i] * dt;
+          const cs = Math.cos(ang), sn = Math.sin(ang);
+          fxPos[i * 3]     = ox + rx * cs - rz * sn;
+          fxPos[i * 3 + 2] = oz + rx * sn + rz * cs;
+        }
+
+        const p = Math.max(0, fxLife[i] / Math.max(0.01, fxMaxLife[i]));
+        const fade = Math.pow(p, 1.35);
+        fxCol[i * 3]     = fxBaseCol[i * 3] * fade;
+        fxCol[i * 3 + 1] = fxBaseCol[i * 3 + 1] * fade;
+        fxCol[i * 3 + 2] = fxBaseCol[i * 3 + 2] * fade;
       }
       if (dirty) {
         fxGeo.attributes.position.needsUpdate = true;
         fxGeo.attributes.color.needsUpdate = true;
+      }
+    }
+
+    function createGlowRingMat(colorHex) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uCol: { value: new THREE.Color(colorHex) },
+          uAlpha: { value: 0 },
+        },
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `
+          uniform vec3 uCol;
+          uniform float uAlpha;
+          varying vec2 vUv;
+          void main() {
+            if (uAlpha <= 0.004) discard;
+            float r = length(vUv - vec2(0.5)) * 2.0;
+            if (r > 1.0) discard;
+            float band = exp(-pow((r - 0.78) * 11.5, 2.0));
+            float innerGlow = smoothstep(0.32, 0.78, r) * (1.0 - r) * 0.30;
+            float a = (band + innerGlow) * uAlpha;
+            gl_FragColor = vec4(uCol * (1.1 + band * 0.65) + vec3(band * 0.25), a);
+          }
+        `,
+      });
+    }
+
+    const SHOCK_RING_MAX = 6;
+    const shockRings = [];
+    const shockRingGeo = new THREE.PlaneGeometry(2.2, 2.2);
+    for (let i = 0; i < SHOCK_RING_MAX; i++) {
+      const mat = createGlowRingMat(0x88ccff);
+      const mesh = new THREE.Mesh(shockRingGeo, mat);
+      mesh.position.set(0, 9999, 0);
+      scene.add(mesh);
+      shockRings.push({ mesh, mat, age: 0, dur: 1.0, delay: 0, maxScale: 3.4, active: false, faceCam: true });
+    }
+    let shockRingCursor = 0;
+
+    function spawnShockRing(pt, colorHex, opts = {}) {
+      const sr = shockRings[shockRingCursor];
+      shockRingCursor = (shockRingCursor + 1) % SHOCK_RING_MAX;
+      sr.active = true;
+      sr.age = 0;
+      sr.delay = opts.delay || 0;
+      sr.dur = opts.dur || 1.05;
+      sr.maxScale = Math.min(4.0, (opts.maxScale || 4.0) * 0.74);
+      sr.faceCam = opts.faceCam !== false;
+      sr.mat.uniforms.uCol.value.setHex(colorHex);
+      sr.mat.uniforms.uAlpha.value = 0;
+      sr.mesh.position.copy(pt);
+      sr.mesh.scale.setScalar(0.18);
+      if (sr.faceCam) {
+        sr.mesh.lookAt(camera.position);
+      } else {
+        sr.mesh.rotation.set(opts.tiltX || (-Math.PI / 2), opts.tiltY || 0, opts.tiltZ || 0);
+      }
+    }
+
+    function stepShockRings(dt) {
+      for (let i = 0; i < SHOCK_RING_MAX; i++) {
+        const sr = shockRings[i];
+        if (!sr.active) continue;
+        if (sr.delay > 0) {
+          sr.delay -= dt;
+          continue;
+        }
+        sr.age += dt;
+        const p = sr.age / sr.dur;
+        if (p >= 1) {
+          sr.active = false;
+          sr.mat.uniforms.uAlpha.value = 0;
+          sr.mesh.position.y = 9999;
+          continue;
+        }
+        if (sr.faceCam) sr.mesh.lookAt(camera.position);
+        const sc = THREE.MathUtils.lerp(0.18, sr.maxScale, 1 - Math.pow(1 - p, 2.2));
+        sr.mesh.scale.setScalar(sc);
+        sr.mat.uniforms.uAlpha.value = Math.min(1, p / 0.12) * Math.pow(1 - p, 1.55) * 0.75;
       }
     }
 
@@ -2248,301 +2358,192 @@
       }
     }
 
-    // 9 Distinct Procedural Chapter Textures + Pre-Allocated 64-Sprite Animated Scene FX Pool
-    function makeFxTex(drawFn) {
-      const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
-      const g = c.getContext('2d');
-      drawFn(g);
-      return new THREE.CanvasTexture(c);
-    }
+    // 9 Jaw-Dropping 3D Particle Tap Choreography Formations + Neon Shock Rings
+    const _fxRight = new THREE.Vector3();
+    const _fxUp = new THREE.Vector3();
+    const _fxFwd = new THREE.Vector3();
+    const CHAPTER_RIPPLE_COLORS = [0xe0f2fe, 0xf472b6, 0x22d3ee, 0xfda4af, 0x38bdf8, 0xc084fc, 0xf97316, 0x34d399, 0xfbbf24];
 
-    const dandelionTex = makeFxTex((g) => {
-      g.strokeStyle = 'rgba(255,250,220,0.85)'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(64, 108); g.lineTo(64, 44); g.stroke();
-      for (let i = -5; i <= 5; i++) {
-        g.beginPath(); g.moveTo(64, 44); g.quadraticCurveTo(64 + i * 6, 26, 64 + i * 9, 14 + Math.abs(i) * 1.5); g.stroke();
-      }
-      const gr = g.createRadialGradient(64, 108, 0, 64, 108, 12);
-      gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(1, 'rgba(255,210,120,0)');
-      g.fillStyle = gr; g.beginPath(); g.arc(64, 108, 12, 0, Math.PI * 2); g.fill();
-    });
-
-    const butterflyTex = makeFxTex((g) => {
-      for (const s of [-1, 1]) {
-        g.save(); g.translate(64, 66); g.scale(s, 1);
-        const ug = g.createRadialGradient(22, -16, 2, 24, -12, 36);
-        ug.addColorStop(0, 'rgba(255,255,255,0.98)'); ug.addColorStop(0.5, 'rgba(255,190,235,0.85)'); ug.addColorStop(1, 'rgba(240,120,210,0)');
-        g.fillStyle = ug;
-        g.beginPath(); g.moveTo(3, -4); g.bezierCurveTo(14, -46, 56, -42, 48, -6); g.quadraticCurveTo(32, 8, 3, 2); g.fill();
-        g.beginPath(); g.moveTo(3, 4); g.bezierCurveTo(26, 4, 44, 24, 24, 38); g.quadraticCurveTo(8, 32, 3, 12); g.fill();
-        g.restore();
-      }
-    });
-
-    const bubbleTex = makeFxTex((g) => {
-      const rg = g.createRadialGradient(64, 64, 26, 64, 64, 54);
-      rg.addColorStop(0, 'rgba(120,230,255,0.06)'); rg.addColorStop(0.75, 'rgba(130,240,255,0.45)');
-      rg.addColorStop(0.92, 'rgba(220,180,255,0.92)'); rg.addColorStop(1, 'rgba(120,220,255,0)');
-      g.fillStyle = rg; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,0.92)';
-      g.beginPath(); g.ellipse(44, 42, 11, 5, -0.7, 0, Math.PI * 2); g.fill();
-    });
-
-    const petalTex = makeFxTex((g) => {
-      const pg = g.createRadialGradient(64, 58, 4, 64, 62, 46);
-      pg.addColorStop(0, 'rgba(255,255,255,1)'); pg.addColorStop(0.55, 'rgba(255,180,210,0.88)'); pg.addColorStop(1, 'rgba(255,120,175,0)');
-      g.fillStyle = pg;
-      g.beginPath(); g.moveTo(64, 108); g.quadraticCurveTo(20, 62, 64, 14); g.quadraticCurveTo(108, 62, 64, 108); g.fill();
-    });
-
-    const fishTex = makeFxTex((g) => {
-      const fg = g.createLinearGradient(20, 64, 112, 64);
-      fg.addColorStop(0, 'rgba(120,235,255,0.45)'); fg.addColorStop(0.65, 'rgba(255,245,255,0.98)'); fg.addColorStop(1, 'rgba(255,205,150,0.95)');
-      g.fillStyle = fg;
-      g.beginPath(); g.moveTo(108, 64); g.quadraticCurveTo(72, 42, 42, 60); g.lineTo(18, 44); g.lineTo(28, 64); g.lineTo(18, 84); g.lineTo(42, 68); g.quadraticCurveTo(72, 86, 108, 64); g.fill();
-    });
-
-    const saturnRingTex = makeFxTex((g) => {
-      const cg = g.createRadialGradient(64, 64, 0, 64, 64, 24);
-      cg.addColorStop(0, 'rgba(255,255,245,1)'); cg.addColorStop(0.6, 'rgba(255,210,120,0.9)'); cg.addColorStop(1, 'rgba(255,160,80,0)');
-      g.fillStyle = cg; g.beginPath(); g.arc(64, 64, 24, 0, Math.PI * 2); g.fill();
-      g.save(); g.translate(64, 64); g.rotate(-0.42);
-      g.strokeStyle = 'rgba(220,185,255,0.92)'; g.lineWidth = 4.5;
-      g.beginPath(); g.ellipse(0, 0, 52, 15, 0, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = 'rgba(255,235,160,0.85)'; g.lineWidth = 2.0;
-      g.beginPath(); g.ellipse(0, 0, 42, 11, 0, 0, Math.PI * 2); g.stroke();
-      g.restore();
-    });
-
-    const featherTex = makeFxTex((g) => {
-      const fg = g.createLinearGradient(64, 14, 64, 116);
-      fg.addColorStop(0, 'rgba(255,250,210,1)'); fg.addColorStop(0.55, 'rgba(255,155,55,0.95)'); fg.addColorStop(1, 'rgba(244,63,140,0.2)');
-      g.fillStyle = fg;
-      g.beginPath(); g.moveTo(64, 116); g.quadraticCurveTo(36, 62, 64, 12); g.quadraticCurveTo(92, 62, 64, 116); g.fill();
-      g.strokeStyle = 'rgba(255,255,245,0.95)'; g.lineWidth = 2.2;
-      g.beginPath(); g.moveTo(64, 112); g.lineTo(64, 18); g.stroke();
-    });
-
-    const snowflakeTex = makeFxTex((g) => {
-      g.strokeStyle = 'rgba(215,248,255,0.95)'; g.lineWidth = 2.5; g.lineCap = 'round';
-      for (let i = 0; i < 6; i++) {
-        g.save(); g.translate(64, 64); g.rotate((i * Math.PI) / 3);
-        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -48);
-        g.moveTo(0, -24); g.lineTo(-12, -36); g.moveTo(0, -24); g.lineTo(12, -36);
-        g.stroke(); g.restore();
-      }
-      const sg = g.createRadialGradient(64, 64, 0, 64, 64, 16);
-      sg.addColorStop(0, 'rgba(255,255,255,1)'); sg.addColorStop(1, 'rgba(120,230,255,0)');
-      g.fillStyle = sg; g.beginPath(); g.arc(64, 64, 16, 0, Math.PI * 2); g.fill();
-    });
-
-    const auroraTex = makeFxTex((g) => {
-      const ag = g.createLinearGradient(64, 122, 64, 6);
-      ag.addColorStop(0, 'rgba(16,185,129,0)'); ag.addColorStop(0.28, 'rgba(52,211,153,0.92)');
-      ag.addColorStop(0.65, 'rgba(56,189,248,0.75)'); ag.addColorStop(1, 'rgba(192,132,252,0)');
-      g.fillStyle = ag; g.fillRect(40, 6, 48, 116);
-    });
-
-    const SCENE_FX_MAX = 64;
-    const sceneFxPool = [];
-    for (let i = 0; i < SCENE_FX_MAX; i++) {
-      const mat = new THREE.SpriteMaterial({
-        map: petalTex, color: 0xffffff, blending: THREE.AdditiveBlending,
-        transparent: true, depthWrite: false, opacity: 0,
-      });
-      const sp = new THREE.Sprite(mat);
-      sp.position.set(0, 9999, 0);
-      scene.add(sp);
-      sceneFxPool.push({
-        sprite: sp, mat, kind: '', life: 0, maxLife: 2.0,
-        vx: 0, vy: 0, vz: 0, phase: i * 0.7, rotSpeed: 0, baseSX: 1, baseSY: 1,
-      });
-    }
-    let sceneFxCursor = 0;
-
-    function spawnSceneSprite(tex, colorHex, pt, opts = {}) {
-      const s = sceneFxPool[sceneFxCursor];
-      sceneFxCursor = (sceneFxCursor + 1) % SCENE_FX_MAX;
-      s.mat.map = tex;
-      s.mat.color.setHex(colorHex);
-      s.mat.rotation = opts.rot || 0;
-      s.mat.opacity = 1;
-      s.kind = opts.kind || 'petal';
-      s.maxLife = opts.life || 2.4;
-      s.life = s.maxLife;
-      s.vx = opts.vx || 0;
-      s.vy = opts.vy || 0;
-      s.vz = opts.vz || 0;
-      s.phase = opts.phase !== undefined ? opts.phase : Math.random() * Math.PI * 2;
-      s.rotSpeed = opts.rotSpeed || 0;
-      s.baseSX = opts.sx || 0.9;
-      s.baseSY = opts.sy || 0.9;
-      s.sprite.position.set(
-        pt.x + (opts.ox || 0),
-        pt.y + (opts.oy || 0),
-        pt.z + (opts.oz || 0)
-      );
-      s.sprite.scale.set(s.baseSX, s.baseSY, 1);
-    }
-
-    function stepSceneFx(dt, elapsedSec) {
-      for (let i = 0; i < SCENE_FX_MAX; i++) {
-        const s = sceneFxPool[i];
-        if (s.life <= 0) continue;
-        s.life -= dt;
-        if (s.life <= 0) {
-          s.mat.opacity = 0;
-          s.sprite.position.y = 9999;
-          continue;
-        }
-        const age = s.maxLife - s.life;
-        const p = age / s.maxLife;
-        const fade = Math.min(1, age / 0.16) * Math.pow(Math.max(0, 1 - Math.max(0, p - 0.35) / 0.65), 1.3);
-        s.mat.opacity = fade * 0.94;
-        s.mat.rotation += s.rotSpeed * dt;
-
-        s.sprite.position.x += s.vx * dt;
-        s.sprite.position.y += s.vy * dt;
-        s.sprite.position.z += s.vz * dt;
-
-        if (s.kind === 'butterfly') {
-          const flap = 0.28 + 0.72 * Math.abs(Math.sin(elapsedSec * 15.0 + s.phase));
-          s.sprite.scale.set(s.baseSX * flap, s.baseSY, 1);
-          s.sprite.position.x += Math.sin(elapsedSec * 3.5 + s.phase) * 0.65 * dt;
-          s.sprite.position.y += Math.cos(elapsedSec * 4.2 + s.phase) * 0.35 * dt;
-        } else if (s.kind === 'bubble') {
-          s.sprite.position.x += Math.sin(elapsedSec * 4.5 + s.phase) * 0.45 * dt;
-          const pulse = 1.0 + 0.12 * Math.sin(elapsedSec * 6.0 + s.phase);
-          s.sprite.scale.set(s.baseSX * pulse, s.baseSY * pulse, 1);
-        } else if (s.kind === 'fish') {
-          const spin = age * 2.4 + s.phase;
-          s.sprite.position.x += Math.cos(spin) * 1.45 * dt;
-          s.sprite.position.z += Math.sin(spin) * 1.45 * dt;
-        } else if (s.kind === 'saturn') {
-          const grow = 0.45 + p * 1.85;
-          s.sprite.scale.set(s.baseSX * grow, s.baseSY * grow, 1);
-        } else if (s.kind === 'feather') {
-          s.sprite.position.x += Math.sin(elapsedSec * 3.2 + s.phase) * 0.55 * dt;
-          if (Math.random() < 0.30) {
-            spawnSpark(s.sprite.position.x, s.sprite.position.y, s.sprite.position.z,
-              (Math.random() - 0.5) * 0.5, -0.35, (Math.random() - 0.5) * 0.5, 1.0, 0.72, 0.28, 0.45);
-          }
-        } else if (s.kind === 'aurora') {
-          const stretch = 1.0 + p * 3.2;
-          s.sprite.scale.set(s.baseSX * (1.0 + p * 0.5), s.baseSY * stretch, 1);
-          s.sprite.position.x += Math.sin(elapsedSec * 2.2 + s.phase) * 0.4 * dt;
-        } else if (s.kind === 'snow') {
-          s.sprite.position.x += Math.sin(elapsedSec * 2.0 + s.phase) * 0.35 * dt;
-        } else if (s.kind === 'seed') {
-          s.sprite.position.x += (0.55 + Math.sin(elapsedSec * 2.8 + s.phase) * 0.4) * dt;
-        }
-      }
+    function spawnCamAligned(pt, x2, y2, z2, vx2, vy2, vz2, r, g, b, opts = {}) {
+      const px = pt.x + _fxRight.x * x2 + _fxUp.x * y2 + _fxFwd.x * z2;
+      const py = pt.y + _fxRight.y * x2 + _fxUp.y * y2 + _fxFwd.y * z2;
+      const pz = pt.z + _fxRight.z * x2 + _fxUp.z * y2 + _fxFwd.z * z2;
+      const vx = _fxRight.x * vx2 + _fxUp.x * vy2 + _fxFwd.x * vz2;
+      const vy = _fxRight.y * vx2 + _fxUp.y * vy2 + _fxFwd.y * vz2;
+      const vz = _fxRight.z * vx2 + _fxUp.z * vy2 + _fxFwd.z * vz2;
+      spawnSpark(px, py, pz, vx, vy, vz, r, g, b,
+        opts.life || 1.6, opts.grav !== undefined ? opts.grav : 0.15, opts.swirl || 0,
+        pt.x, pt.y, pt.z, opts.drag !== undefined ? opts.drag : 0.28);
     }
 
     function triggerChapterTapEffect(chIdx, pt) {
+      camera.getWorldDirection(_fxFwd);
+      _fxRight.crossVectors(_fxFwd, camera.up).normalize();
+      _fxUp.crossVectors(_fxRight, _fxFwd).normalize();
+
+      const ripHex = CHAPTER_RIPPLE_COLORS[chIdx] || 0x88b8ff;
+      pUniforms.uRippleColor.value.setHex(ripHex);
+
       if (chIdx === 0) {
-        swipeBlow = Math.max(swipeBlow, 0.85);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
-          spawnSceneSprite(dandelionTex, i % 2 === 0 ? 0xfff8dc : 0xbaf2ff, pt, {
-            kind: 'seed', life: 2.9, sx: 0.78, sy: 0.96,
-            vx: Math.cos(a) * 0.9 + 0.5, vy: 0.9 + Math.random() * 0.9, vz: Math.sin(a) * 0.7,
-            rotSpeed: (Math.random() - 0.5) * 0.8,
-          });
+        // 0: Bồ Công Anh -> 3D Helical Stardust Tornado
+        swipeBlow = Math.max(swipeBlow, 0.95);
+        spawnShockRing(pt, 0xe0f2fe, { maxScale: 3.8, dur: 0.95, faceCam: false });
+        for (let i = 0; i < 90; i++) {
+          const u = i / 90;
+          const th = u * Math.PI * 6;
+          const rad = 0.25 + u * 1.45;
+          const isCyan = i % 3 === 0;
+          spawnSpark(
+            pt.x + Math.cos(th) * rad * 0.45, pt.y - 0.3 + u * 0.9, pt.z + Math.sin(th) * rad * 0.45,
+            Math.cos(th) * 0.65 + 0.55, 1.4 + u * 1.8, Math.sin(th) * 0.65,
+            isCyan ? 0.58 : 1.0, isCyan ? 0.94 : 0.96, isCyan ? 1.0 : 0.78,
+            1.7 + Math.random() * 0.6, 0.45, 4.2, pt.x, pt.y, pt.z, 0.42
+          );
         }
-        spawnBurstSparks(pt, isMobile ? 16 : 22, false);
       } else if (chIdx === 1) {
-        const bCols = [0xf472b6, 0xfef08a, 0xc084fc, 0x67e8f9];
-        for (let i = 0; i < 4; i++) {
-          const a = (i / 4) * Math.PI * 2 + Math.random() * 0.5;
-          spawnSceneSprite(butterflyTex, bCols[i % bCols.length], pt, {
-            kind: 'butterfly', life: 2.8, sx: 0.92, sy: 0.78,
-            vx: Math.cos(a) * 1.35, vy: 0.85 + Math.random() * 0.75, vz: Math.sin(a) * 1.15,
-            rot: (Math.random() - 0.5) * 0.4,
-          });
+        // 1: Bướm Pha Lê -> Parametric 3D Butterfly-Wing Star Burst + Rosy Shock Ring
+        spawnShockRing(pt, 0xf472b6, { maxScale: 4.2, dur: 1.0, faceCam: true });
+        for (let i = 0; i < 96; i++) {
+          const t = (i / 96) * Math.PI * 2;
+          const bR = (Math.exp(Math.cos(t)) - 2 * Math.cos(4 * t) - Math.pow(Math.sin(t / 12), 5)) * 0.42;
+          const bx = Math.sin(t) * bR;
+          const by = Math.cos(t) * bR;
+          const gold = Math.abs(bR) > 1.05;
+          spawnCamAligned(pt, bx * 0.3, by * 0.3, (Math.random() - 0.5) * 0.12,
+            bx * 1.65, by * 1.65 + 0.35, (Math.random() - 0.5) * 0.45,
+            gold ? 1.0 : 0.98, gold ? 0.88 : 0.44, gold ? 0.46 : 0.86,
+            { life: 1.75, grav: 0.22, swirl: 0.45, drag: 0.22 }
+          );
         }
-        spawnBurstSparks(pt, 16, false);
       } else if (chIdx === 2) {
-        for (let i = 0; i < 7; i++) {
-          spawnSceneSprite(bubbleTex, i % 2 === 0 ? 0x67e8f9 : 0xe9d5ff, pt, {
-            kind: 'bubble', life: 2.7, sx: 0.48 + Math.random() * 0.48, sy: 0.48 + Math.random() * 0.48,
-            ox: (Math.random() - 0.5) * 0.9, oy: (Math.random() - 0.5) * 0.4, oz: (Math.random() - 0.5) * 0.6,
-            vx: (Math.random() - 0.5) * 0.4, vy: 1.05 + Math.random() * 0.85, vz: (Math.random() - 0.5) * 0.4,
-          });
+        // 2: Sứa Phát Quang -> Triple Bioluminescent Sonar Rings + 5 Helical Electric Tendrils
+        spawnShockRing(pt, 0x22d3ee, { maxScale: 4.8, dur: 1.05, delay: 0.0, faceCam: true });
+        spawnShockRing(pt, 0xa855f7, { maxScale: 5.5, dur: 1.15, delay: 0.14, faceCam: true });
+        spawnShockRing(pt, 0x67e8f9, { maxScale: 6.2, dur: 1.25, delay: 0.28, faceCam: true });
+        for (let i = 0; i < 85; i++) {
+          const arm = i % 5;
+          const u = Math.floor(i / 5) / 17;
+          const ang = (arm / 5) * Math.PI * 2 + u * 2.2;
+          const rad = 0.25 + u * 1.15;
+          const isViolet = arm % 2 === 1;
+          spawnSpark(
+            pt.x + Math.cos(ang) * rad * 0.5, pt.y - 0.2 + u * 1.4, pt.z + Math.sin(ang) * rad * 0.5,
+            Math.cos(ang) * 0.8, 0.9 + u * 1.3, Math.sin(ang) * 0.8,
+            isViolet ? 0.72 : 0.28, isViolet ? 0.42 : 0.94, 1.0,
+            1.7 + Math.random() * 0.4, 0.85, 2.6, pt.x, pt.y, pt.z, 0.35
+          );
         }
       } else if (chIdx === 3) {
+        // 3: Hoa Sen & Cá Koi -> 3D Blooming 8-Petal Sacred Lotus Mandala + Double Lake Ripple
         spawnLakeRipple(pt.x, pt.z);
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
-          spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfda4af : 0xfde047, pt, {
-            kind: 'petal', life: 2.6, sx: 0.62, sy: 0.62,
-            vx: Math.cos(a) * 1.15, vy: 0.45 + Math.random() * 0.45, vz: Math.sin(a) * 1.15,
-            rotSpeed: (Math.random() - 0.5) * 2.2,
-          });
+        spawnShockRing(pt, 0xfda4af, { maxScale: 3.8, dur: 1.05, faceCam: false });
+        for (let i = 0; i < 96; i++) {
+          const th = (i / 96) * Math.PI * 2;
+          const petalR = Math.abs(Math.cos(4 * th)) * 1.55 + 0.22;
+          const px = Math.cos(th) * petalR;
+          const py = Math.sin(th) * petalR;
+          const isCore = petalR < 0.65;
+          spawnCamAligned(pt, px * 0.24, py * 0.24, 0,
+            px * 1.45, py * 1.45, (Math.random() - 0.5) * 0.25,
+            1.0, isCore ? 0.88 : 0.52, isCore ? 0.36 : 0.76,
+            { life: 1.85, grav: 0.12, swirl: 0.9, drag: 0.20 }
+          );
         }
       } else if (chIdx === 4) {
-        for (let i = 0; i < 5; i++) {
-          spawnSceneSprite(fishTex, i % 2 === 0 ? 0xfb7185 : 0x38bdf8, pt, {
-            kind: 'fish', life: 2.7, sx: 0.85, sy: 0.55, phase: (i / 5) * Math.PI * 2,
-            vx: (Math.random() - 0.5) * 0.6, vy: 0.55 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.6,
-          });
-        }
-        for (let k = 0; k < 20; k++) {
-          spawnSpark(pt.x + (Math.random() - 0.5) * 0.35, pt.y, pt.z + (Math.random() - 0.5) * 0.35,
-            (Math.random() - 0.5) * 1.2, 2.2 + Math.random() * 2.6, (Math.random() - 0.5) * 1.2,
-            0.45, 0.92, 1.0, 0.95);
+        // 4: Cá Voi Đại Dương -> 3D Ballistic Starlight Water Geyser & Fountain
+        spawnLakeRipple(pt.x, pt.z);
+        spawnShockRing(pt, 0x38bdf8, { maxScale: 4.8, dur: 1.1, faceCam: false });
+        for (let i = 0; i < 105; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spread = 0.5 + Math.random() * 1.65;
+          const isRose = i % 5 === 0;
+          spawnSpark(
+            pt.x + (Math.random() - 0.5) * 0.25, pt.y, pt.z + (Math.random() - 0.5) * 0.25,
+            Math.cos(ang) * spread, 3.2 + Math.random() * 2.6, Math.sin(ang) * spread,
+            isRose ? 1.0 : 0.58, isRose ? 0.55 : 0.94, isRose ? 0.78 : 1.0,
+            1.65 + Math.random() * 0.45, -5.2, 0.35, pt.x, pt.y, pt.z, 0.58
+          );
         }
       } else if (chIdx === 5) {
-        spawnSceneSprite(saturnRingTex, 0xffffff, pt, {
-          kind: 'saturn', life: 2.0, sx: 1.15, sy: 1.15, rot: -0.35, rotSpeed: 1.5,
-        });
-        spawnBurstSparks(pt, 24, true);
-      } else if (chIdx === 6) {
-        for (let i = 0; i < 6; i++) {
-          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
-          spawnSceneSprite(featherTex, i % 2 === 0 ? 0xfbbf24 : 0xfb7185, pt, {
-            kind: 'feather', life: 2.5, sx: 0.68, sy: 1.05,
-            vx: Math.cos(a) * 1.25, vy: 1.05 + Math.random() * 0.9, vz: Math.sin(a) * 0.9,
-            rotSpeed: (Math.random() - 0.5) * 2.6,
-          });
+        // 5: Ngân Hà & Sao Thổ -> Spinning 3D Ringed Mini-Galaxy & Supernova Core
+        spawnShockRing(pt, 0xfde047, { maxScale: 4.5, dur: 1.1, faceCam: false, tiltX: -1.12, tiltZ: 0.35 });
+        for (let i = 0; i < 110; i++) {
+          if (i < 40) {
+            const u = Math.random() * 2 - 1, ph = Math.random() * Math.PI * 2, r = 0.38 * Math.cbrt(Math.random()), sr = Math.sqrt(1 - u * u);
+            spawnSpark(pt.x + r * sr * Math.cos(ph), pt.y + r * u, pt.z + r * sr * Math.sin(ph),
+              (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4,
+              1.0, 0.92, 0.62, 1.85, 0.0, 2.2, pt.x, pt.y, pt.z, 0.32);
+          } else {
+            const k = i - 40, arm = k % 2, th = (k / 70) * Math.PI * 4 + arm * Math.PI, r = 0.55 + (k / 70) * 1.45;
+            const isCyan = k % 3 === 0;
+            spawnCamAligned(pt, Math.cos(th) * r * 0.9, Math.sin(th) * r * 0.35, Math.sin(th) * r * 0.5,
+              Math.cos(th) * 1.1, Math.sin(th) * 0.42, Math.sin(th) * 0.65,
+              isCyan ? 0.45 : 0.92, isCyan ? 0.92 : 0.48, 1.0,
+              { life: 1.9, grav: 0.0, swirl: 3.4, drag: 0.25 });
+          }
         }
-        spawnBurstSparks(pt, 20, false);
+      } else if (chIdx === 6) {
+        // 6: Phượng Hoàng Lửa -> Feathered 5-Quill Firebird Plume Fan + Feathered Solar Halo
+        spawnShockRing(pt, 0xf97316, { maxScale: 4.4, dur: 1.05, faceCam: true });
+        for (let i = 0; i < 110; i++) {
+          const side = i % 2 === 0 ? 1 : -1;
+          const tier = i % 5;
+          const reach = 1.05 - tier * 0.14;
+          const u = Math.random() * reach;
+          const spreadAng = (0.45 + u * 0.65 - tier * 0.18);
+          const wx = side * (Math.cos(spreadAng) * (0.2 + u * 2.1));
+          const wy = Math.sin(spreadAng) * (0.2 + u * 2.1) + (Math.random() - 0.5) * 0.18;
+          const isTip = u > 0.62;
+          spawnCamAligned(pt, wx * 0.22, wy * 0.22, 0,
+            wx * 1.45, wy * 1.45 + 0.45, (Math.random() - 0.5) * 0.55,
+            1.0, isTip ? 0.28 : (0.94 - u * 0.35), isTip ? 0.72 : 0.24,
+            { life: 1.75, grav: 1.05, swirl: 0.28, drag: 0.22 }
+          );
+        }
       } else if (chIdx === 7) {
+        // 7: Hươu Thần & Cực Quang -> 3D 6-Point Geometric Crystal Snowflake + Particle Aurora
         spawnLakeRipple(pt.x, pt.z);
-        spawnSceneSprite(auroraTex, 0x6ee7b7, pt, {
-          kind: 'aurora', life: 2.6, sx: 1.45, sy: 1.35, oy: 0.6, vy: 0.75,
-        });
-        for (let i = 0; i < 7; i++) {
-          spawnSceneSprite(snowflakeTex, 0xe0f2fe, pt, {
-            kind: 'snow', life: 3.1, sx: 0.55 + Math.random() * 0.25, sy: 0.55 + Math.random() * 0.25,
-            ox: (Math.random() - 0.5) * 2.6, oy: 1.2 + Math.random() * 1.2, oz: (Math.random() - 0.5) * 1.2,
-            vy: -0.65 - Math.random() * 0.4, rotSpeed: (Math.random() - 0.5) * 1.8,
-          });
+        spawnShockRing(pt, 0x34d399, { maxScale: 4.8, dur: 1.15, faceCam: false });
+        for (let b = 0; b < 6; b++) {
+          const ang = (b / 6) * Math.PI * 2;
+          for (let s = 0; s < 11; s++) {
+            const dist = 0.25 + (s / 10) * 1.65;
+            const isBarb = s === 5 || s === 8;
+            const bOff = isBarb ? (b % 2 === 0 ? 0.35 : -0.35) : 0;
+            const ax = Math.cos(ang + bOff) * dist, ay = Math.sin(ang + bOff) * dist;
+            spawnCamAligned(pt, ax * 0.22, ay * 0.22, 0,
+              ax * 1.35, ay * 1.35, (Math.random() - 0.5) * 0.2,
+              0.72, 0.96, 1.0, { life: 2.0, grav: -0.35, swirl: 0.7, drag: 0.22 });
+          }
+        }
+        for (let i = 0; i < 48; i++) {
+          const u = i / 48, isViolet = i % 3 === 0;
+          spawnSpark(pt.x + (u - 0.5) * 2.4, pt.y - 0.4, pt.z + Math.sin(u * 6.28) * 0.4,
+            Math.sin(u * 6.28) * 0.35, 1.6 + Math.random() * 1.6, 0,
+            isViolet ? 0.72 : 0.16, isViolet ? 0.48 : 0.94, isViolet ? 1.0 : 0.68,
+            1.8, 0.3, 0.15, pt.x, pt.y, pt.z, 0.45);
         }
       } else {
+        // 8: Cây Ánh Sáng & Đèn Trời -> Glowing 3D Paper Sky Lantern + Hanabi Sakura Firework
         spawnUserLantern(pt);
-        for (let i = 0; i < 6; i++) {
-          spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfef08a : 0xfbcfe8, pt, {
-            kind: 'petal', life: 2.8, sx: 0.52, sy: 0.52,
-            ox: (Math.random() - 0.5) * 1.5, oy: (Math.random() - 0.5) * 0.7, oz: (Math.random() - 0.5) * 0.9,
-            vx: (Math.random() - 0.5) * 0.8, vy: -0.35 - Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.8,
-            rotSpeed: (Math.random() - 0.5) * 2.4,
-          });
+        spawnShockRing(pt, 0xfbbf24, { maxScale: 4.4, dur: 1.1, faceCam: true });
+        for (let i = 0; i < 84; i++) {
+          const th = (i / 84) * Math.PI * 2 + Math.random() * 0.2, ph = Math.acos(2 * Math.random() - 1);
+          const spd = 2.0 + Math.random() * 2.2, isCore = i < 24;
+          spawnSpark(pt.x, pt.y, pt.z,
+            Math.sin(ph) * Math.cos(th) * spd, Math.cos(ph) * spd + 0.5, Math.sin(ph) * Math.sin(th) * spd,
+            1.0, isCore ? 0.92 : 0.62, isCore ? 0.42 : 0.82,
+            2.1, -0.95, 0.18, pt.x, pt.y, pt.z, 0.14);
         }
       }
     }
 
-    // Expanding Mirror-Lake Water Ripple Rings (Chapters 3 Lotus & 7 Stag)
+    // Expanding Mirror-Lake Water Ripple Rings (Chapters 3 Lotus, 4 Whale, & 7 Stag)
     const LAKE_RIPPLE_MAX = 5;
     const lakeRipples = [];
-    const lakeRingGeo = new THREE.RingGeometry(0.84, 1.0, 48);
     for (let i = 0; i < LAKE_RIPPLE_MAX; i++) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0x7dd3fc, side: THREE.DoubleSide,
-        blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
-      });
-      const mesh = new THREE.Mesh(lakeRingGeo, mat);
+      const mat = createGlowRingMat(0x7dd3fc);
+      const mesh = new THREE.Mesh(shockRingGeo, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(0, 9999, 0);
       scene.add(mesh);
@@ -2556,8 +2557,8 @@
       r.active = true;
       r.age = 0;
       r.mesh.position.set(x, -2.05, z);
-      r.mesh.scale.setScalar(0.25);
-      r.mat.opacity = 0.82;
+      r.mesh.scale.setScalar(0.22);
+      r.mat.uniforms.uAlpha.value = 0.76;
     }
 
     function stepLakeRipples(dt) {
@@ -2568,13 +2569,13 @@
         const p = r.age / r.maxAge;
         if (p >= 1) {
           r.active = false;
-          r.mat.opacity = 0;
+          r.mat.uniforms.uAlpha.value = 0;
           r.mesh.position.y = 9999;
           continue;
         }
-        const sc = THREE.MathUtils.lerp(0.25, 6.8, 1 - Math.pow(1 - p, 1.8));
+        const sc = THREE.MathUtils.lerp(0.22, 5.2, 1 - Math.pow(1 - p, 1.8));
         r.mesh.scale.setScalar(sc);
-        r.mat.opacity = Math.pow(1 - p, 1.65) * 0.78;
+        r.mat.uniforms.uAlpha.value = Math.pow(1 - p, 1.65) * 0.72;
       }
     }
 
@@ -3899,7 +3900,7 @@
       { a: new THREE.Color(0x040c18), b: new THREE.Color(0x0e263b), c: new THREE.Color(0x1c1e4a), mw: 0.28, aura: new THREE.Color(0x38bdf8), water: 0.0 },
       { a: new THREE.Color(0x10071f), b: new THREE.Color(0x2c103b), c: new THREE.Color(0x3f1838), mw: 0.22, aura: new THREE.Color(0xf472b6), water: 0.0 },
       { a: new THREE.Color(0x030e24), b: new THREE.Color(0x0c2444), c: new THREE.Color(0x261448), mw: 0.25, aura: new THREE.Color(0x22d3ee), water: 0.35 },
-      { a: new THREE.Color(0x050e1c), b: new THREE.Color(0x1e1136), c: new THREE.Color(0x0c2a36), mw: 0.22, aura: new THREE.Color(0xfb7185), water: 1.0 },
+      { a: new THREE.Color(0x050e1c), b: new THREE.Color(0x1e1136), c: new THREE.Color(0x0c2a36), mw: 0.22, aura: new THREE.Color(0x000000), water: 0.0 },
       { a: new THREE.Color(0x050a20), b: new THREE.Color(0x2b153c), c: new THREE.Color(0x52233d), mw: 0.30, aura: new THREE.Color(0xf59e0b), water: 1.0 },
       { a: new THREE.Color(0x040314), b: new THREE.Color(0x1e0f42), c: new THREE.Color(0x0c2c47), mw: 0.65, aura: new THREE.Color(0xa855f7), water: 0.0 },
       { a: new THREE.Color(0x1a0812), b: new THREE.Color(0x3d1410), c: new THREE.Color(0x542212), mw: 0.35, aura: new THREE.Color(0xf97316), water: 0.0 },
@@ -4221,8 +4222,8 @@
 
       updateMeteor(started ? songT : -1, elapsed, camYaw);
       stepSparks(dt);
+      stepShockRings(dt);
       stepUserLanterns(dt, elapsed);
-      stepSceneFx(dt, elapsed);
       stepLakeRipples(dt);
       stepRibbon(dt);
       stepWishAndShower(dt, elapsed, camYaw, camLookY);
