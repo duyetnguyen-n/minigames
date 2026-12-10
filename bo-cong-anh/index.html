@@ -40,7 +40,7 @@
       height: 100lvh;
       overflow: hidden;
       background: #070b1a;
-      touch-action: none;
+      touch-action: pan-y;
     }
 
     #stage-canvas {
@@ -51,33 +51,45 @@
       display: block;
     }
 
-    /* Borderless 2-Line Poetic Whisper */
-    #whisper {
+    #fs-video {
       position: fixed;
-      left: 50%;
-      bottom: max(18px, env(safe-area-inset-bottom));
-      transform: translateX(-50%) translateY(8px);
-      z-index: 10;
-      width: min(90vw, 620px);
-      text-align: center;
+      left: -9999px;
+      top: 0;
+      width: 2px;
+      height: 2px;
+      opacity: 0.01;
       pointer-events: none;
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-style: italic;
-      font-size: clamp(18px, 3vw, 25px);
-      font-weight: 600;
-      line-height: 1.45;
-      white-space: pre-line;
-      letter-spacing: 0.02em;
-      color: rgba(255, 253, 242, 0.96);
-      text-shadow: 0 2px 16px rgba(4, 7, 18, 0.94), 0 0 26px rgba(253, 230, 138, 0.42);
-      opacity: 0;
-      transition: opacity 0.95s ease, transform 0.95s ease;
     }
 
-    #whisper.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
+    #btn-re-fs {
+      position: fixed;
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 12;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 230, 138, 0.45);
+      background: rgba(12, 18, 36, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fef9c3;
+      font-size: 16px;
+      cursor: pointer;
+      opacity: 0.55;
+      transition: opacity 0.2s ease, transform 0.15s ease;
     }
+
+    #btn-re-fs:active {
+      opacity: 1;
+      transform: scale(0.92);
+    }
+
+    /* Hidden DOM fallback container (poetry renders directly onto #stage-canvas!) */
+    #whisper { display: none; }
 
     /* Minimalist Start Veil over Live Meadow */
     #gate {
@@ -167,6 +179,8 @@
 <body>
   <div id="world">
     <canvas id="stage-canvas"></canvas>
+    <video id="fs-video" playsinline muted autoplay></video>
+    <button type="button" id="btn-re-fs" title="Mở toàn màn hình">⛶</button>
     <div id="whisper"></div>
     <audio id="bgm" src="assets/bgm.m4a" loop playsinline preload="auto"></audio>
 
@@ -185,7 +199,11 @@
       const bgm = document.getElementById('bgm');
       const gate = document.getElementById('gate');
       const btnStart = document.getElementById('btn-start');
-      const whisperEl = document.getElementById('whisper');
+      const fsVideo = document.getElementById('fs-video');
+      const btnReFs = document.getElementById('btn-re-fs');
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      let fsStream = null;
+      let inNativeFs = false;
 
       let vw = window.innerWidth;
       let vh = window.innerHeight;
@@ -270,16 +288,97 @@
         });
       }
 
-      // Ephemeral Whisper Display
-      let whisperTimer = null;
-      function showWhisper(text, ms = 5400) {
-        clearTimeout(whisperTimer);
-        whisperEl.textContent = text;
-        whisperEl.classList.add('show');
-        whisperTimer = setTimeout(() => {
-          whisperEl.classList.remove('show');
-        }, ms);
+      // On-Canvas Ephemeral Poetic Display (renders inside iPhone Native Video Fullscreen!)
+      let activePoem = null;
+      function showWhisper(text, ms = 5600) {
+        activePoem = {
+          lines: text.split('\n'),
+          startMs: performance.now(),
+          durMs: ms,
+        };
       }
+
+      function drawCanvasPoetry(now) {
+        if (!activePoem) return;
+        const elapsed = now - activePoem.startMs;
+        if (elapsed > activePoem.durMs) {
+          activePoem = null;
+          return;
+        }
+        const fadeIn = Math.min(1, elapsed / 900);
+        const fadeOut = Math.min(1, (activePoem.durMs - elapsed) / 900);
+        const alpha = Math.max(0, Math.min(fadeIn, fadeOut));
+        if (alpha <= 0.01) return;
+
+        const fontSize = Math.max(17, Math.min(25, Math.round(vw * 0.028)));
+        const lineH = fontSize * 1.42;
+        const bottomPad = isPortrait ? 38 : 26;
+        const startY = vh - bottomPad - (activePoem.lines.length - 1) * lineH;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.font = `italic 600 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(4, 7, 18, 0.96)';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#fffdf4';
+
+        activePoem.lines.forEach((line, idx) => {
+          ctx.fillText(line, vw * 0.5, startY + idx * lineH);
+        });
+        ctx.restore();
+      }
+
+      // Live Canvas CaptureStream for iOS Native Fullscreen Video Player
+      function primeCaptureStream() {
+        if (fsStream || typeof canvas.captureStream !== 'function') return;
+        try {
+          fsStream = canvas.captureStream(30);
+          fsVideo.srcObject = fsStream;
+          fsVideo.muted = true;
+          fsVideo.play().catch(() => {});
+        } catch (err) {
+          fsStream = null;
+        }
+      }
+
+      function enterIOSCinemaFullscreen() {
+        primeCaptureStream();
+        if (typeof fsVideo.webkitEnterFullscreen === 'function') {
+          fsVideo.play().catch(() => {});
+          try {
+            fsVideo.webkitEnterFullscreen();
+          } catch (err) {
+            btnReFs.style.display = 'inline-flex';
+          }
+          if (fsVideo.readyState < 1) {
+            btnReFs.style.display = 'inline-flex';
+          }
+        }
+      }
+
+      fsVideo.addEventListener('webkitbeginfullscreen', () => {
+        inNativeFs = true;
+        btnReFs.style.display = 'none';
+        setTimeout(() => {
+          if (started && bgm.paused) bgm.play().catch(() => {});
+        }, 250);
+      });
+
+      fsVideo.addEventListener('webkitendfullscreen', () => {
+        inNativeFs = false;
+        btnReFs.style.display = 'inline-flex';
+        setTimeout(() => {
+          if (started && bgm.paused) bgm.play().catch(() => {});
+        }, 250);
+      });
+
+      btnReFs.addEventListener('click', () => {
+        ensureAudio();
+        if (started && bgm.paused) bgm.play().catch(() => {});
+        enterIOSCinemaFullscreen();
+      });
 
       // Wake Lock & Page Visibility
       let wakeLockSentinel = null;
@@ -823,38 +922,50 @@
         }
       }
 
-      // --- Start Tap (Syncs to Exact 151.88s Music Clock!) ---
-      btnStart.addEventListener('click', async () => {
+      // --- Start Tap (100% Synchronous User Gesture for iOS BGM + Native Fullscreen!) ---
+      btnStart.addEventListener('click', () => {
         started = true;
         ensureAudio();
         requestWakeLock();
 
         try {
           bgm.volume = 0;
-          await bgm.play();
-          audioStarted = true;
-          let v = 0;
-          const fade = setInterval(() => {
-            v = Math.min(0.88, v + 0.05);
-            bgm.volume = v;
-            if (v >= 0.88) clearInterval(fade);
-          }, 80);
+          const p = bgm.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              audioStarted = true;
+              let v = 0;
+              const fade = setInterval(() => {
+                v = Math.min(0.88, v + 0.05);
+                bgm.volume = v;
+                if (v >= 0.88) clearInterval(fade);
+              }, 80);
+            }).catch(() => {
+              audioStarted = false;
+            });
+          } else {
+            audioStarted = true;
+            bgm.volume = 0.88;
+          }
         } catch (err) {
           audioStarted = false;
         }
 
-        // Collapse iOS Safari/Chrome toolbars & try fullscreen/landscape on Android
-        setTimeout(() => window.scrollTo(0, 72), 60);
-        try {
-          if (world.requestFullscreen) await world.requestFullscreen();
-          else if (world.webkitRequestFullscreen) world.webkitRequestFullscreen();
-        } catch (err) {}
-        try {
-          if (screen.orientation && screen.orientation.lock) {
-            await screen.orientation.lock('landscape');
-          }
-        } catch (err) {}
+        if (isIOS || (!world.requestFullscreen && typeof fsVideo.webkitEnterFullscreen === 'function')) {
+          enterIOSCinemaFullscreen();
+        } else {
+          try {
+            if (world.requestFullscreen) world.requestFullscreen().catch(() => {});
+            else if (world.webkitRequestFullscreen) world.webkitRequestFullscreen();
+          } catch (err) {}
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          } catch (err) {}
+        }
 
+        setTimeout(() => window.scrollTo(0, 72), 80);
         initMicrophone();
         gate.classList.add('fade-out');
         setTimeout(() => { gate.classList.add('hidden'); }, 860);
@@ -1792,11 +1903,15 @@
           }
         }
 
+        drawCanvasPoetry(now);
         requestAnimationFrame(frame);
       }
 
       resizeStage();
-      requestAnimationFrame(frame);
+      requestAnimationFrame((t) => {
+        frame(t);
+        primeCaptureStream();
+      });
     })();
   </script>
 </body>
