@@ -429,9 +429,9 @@
     composer.addPass(new RenderPass(scene, camera));
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(initSize.w, initSize.h),
-      0.52,
-      0.52,
-      0.38
+      0.48,
+      0.50,
+      0.46
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -443,6 +443,11 @@
       uTintA: { value: new THREE.Color(0x040c18) },
       uTintB: { value: new THREE.Color(0x0e263b) },
       uTintC: { value: new THREE.Color(0x1c1e4a) },
+      uAuraCol: { value: new THREE.Color(0x38bdf8) },
+      uCamDir: { value: new THREE.Vector3(0, 0, -1) },
+      uMusicEnergy: { value: 0.25 },
+      uComboGlow: { value: 0 },
+      uWaterGlow: { value: 0 },
     };
     const skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(120, 32, 24),
@@ -463,6 +468,11 @@
           uniform vec3 uTintA;
           uniform vec3 uTintB;
           uniform vec3 uTintC;
+          uniform vec3 uAuraCol;
+          uniform vec3 uCamDir;
+          uniform float uMusicEnergy;
+          uniform float uComboGlow;
+          uniform float uWaterGlow;
           varying vec3 vDir;
 
           float smoothCloud(vec3 p) {
@@ -481,6 +491,24 @@
             vec3 col = mix(uTintA, uTintB, smoothstep(0.12, 0.88, y * 0.65 + cloud1 * 0.42));
             col = mix(col, uTintC, smoothstep(0.30, 0.84, cloud1 * 0.6 + cloud2 * 0.4) * 0.72);
             col += uTintC * smoothstep(0.62, 0.94, cloud2) * 0.20;
+
+            vec3 cFwd = normalize(uCamDir);
+            float alignCenter = max(0.0, dot(d, cFwd));
+            float stageAura = pow(alignCenter, 5.5) * (0.09 + uMusicEnergy * 0.06 + uComboGlow * 0.08);
+            vec3 cRight = normalize(cross(cFwd, vec3(0.0, 1.0, 0.0)) + vec3(0.0001));
+            vec3 cUp = cross(cRight, cFwd);
+            float rayAng = atan(dot(d, cUp), dot(d, cRight));
+            float softRays = pow(alignCenter, 8.0) * (0.5 + 0.5 * sin(rayAng * 12.0 + uTime * 0.55)) * (0.04 + uMusicEnergy * 0.05 + uComboGlow * 0.04);
+            col += uAuraCol * (stageAura + softRays);
+
+            if (uWaterGlow > 0.01) {
+              float waterMask = smoothstep(-0.02, -0.32, d.y) * uWaterGlow;
+              float shimmer = pow(0.5 + 0.5 * sin(d.x * 38.0 + sin(d.z * 22.0 + uTime * 1.9) * 1.4), 3.0);
+              vec3 hDir = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0001));
+              vec3 hCam = normalize(vec3(cFwd.x, 0.0, cFwd.z) + vec3(0.0001));
+              float horizBand = exp(-pow(d.y + 0.24, 2.0) * 14.0) * pow(max(0.0, dot(hDir, hCam)), 2.8);
+              col += uAuraCol * waterMask * (0.05 + horizBand * (0.14 + shimmer * 0.14 + uMusicEnergy * 0.07));
+            }
 
             if (uMilkyWay > 0.01) {
               vec3 rotD = vec3(d.x * 0.88 - d.y * 0.47, d.x * 0.47 + d.y * 0.88, d.z);
@@ -1596,6 +1624,8 @@
       uRippleOrigin: { value: new THREE.Vector3(0, 0, 0) },
       uRippleRadius: { value: 0 },
       uRippleAmp: { value: 0 },
+      uMusicEnergy: { value: 0.25 },
+      uComboGlow: { value: 0 },
       uPixelRatio: { value: initPR },
       uSizeScale: { value: THREE.MathUtils.clamp(initSize.h / 680, 0.58, 1.15) },
     };
@@ -1631,11 +1661,14 @@
         uniform vec3 uRippleOrigin;
         uniform float uRippleRadius;
         uniform float uRippleAmp;
+        uniform float uMusicEnergy;
+        uniform float uComboGlow;
         uniform float uPixelRatio;
         uniform float uSizeScale;
 
         varying vec3 vColor;
         varying float vAlpha;
+        varying float vSparkle;
 
         vec3 curlField(vec3 p, float t) {
           return vec3(
@@ -1891,19 +1924,25 @@
             }
           }
 
-          vColor = adjCol * (1.0 + uClimaxPulse * 0.22);
+          float isDiamond = step(0.88, aSeed.w);
+          vSparkle = isDiamond * (0.50 + 0.50 * sin(uTime * 3.8 + aSeed.y * 2.5)) * (0.90 + uMusicEnergy * 0.35 + uComboGlow * 0.45);
+
+          vColor = adjCol * (1.0 + uClimaxPulse * 0.14 + uMusicEnergy * 0.08 + uComboGlow * 0.12);
           float twinkle = 0.64 + 0.36 * sin(uTime * 2.6 + aSeed.y);
-          vAlpha = twinkle * (0.44 + 0.14 * swirlAmt) * (1.0 + uClimaxPulse * 0.28) * uGlobalOpacity;
+          vAlpha = twinkle * (0.42 + 0.12 * swirlAmt) * (1.0 + uClimaxPulse * 0.16 + uComboGlow * 0.08) * uGlobalOpacity;
 
           vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-          gl_PointSize = clamp((21.0 * uSizeScale * (1.0 + uClimaxPulse * 0.12) * aSeed.x * uPixelRatio) / max(1.5, -mvPosition.z), 1.35, 22.0);
+          float ptBoost = 1.0 + isDiamond * (0.55 + uMusicEnergy * 0.20 + uComboGlow * 0.25);
+          gl_PointSize = clamp((21.0 * uSizeScale * ptBoost * (1.0 + uClimaxPulse * 0.10) * aSeed.x * uPixelRatio) / max(1.5, -mvPosition.z), 1.35, 24.0);
           gl_Position = projectionMatrix * mvPosition;
         }
       `,
       fragmentShader: `
         uniform float uClimaxPulse;
+        uniform float uComboGlow;
         varying vec3 vColor;
         varying float vAlpha;
+        varying float vSparkle;
         void main() {
           if (vAlpha <= 0.002) discard;
           vec2 uv = gl_PointCoord - vec2(0.5);
@@ -1911,8 +1950,14 @@
           if (d > 0.5) discard;
           float core = exp(-d * d * 28.0);
           float halo = smoothstep(0.5, 0.0, d);
-          float intensity = halo * 0.44 + core * 0.72;
-          gl_FragColor = vec4(vColor * (1.0 + core * (0.48 + uClimaxPulse * 0.26)) + vec3(core * (0.08 + uClimaxPulse * 0.12)), intensity * vAlpha);
+          float crossRay = 0.0;
+          if (vSparkle > 0.02) {
+            float ax = exp(-abs(uv.y) * 44.0) * exp(-abs(uv.x) * 10.5);
+            float ay = exp(-abs(uv.x) * 44.0) * exp(-abs(uv.y) * 10.5);
+            crossRay = (ax + ay) * vSparkle * smoothstep(0.42, 0.04, d);
+          }
+          float intensity = halo * 0.44 + core * 0.72 + crossRay * 0.85;
+          gl_FragColor = vec4(vColor * (1.0 + core * (0.42 + uClimaxPulse * 0.18) + crossRay * 0.35) + vec3((core + crossRay * 0.5) * (0.07 + uClimaxPulse * 0.08 + uComboGlow * 0.06)), intensity * vAlpha);
         }
       `,
     });
@@ -2200,6 +2245,291 @@
         const fadeIn = Math.min(1, age / 0.6);
         const fadeOut = Math.min(1, l.life / 2.0);
         l.mat.opacity = fadeIn * fadeOut * 0.96;
+      }
+    }
+
+    // 9 Distinct Procedural Chapter Textures + Pre-Allocated 64-Sprite Animated Scene FX Pool
+    function makeFxTex(drawFn) {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      drawFn(g);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const dandelionTex = makeFxTex((g) => {
+      g.strokeStyle = 'rgba(255,250,220,0.85)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(64, 108); g.lineTo(64, 44); g.stroke();
+      for (let i = -5; i <= 5; i++) {
+        g.beginPath(); g.moveTo(64, 44); g.quadraticCurveTo(64 + i * 6, 26, 64 + i * 9, 14 + Math.abs(i) * 1.5); g.stroke();
+      }
+      const gr = g.createRadialGradient(64, 108, 0, 64, 108, 12);
+      gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(1, 'rgba(255,210,120,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(64, 108, 12, 0, Math.PI * 2); g.fill();
+    });
+
+    const butterflyTex = makeFxTex((g) => {
+      for (const s of [-1, 1]) {
+        g.save(); g.translate(64, 66); g.scale(s, 1);
+        const ug = g.createRadialGradient(22, -16, 2, 24, -12, 36);
+        ug.addColorStop(0, 'rgba(255,255,255,0.98)'); ug.addColorStop(0.5, 'rgba(255,190,235,0.85)'); ug.addColorStop(1, 'rgba(240,120,210,0)');
+        g.fillStyle = ug;
+        g.beginPath(); g.moveTo(3, -4); g.bezierCurveTo(14, -46, 56, -42, 48, -6); g.quadraticCurveTo(32, 8, 3, 2); g.fill();
+        g.beginPath(); g.moveTo(3, 4); g.bezierCurveTo(26, 4, 44, 24, 24, 38); g.quadraticCurveTo(8, 32, 3, 12); g.fill();
+        g.restore();
+      }
+    });
+
+    const bubbleTex = makeFxTex((g) => {
+      const rg = g.createRadialGradient(64, 64, 26, 64, 64, 54);
+      rg.addColorStop(0, 'rgba(120,230,255,0.06)'); rg.addColorStop(0.75, 'rgba(130,240,255,0.45)');
+      rg.addColorStop(0.92, 'rgba(220,180,255,0.92)'); rg.addColorStop(1, 'rgba(120,220,255,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(64, 64, 54, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.92)';
+      g.beginPath(); g.ellipse(44, 42, 11, 5, -0.7, 0, Math.PI * 2); g.fill();
+    });
+
+    const petalTex = makeFxTex((g) => {
+      const pg = g.createRadialGradient(64, 58, 4, 64, 62, 46);
+      pg.addColorStop(0, 'rgba(255,255,255,1)'); pg.addColorStop(0.55, 'rgba(255,180,210,0.88)'); pg.addColorStop(1, 'rgba(255,120,175,0)');
+      g.fillStyle = pg;
+      g.beginPath(); g.moveTo(64, 108); g.quadraticCurveTo(20, 62, 64, 14); g.quadraticCurveTo(108, 62, 64, 108); g.fill();
+    });
+
+    const fishTex = makeFxTex((g) => {
+      const fg = g.createLinearGradient(20, 64, 112, 64);
+      fg.addColorStop(0, 'rgba(120,235,255,0.45)'); fg.addColorStop(0.65, 'rgba(255,245,255,0.98)'); fg.addColorStop(1, 'rgba(255,205,150,0.95)');
+      g.fillStyle = fg;
+      g.beginPath(); g.moveTo(108, 64); g.quadraticCurveTo(72, 42, 42, 60); g.lineTo(18, 44); g.lineTo(28, 64); g.lineTo(18, 84); g.lineTo(42, 68); g.quadraticCurveTo(72, 86, 108, 64); g.fill();
+    });
+
+    const saturnRingTex = makeFxTex((g) => {
+      const cg = g.createRadialGradient(64, 64, 0, 64, 64, 24);
+      cg.addColorStop(0, 'rgba(255,255,245,1)'); cg.addColorStop(0.6, 'rgba(255,210,120,0.9)'); cg.addColorStop(1, 'rgba(255,160,80,0)');
+      g.fillStyle = cg; g.beginPath(); g.arc(64, 64, 24, 0, Math.PI * 2); g.fill();
+      g.save(); g.translate(64, 64); g.rotate(-0.42);
+      g.strokeStyle = 'rgba(220,185,255,0.92)'; g.lineWidth = 4.5;
+      g.beginPath(); g.ellipse(0, 0, 52, 15, 0, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = 'rgba(255,235,160,0.85)'; g.lineWidth = 2.0;
+      g.beginPath(); g.ellipse(0, 0, 42, 11, 0, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    });
+
+    const featherTex = makeFxTex((g) => {
+      const fg = g.createLinearGradient(64, 14, 64, 116);
+      fg.addColorStop(0, 'rgba(255,250,210,1)'); fg.addColorStop(0.55, 'rgba(255,155,55,0.95)'); fg.addColorStop(1, 'rgba(244,63,140,0.2)');
+      g.fillStyle = fg;
+      g.beginPath(); g.moveTo(64, 116); g.quadraticCurveTo(36, 62, 64, 12); g.quadraticCurveTo(92, 62, 64, 116); g.fill();
+      g.strokeStyle = 'rgba(255,255,245,0.95)'; g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(64, 112); g.lineTo(64, 18); g.stroke();
+    });
+
+    const snowflakeTex = makeFxTex((g) => {
+      g.strokeStyle = 'rgba(215,248,255,0.95)'; g.lineWidth = 2.5; g.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        g.save(); g.translate(64, 64); g.rotate((i * Math.PI) / 3);
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -48);
+        g.moveTo(0, -24); g.lineTo(-12, -36); g.moveTo(0, -24); g.lineTo(12, -36);
+        g.stroke(); g.restore();
+      }
+      const sg = g.createRadialGradient(64, 64, 0, 64, 64, 16);
+      sg.addColorStop(0, 'rgba(255,255,255,1)'); sg.addColorStop(1, 'rgba(120,230,255,0)');
+      g.fillStyle = sg; g.beginPath(); g.arc(64, 64, 16, 0, Math.PI * 2); g.fill();
+    });
+
+    const auroraTex = makeFxTex((g) => {
+      const ag = g.createLinearGradient(64, 122, 64, 6);
+      ag.addColorStop(0, 'rgba(16,185,129,0)'); ag.addColorStop(0.28, 'rgba(52,211,153,0.92)');
+      ag.addColorStop(0.65, 'rgba(56,189,248,0.75)'); ag.addColorStop(1, 'rgba(192,132,252,0)');
+      g.fillStyle = ag; g.fillRect(40, 6, 48, 116);
+    });
+
+    const SCENE_FX_MAX = 64;
+    const sceneFxPool = [];
+    for (let i = 0; i < SCENE_FX_MAX; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: petalTex, color: 0xffffff, blending: THREE.AdditiveBlending,
+        transparent: true, depthWrite: false, opacity: 0,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(0, 9999, 0);
+      scene.add(sp);
+      sceneFxPool.push({
+        sprite: sp, mat, kind: '', life: 0, maxLife: 2.0,
+        vx: 0, vy: 0, vz: 0, phase: i * 0.7, rotSpeed: 0, baseSX: 1, baseSY: 1,
+      });
+    }
+    let sceneFxCursor = 0;
+
+    function spawnSceneSprite(tex, colorHex, pt, opts = {}) {
+      const s = sceneFxPool[sceneFxCursor];
+      sceneFxCursor = (sceneFxCursor + 1) % SCENE_FX_MAX;
+      s.mat.map = tex;
+      s.mat.color.setHex(colorHex);
+      s.mat.rotation = opts.rot || 0;
+      s.mat.opacity = 1;
+      s.kind = opts.kind || 'petal';
+      s.maxLife = opts.life || 2.4;
+      s.life = s.maxLife;
+      s.vx = opts.vx || 0;
+      s.vy = opts.vy || 0;
+      s.vz = opts.vz || 0;
+      s.phase = opts.phase !== undefined ? opts.phase : Math.random() * Math.PI * 2;
+      s.rotSpeed = opts.rotSpeed || 0;
+      s.baseSX = opts.sx || 0.9;
+      s.baseSY = opts.sy || 0.9;
+      s.sprite.position.set(
+        pt.x + (opts.ox || 0),
+        pt.y + (opts.oy || 0),
+        pt.z + (opts.oz || 0)
+      );
+      s.sprite.scale.set(s.baseSX, s.baseSY, 1);
+    }
+
+    function stepSceneFx(dt, elapsedSec) {
+      for (let i = 0; i < SCENE_FX_MAX; i++) {
+        const s = sceneFxPool[i];
+        if (s.life <= 0) continue;
+        s.life -= dt;
+        if (s.life <= 0) {
+          s.mat.opacity = 0;
+          s.sprite.position.y = 9999;
+          continue;
+        }
+        const age = s.maxLife - s.life;
+        const p = age / s.maxLife;
+        const fade = Math.min(1, age / 0.16) * Math.pow(Math.max(0, 1 - Math.max(0, p - 0.35) / 0.65), 1.3);
+        s.mat.opacity = fade * 0.94;
+        s.mat.rotation += s.rotSpeed * dt;
+
+        s.sprite.position.x += s.vx * dt;
+        s.sprite.position.y += s.vy * dt;
+        s.sprite.position.z += s.vz * dt;
+
+        if (s.kind === 'butterfly') {
+          const flap = 0.28 + 0.72 * Math.abs(Math.sin(elapsedSec * 15.0 + s.phase));
+          s.sprite.scale.set(s.baseSX * flap, s.baseSY, 1);
+          s.sprite.position.x += Math.sin(elapsedSec * 3.5 + s.phase) * 0.65 * dt;
+          s.sprite.position.y += Math.cos(elapsedSec * 4.2 + s.phase) * 0.35 * dt;
+        } else if (s.kind === 'bubble') {
+          s.sprite.position.x += Math.sin(elapsedSec * 4.5 + s.phase) * 0.45 * dt;
+          const pulse = 1.0 + 0.12 * Math.sin(elapsedSec * 6.0 + s.phase);
+          s.sprite.scale.set(s.baseSX * pulse, s.baseSY * pulse, 1);
+        } else if (s.kind === 'fish') {
+          const spin = age * 2.4 + s.phase;
+          s.sprite.position.x += Math.cos(spin) * 1.45 * dt;
+          s.sprite.position.z += Math.sin(spin) * 1.45 * dt;
+        } else if (s.kind === 'saturn') {
+          const grow = 0.45 + p * 1.85;
+          s.sprite.scale.set(s.baseSX * grow, s.baseSY * grow, 1);
+        } else if (s.kind === 'feather') {
+          s.sprite.position.x += Math.sin(elapsedSec * 3.2 + s.phase) * 0.55 * dt;
+          if (Math.random() < 0.30) {
+            spawnSpark(s.sprite.position.x, s.sprite.position.y, s.sprite.position.z,
+              (Math.random() - 0.5) * 0.5, -0.35, (Math.random() - 0.5) * 0.5, 1.0, 0.72, 0.28, 0.45);
+          }
+        } else if (s.kind === 'aurora') {
+          const stretch = 1.0 + p * 3.2;
+          s.sprite.scale.set(s.baseSX * (1.0 + p * 0.5), s.baseSY * stretch, 1);
+          s.sprite.position.x += Math.sin(elapsedSec * 2.2 + s.phase) * 0.4 * dt;
+        } else if (s.kind === 'snow') {
+          s.sprite.position.x += Math.sin(elapsedSec * 2.0 + s.phase) * 0.35 * dt;
+        } else if (s.kind === 'seed') {
+          s.sprite.position.x += (0.55 + Math.sin(elapsedSec * 2.8 + s.phase) * 0.4) * dt;
+        }
+      }
+    }
+
+    function triggerChapterTapEffect(chIdx, pt) {
+      if (chIdx === 0) {
+        swipeBlow = Math.max(swipeBlow, 0.85);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+          spawnSceneSprite(dandelionTex, i % 2 === 0 ? 0xfff8dc : 0xbaf2ff, pt, {
+            kind: 'seed', life: 2.9, sx: 0.78, sy: 0.96,
+            vx: Math.cos(a) * 0.9 + 0.5, vy: 0.9 + Math.random() * 0.9, vz: Math.sin(a) * 0.7,
+            rotSpeed: (Math.random() - 0.5) * 0.8,
+          });
+        }
+        spawnBurstSparks(pt, isMobile ? 16 : 22, false);
+      } else if (chIdx === 1) {
+        const bCols = [0xf472b6, 0xfef08a, 0xc084fc, 0x67e8f9];
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2 + Math.random() * 0.5;
+          spawnSceneSprite(butterflyTex, bCols[i % bCols.length], pt, {
+            kind: 'butterfly', life: 2.8, sx: 0.92, sy: 0.78,
+            vx: Math.cos(a) * 1.35, vy: 0.85 + Math.random() * 0.75, vz: Math.sin(a) * 1.15,
+            rot: (Math.random() - 0.5) * 0.4,
+          });
+        }
+        spawnBurstSparks(pt, 16, false);
+      } else if (chIdx === 2) {
+        for (let i = 0; i < 7; i++) {
+          spawnSceneSprite(bubbleTex, i % 2 === 0 ? 0x67e8f9 : 0xe9d5ff, pt, {
+            kind: 'bubble', life: 2.7, sx: 0.48 + Math.random() * 0.48, sy: 0.48 + Math.random() * 0.48,
+            ox: (Math.random() - 0.5) * 0.9, oy: (Math.random() - 0.5) * 0.4, oz: (Math.random() - 0.5) * 0.6,
+            vx: (Math.random() - 0.5) * 0.4, vy: 1.05 + Math.random() * 0.85, vz: (Math.random() - 0.5) * 0.4,
+          });
+        }
+      } else if (chIdx === 3) {
+        spawnLakeRipple(pt.x, pt.z);
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+          spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfda4af : 0xfde047, pt, {
+            kind: 'petal', life: 2.6, sx: 0.62, sy: 0.62,
+            vx: Math.cos(a) * 1.15, vy: 0.45 + Math.random() * 0.45, vz: Math.sin(a) * 1.15,
+            rotSpeed: (Math.random() - 0.5) * 2.2,
+          });
+        }
+      } else if (chIdx === 4) {
+        for (let i = 0; i < 5; i++) {
+          spawnSceneSprite(fishTex, i % 2 === 0 ? 0xfb7185 : 0x38bdf8, pt, {
+            kind: 'fish', life: 2.7, sx: 0.85, sy: 0.55, phase: (i / 5) * Math.PI * 2,
+            vx: (Math.random() - 0.5) * 0.6, vy: 0.55 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.6,
+          });
+        }
+        for (let k = 0; k < 20; k++) {
+          spawnSpark(pt.x + (Math.random() - 0.5) * 0.35, pt.y, pt.z + (Math.random() - 0.5) * 0.35,
+            (Math.random() - 0.5) * 1.2, 2.2 + Math.random() * 2.6, (Math.random() - 0.5) * 1.2,
+            0.45, 0.92, 1.0, 0.95);
+        }
+      } else if (chIdx === 5) {
+        spawnSceneSprite(saturnRingTex, 0xffffff, pt, {
+          kind: 'saturn', life: 2.0, sx: 1.15, sy: 1.15, rot: -0.35, rotSpeed: 1.5,
+        });
+        spawnBurstSparks(pt, 24, true);
+      } else if (chIdx === 6) {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+          spawnSceneSprite(featherTex, i % 2 === 0 ? 0xfbbf24 : 0xfb7185, pt, {
+            kind: 'feather', life: 2.5, sx: 0.68, sy: 1.05,
+            vx: Math.cos(a) * 1.25, vy: 1.05 + Math.random() * 0.9, vz: Math.sin(a) * 0.9,
+            rotSpeed: (Math.random() - 0.5) * 2.6,
+          });
+        }
+        spawnBurstSparks(pt, 20, false);
+      } else if (chIdx === 7) {
+        spawnLakeRipple(pt.x, pt.z);
+        spawnSceneSprite(auroraTex, 0x6ee7b7, pt, {
+          kind: 'aurora', life: 2.6, sx: 1.45, sy: 1.35, oy: 0.6, vy: 0.75,
+        });
+        for (let i = 0; i < 7; i++) {
+          spawnSceneSprite(snowflakeTex, 0xe0f2fe, pt, {
+            kind: 'snow', life: 3.1, sx: 0.55 + Math.random() * 0.25, sy: 0.55 + Math.random() * 0.25,
+            ox: (Math.random() - 0.5) * 2.6, oy: 1.2 + Math.random() * 1.2, oz: (Math.random() - 0.5) * 1.2,
+            vy: -0.65 - Math.random() * 0.4, rotSpeed: (Math.random() - 0.5) * 1.8,
+          });
+        }
+      } else {
+        spawnUserLantern(pt);
+        for (let i = 0; i < 6; i++) {
+          spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfef08a : 0xfbcfe8, pt, {
+            kind: 'petal', life: 2.8, sx: 0.52, sy: 0.52,
+            ox: (Math.random() - 0.5) * 1.5, oy: (Math.random() - 0.5) * 0.7, oz: (Math.random() - 0.5) * 0.9,
+            vx: (Math.random() - 0.5) * 0.8, vy: -0.35 - Math.random() * 0.35, vz: (Math.random() - 0.5) * 0.8,
+            rotSpeed: (Math.random() - 0.5) * 2.4,
+          });
+        }
       }
     }
 
@@ -2659,6 +2989,7 @@
     let simTime = 0;
     let manualWhaleBoost = 0;
     let manualPhoenixBoost = 0;
+    let comboEnergy = 0;
 
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
@@ -2830,6 +3161,63 @@
           o.start(st);
           o.stop(st + (isChord ? 1.5 : 1.0));
         });
+      } catch (_) {}
+    }
+
+    function playToneVoice(ac, dry, wet, f0, f1, type, st, dur, peak) {
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, st);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, st + dur * 0.85);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(peak, st + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      const dSend = ac.createGain(); dSend.gain.setValueAtTime(0.35, st);
+      const wSend = ac.createGain(); wSend.gain.setValueAtTime(0.85, st);
+      o.connect(g);
+      g.connect(dSend); dSend.connect(dry);
+      g.connect(wSend); wSend.connect(wet);
+      o.start(st);
+      o.stop(st + dur + 0.05);
+    }
+
+    function playChapterTapSfx(chIdx, nx = 0.5, ny = 0.5) {
+      if (chIdx === 8) { playTouchNote(nx, ny, false); return; }
+      try {
+        const nowMs = performance.now();
+        if (nowMs - lastTouchNoteMs < 105) return;
+        lastTouchNoteMs = nowMs;
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, dry, wet } = bus;
+        const t = ac.currentTime + 0.01;
+        if (chIdx === 0) {
+          playToneVoice(ac, dry, wet, 880.0, 880.0, 'sine', t, 0.85, 0.065);
+          playToneVoice(ac, dry, wet, 1318.51, 1318.51, 'sine', t + 0.06, 0.95, 0.055);
+        } else if (chIdx === 1) {
+          playToneVoice(ac, dry, wet, 1046.5, 1046.5, 'triangle', t, 0.75, 0.06);
+          playToneVoice(ac, dry, wet, 1567.98, 1567.98, 'sine', t + 0.05, 0.95, 0.055);
+        } else if (chIdx === 2) {
+          playToneVoice(ac, dry, wet, 300.0, 680.0, 'sine', t, 0.45, 0.08);
+        } else if (chIdx === 3) {
+          playToneVoice(ac, dry, wet, 587.33, 587.33, 'triangle', t, 1.05, 0.072);
+          playToneVoice(ac, dry, wet, 880.0, 880.0, 'sine', t + 0.055, 1.15, 0.06);
+        } else if (chIdx === 4) {
+          playToneVoice(ac, dry, wet, 392.0, 392.0, 'sine', t, 1.25, 0.085);
+          playToneVoice(ac, dry, wet, 587.33, 587.33, 'triangle', t + 0.06, 1.2, 0.055);
+        } else if (chIdx === 5) {
+          playToneVoice(ac, dry, wet, 659.25, 659.25, 'sine', t, 1.2, 0.065);
+          playToneVoice(ac, dry, wet, 991.0, 987.77, 'sine', t + 0.04, 1.3, 0.06);
+        } else if (chIdx === 6) {
+          playToneVoice(ac, dry, wet, 587.33, 587.33, 'triangle', t, 1.05, 0.07);
+          playToneVoice(ac, dry, wet, 880.0, 880.0, 'sine', t + 0.04, 1.15, 0.06);
+          playToneVoice(ac, dry, wet, 1174.66, 1174.66, 'sine', t + 0.08, 1.2, 0.05);
+        } else {
+          playToneVoice(ac, dry, wet, 1318.51, 1318.51, 'sine', t, 1.15, 0.055);
+          playToneVoice(ac, dry, wet, 987.77, 987.77, 'sine', t + 0.05, 1.15, 0.05);
+          playToneVoice(ac, dry, wet, 1479.98, 1479.98, 'sine', t + 0.1, 1.25, 0.045);
+        }
       } catch (_) {}
     }
 
@@ -3241,6 +3629,7 @@
         dragYaw -= (dx / Math.max(300, w)) * 1.35;
         dragPitch = Math.max(-0.55, Math.min(0.65, dragPitch - (dy / Math.max(300, h)) * 0.95));
         pointerStrength = 1.0;
+        comboEnergy = Math.min(1, comboEnergy + 0.035);
         spawnTrailSparks(hitPoint, isMobile ? 2 : 3);
         if (ribbonStrokeActive && hit) {
           if (!lastRibbonPt) {
@@ -3294,6 +3683,7 @@
         pUniforms.uRippleOrigin.value.copy(hitPoint);
         rippleRadius = 0.05;
         rippleAmp = 1.15 + holdCharge * 1.25;
+        comboEnergy = Math.min(1, comboEnergy + 0.38);
         spawnBurstSparks(hitPoint, isMobile ? 36 : 52, true);
         triggerHaptic([20, 20, 45]);
         playTouchNote(nx, ny, true);
@@ -3302,24 +3692,23 @@
       }
 
       if (downTotalMove < 22 && nowMs - downTimeMs < 380) {
-        if (checkWishStarHit(clientX, clientY, nowMs * 0.001)) return;
+        if (checkWishStarHit(clientX, clientY, nowMs * 0.001)) {
+          comboEnergy = Math.min(1, comboEnergy + 0.55);
+          return;
+        }
 
+        comboEnergy = Math.min(1, comboEnergy + 0.26);
         pUniforms.uRippleOrigin.value.copy(hitPoint);
         rippleRadius = 0.05;
         rippleAmp = 0.90;
-        spawnBurstSparks(hitPoint, isMobile ? 14 : 18, false);
         triggerHaptic(12);
-
-        if (activeChIdx === 3 || activeChIdx === 7) {
-          spawnLakeRipple(hitPoint.x, hitPoint.z);
-        } else if (activeChIdx === 8) {
-          spawnUserLantern(hitPoint);
-        }
+        triggerChapterTapEffect(activeChIdx, hitPoint);
 
         const isDoubleTap = (nowMs - lastTapMs < 320) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 50);
         if (isDoubleTap) {
           lastTapMs = 0;
           rippleAmp = 1.25;
+          comboEnergy = Math.min(1, comboEnergy + 0.42);
           if (activeChIdx === 0) {
             swipeBlow = 1.0;
             spawnBurstSparks(hitPoint, 28, true);
@@ -3337,7 +3726,7 @@
             playTouchNote(nx, ny, true);
           }
         } else {
-          playTouchNote(nx, ny, false);
+          playChapterTapSfx(activeChIdx, nx, ny);
           lastTapMs = nowMs;
           lastTapX = clientX;
           lastTapY = clientY;
@@ -3507,16 +3896,34 @@
     ];
 
     const CHAPTER_TINTS = [
-      { a: new THREE.Color(0x040c18), b: new THREE.Color(0x0e263b), c: new THREE.Color(0x1c1e4a), mw: 0.28 }, // 0 Dandelion
-      { a: new THREE.Color(0x10071f), b: new THREE.Color(0x2c103b), c: new THREE.Color(0x3f1838), mw: 0.22 }, // 1 Butterfly
-      { a: new THREE.Color(0x030e24), b: new THREE.Color(0x0c2444), c: new THREE.Color(0x261448), mw: 0.25 }, // 2 Jellyfish
-      { a: new THREE.Color(0x050e1c), b: new THREE.Color(0x1e1136), c: new THREE.Color(0x0c2a36), mw: 0.22 }, // 3 Lotus + Koi
-      { a: new THREE.Color(0x050a20), b: new THREE.Color(0x2b153c), c: new THREE.Color(0x52233d), mw: 0.30 }, // 4 Whale Sunset
-      { a: new THREE.Color(0x040314), b: new THREE.Color(0x1e0f42), c: new THREE.Color(0x0c2c47), mw: 0.65 }, // 5 Galaxy
-      { a: new THREE.Color(0x1a0812), b: new THREE.Color(0x3d1410), c: new THREE.Color(0x542212), mw: 0.35 }, // 6 Imperial Phoenix
-      { a: new THREE.Color(0x03111c), b: new THREE.Color(0x0a2e38), c: new THREE.Color(0x26164a), mw: 0.85 }, // 7 Crystal Stag & Aurora
-      { a: new THREE.Color(0x05081a), b: new THREE.Color(0x15143a), c: new THREE.Color(0x2d1832), mw: 0.92 }, // 8 Tree of Light & Lanterns
+      { a: new THREE.Color(0x040c18), b: new THREE.Color(0x0e263b), c: new THREE.Color(0x1c1e4a), mw: 0.28, aura: new THREE.Color(0x38bdf8), water: 0.0 },
+      { a: new THREE.Color(0x10071f), b: new THREE.Color(0x2c103b), c: new THREE.Color(0x3f1838), mw: 0.22, aura: new THREE.Color(0xf472b6), water: 0.0 },
+      { a: new THREE.Color(0x030e24), b: new THREE.Color(0x0c2444), c: new THREE.Color(0x261448), mw: 0.25, aura: new THREE.Color(0x22d3ee), water: 0.35 },
+      { a: new THREE.Color(0x050e1c), b: new THREE.Color(0x1e1136), c: new THREE.Color(0x0c2a36), mw: 0.22, aura: new THREE.Color(0xfb7185), water: 1.0 },
+      { a: new THREE.Color(0x050a20), b: new THREE.Color(0x2b153c), c: new THREE.Color(0x52233d), mw: 0.30, aura: new THREE.Color(0xf59e0b), water: 1.0 },
+      { a: new THREE.Color(0x040314), b: new THREE.Color(0x1e0f42), c: new THREE.Color(0x0c2c47), mw: 0.65, aura: new THREE.Color(0xa855f7), water: 0.0 },
+      { a: new THREE.Color(0x1a0812), b: new THREE.Color(0x3d1410), c: new THREE.Color(0x542212), mw: 0.35, aura: new THREE.Color(0xf97316), water: 0.0 },
+      { a: new THREE.Color(0x03111c), b: new THREE.Color(0x0a2e38), c: new THREE.Color(0x26164a), mw: 0.85, aura: new THREE.Color(0x10b981), water: 1.0 },
+      { a: new THREE.Color(0x05081a), b: new THREE.Color(0x15143a), c: new THREE.Color(0x2d1832), mw: 0.92, aura: new THREE.Color(0xfbbf24), water: 1.0 },
     ];
+
+    const ENERGY_KEYS = [
+      [0, 0.24], [18, 0.30], [34, 0.28], [44, 0.36], [58, 0.84],
+      [69.5, 0.92], [77, 0.88], [82, 0.22], [85.6, 1.00], [98, 0.72],
+      [108.2, 0.98], [116, 0.65], [124.2, 1.00], [136, 0.50], [146, 0.20], [151.9, 0.16],
+    ];
+    function getMusicEnergy(songT) {
+      let base = 0.26;
+      for (let i = 0; i < ENERGY_KEYS.length - 1; i++) {
+        const [t0, e0] = ENERGY_KEYS[i], [t1, e1] = ENERGY_KEYS[i + 1];
+        if (songT >= t0 && songT <= t1) {
+          const u = (songT - t0) / Math.max(0.01, t1 - t0);
+          base = THREE.MathUtils.lerp(e0, e1, u * u * (3 - 2 * u));
+          break;
+        }
+      }
+      return Math.min(1.0, base * (0.86 + 0.14 * Math.sin(songT * 6.4)));
+    }
 
     // Smooth camera posture keyframes aligned per chapter (yaw integrates continuously so zero jumps!)
     const CAM_POSES = [
@@ -3544,7 +3951,7 @@
       if (aspect < 1.0) {
         dist *= Math.min(1.52, 1.05 / Math.max(0.58, aspect));
       } else if (vh < 500 && aspect >= 1.3) {
-        dist += (chIdx === 6 ? 1.35 : 0.85);
+        dist += (chIdx === 6 ? 1.65 : 0.85);
         lookY -= 0.08;
       }
 
@@ -3727,12 +4134,32 @@
         skyUniforms.uTintA.value.lerpColors(tintA.a, tintB.a, morphT);
         skyUniforms.uTintB.value.lerpColors(tintA.b, tintB.b, morphT);
         skyUniforms.uTintC.value.lerpColors(tintA.c, tintB.c, morphT);
+        skyUniforms.uAuraCol.value.lerpColors(tintA.aura, tintB.aura, morphT);
         skyUniforms.uMilkyWay.value = THREE.MathUtils.lerp(tintA.mw, tintB.mw, morphT);
+        skyUniforms.uWaterGlow.value = THREE.MathUtils.lerp(tintA.water, tintB.water, morphT);
       } else {
         skyUniforms.uTintA.value.lerp(tintA.a, Math.min(1, dt * 3));
         skyUniforms.uTintB.value.lerp(tintA.b, Math.min(1, dt * 3));
         skyUniforms.uTintC.value.lerp(tintA.c, Math.min(1, dt * 3));
+        skyUniforms.uAuraCol.value.lerp(tintA.aura, Math.min(1, dt * 3));
         skyUniforms.uMilkyWay.value += (tintA.mw - skyUniforms.uMilkyWay.value) * Math.min(1, dt * 2.5);
+        skyUniforms.uWaterGlow.value += (tintA.water - skyUniforms.uWaterGlow.value) * Math.min(1, dt * 2.5);
+      }
+
+      comboEnergy = Math.max(0, comboEnergy - dt * 0.16);
+      const musicEnergy = started ? getMusicEnergy(songT) : 0.25;
+      pUniforms.uMusicEnergy.value = musicEnergy;
+      pUniforms.uComboGlow.value = comboEnergy;
+      skyUniforms.uMusicEnergy.value = musicEnergy;
+      skyUniforms.uComboGlow.value = comboEnergy;
+
+      if (started && comboEnergy > 0.42 && Math.random() < comboEnergy * 0.45) {
+        const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
+        const gx = (Math.random() - 0.5) * 11.0, gz = (Math.random() - 0.5) * 4.0;
+        const c = FX_PALETTE[(fxCursor) % FX_PALETTE.length];
+        spawnSpark(rightX * gx - Math.sin(camYaw) * gz, 3.2 + Math.random() * 2.2, rightZ * gx - Math.cos(camYaw) * gz,
+          (Math.random() - 0.5) * 0.4, -0.75 - Math.random() * 0.5, (Math.random() - 0.5) * 0.4,
+          c[0], c[1], c[2], 1.35);
       }
 
       // Climax Bloom, Shader Radiance, Creature SFX & Camera Impact Pulses across all musical peaks
@@ -3751,7 +4178,7 @@
       ) : 0;
       pUniforms.uClimaxPulse.value = climaxPulse;
 
-      bloomPass.strength = 0.52 + splashImpact * 0.24 + supernovaFlash * 0.32 + climaxPulse * 0.24;
+      bloomPass.strength = Math.min(0.92, 0.48 + splashImpact * 0.18 + supernovaFlash * 0.22 + climaxPulse * 0.14 + musicEnergy * 0.06 + comboEnergy * 0.12);
       skyUniforms.uTime.value = simTime;
 
       if (started) {
@@ -3790,10 +4217,12 @@
         Math.cos(camYaw) * Math.cos(camPitch) * dynDist
       );
       camera.lookAt(0, camLookY, 0);
+      camera.getWorldDirection(skyUniforms.uCamDir.value);
 
       updateMeteor(started ? songT : -1, elapsed, camYaw);
       stepSparks(dt);
       stepUserLanterns(dt, elapsed);
+      stepSceneFx(dt, elapsed);
       stepLakeRipples(dt);
       stepRibbon(dt);
       stepWishAndShower(dt, elapsed, camYaw, camLookY);
