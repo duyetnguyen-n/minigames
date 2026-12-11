@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb23';
+      const APP_VER = '20261211-cb24';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -782,7 +782,7 @@
     </div>
     <audio id="bgm" src="assets/bgm.m4a" playsinline preload="auto"></audio>
     <audio id="bgm-rose" src="assets/bgm-rose.m4a" playsinline preload="metadata"></audio>
-    <audio id="bgm-reject" src="assets/bgm-reject.m4a" playsinline preload="metadata"></audio>
+    <audio id="bgm-reject" src="assets/bgm-reject.m4a?v=cb24" playsinline preload="metadata"></audio>
 
     <div id="gate">
       <h1 class="gate-title">Ngân Hà Bồ Công Anh</h1>
@@ -874,7 +874,7 @@
     let heartCueCrack2Done = false;
     let roseAmbientAcc = 0;
     let activeShapeIdx = 0;
-    const HEART_REJECT_DUR = 41.2;
+    const HEART_REJECT_DUR = 41.8;
 
     function getViewportSize() {
       const rect = world.getBoundingClientRect();
@@ -10666,6 +10666,9 @@
     bgmRose.addEventListener('ended', () => {
       if (expMode === 'rose_accept') enterPrologue(true);
     });
+    bgmReject.addEventListener('ended', () => {
+      if (expMode === 'heart_reject') enterPrologue(false);
+    });
     bgm.addEventListener('play', () => {
       if (expMode !== 'main' && !bgm.muted) {
         try { bgm.pause(); bgm.currentTime = 0; } catch (_) {}
@@ -11750,8 +11753,8 @@
             rippleRadius = 0.1;
             rippleAmp = 2.1;
           }
-        } else if (rT < 38.6) {
-          // Act 3B (36.8 -> 38.6s): Full-screen even stardust shimmer swells into a blinding white-gold flash
+        } else if (rT < 39.1) {
+          // Act 3B (36.8 -> 39.1s): Full-screen even stardust shimmer breathes across 38s swell -> blinding white-gold flash
           shFrom = 12; shTo = 12; morphT = 0;
           pUniforms.uFlowerMoment.value = 1.0;
           pUniforms.uRejectDrop.value = 1.0;
@@ -11760,9 +11763,9 @@
           pUniforms.uHeartBeat.value = 0.0;
           pUniforms.uHeartCrack.value = 1.0;
           pUniforms.uHeartExplode.value = 1.0;
-          rejectFlash = Math.pow(THREE.MathUtils.smoothstep(rT, 37.45, 38.6), 1.35);
+          rejectFlash = Math.pow(THREE.MathUtils.smoothstep(rT, 37.9, 39.1), 1.35);
         } else {
-          // Act 3C (38.6 -> 41.2s): Blinding flash swaps cleanly to Dandelion in the quiet Climax 1 valley + audio fade-out
+          // Act 3C (39.1 -> 41.8s): Peak white-out swaps cleanly to Dandelion synced with the baked-in 40.2->41.95s audio fade-out
           shFrom = 0; shTo = 0; morphT = 0;
           pUniforms.uFlowerMoment.value = 1.0;
           pUniforms.uRejectDrop.value = 1.0;
@@ -11771,9 +11774,9 @@
           pUniforms.uHeartBeat.value = 0.0;
           pUniforms.uHeartCrack.value = 0.0;
           pUniforms.uHeartExplode.value = 0.0;
-          rejectFlash = (rT < 38.95) ? 1.0 : (1.0 - THREE.MathUtils.smoothstep(rT, 38.95, 41.05));
-          if (!isIOS && !isStaticTestSnapshot && rT >= 38.8) {
-            const fadeU = THREE.MathUtils.clamp((HEART_REJECT_DUR - rT) / (HEART_REJECT_DUR - 38.8), 0, 1);
+          rejectFlash = (rT < 39.45) ? 1.0 : (1.0 - THREE.MathUtils.smoothstep(rT, 39.45, 41.65));
+          if (!isIOS && !isStaticTestSnapshot && rT >= 40.4) {
+            const fadeU = THREE.MathUtils.clamp((HEART_REJECT_DUR - rT) / (HEART_REJECT_DUR - 40.4), 0, 1);
             try { bgmReject.volume = 0.88 * fadeU; } catch (_) {}
           }
         }
@@ -11781,7 +11784,7 @@
         activeShapeIdx = (shFrom === 0) ? 0 : (shFrom === 9 && morphT < 0.5 ? 9 : 12);
         ensureShapePair(shFrom, shTo);
         const rejectAudioNow = (bgmReject && !bgmReject.paused && Number.isFinite(bgmReject.currentTime)) ? bgmReject.currentTime : 0;
-        if (!isStaticTestSnapshot && (rT >= HEART_REJECT_DUR || rejectAudioNow >= HEART_REJECT_DUR)) {
+        if (!isStaticTestSnapshot && (rT >= HEART_REJECT_DUR || bgmReject.ended || rejectAudioNow >= HEART_REJECT_DUR)) {
           enterPrologue(false);
           return;
         }
