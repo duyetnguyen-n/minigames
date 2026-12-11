@@ -780,6 +780,7 @@
     let expMode = 'prologue'; // 'prologue' | 'main' | 'choice' | 'rose_accept' | 'heart_reject'
     let roseModeUnlocked = false;
     let roseAcceptElapsed = 0;
+    let roseAcceptStartPerfMs = 0;
     let roseBlowReady = false;
     let roseTouchBurstDone = false;
     let roseLanternAcc = 0;
@@ -10471,6 +10472,7 @@
       started = true;
       prologueActive = false;
       roseAcceptElapsed = 0;
+      roseAcceptStartPerfMs = performance.now();
       roseBlowReady = false;
       roseTouchBurstDone = false;
       roseLanternAcc = 0;
@@ -11493,14 +11495,18 @@
         activeShapeIdx = shTo;
         ensureShapePair(shFrom, shTo);
 
-        const roseDur = (bgmRose && Number.isFinite(bgmRose.duration) && bgmRose.duration > 20) ? bgmRose.duration : 116.37;
-        const roseCur = (bgmRose && !bgmRose.paused && bgmRose.currentTime > 0.5) ? bgmRose.currentTime : aT;
+        // bgm-rose.m4a musically fades out at ~108.8-109.2s (109.2..116.37s is a 7.2s dead silence tail)
+        const ROSE_MUSIC_END = 108.8;
+        const roseDur = Math.min(ROSE_MUSIC_END, (bgmRose && Number.isFinite(bgmRose.duration) && bgmRose.duration > 20) ? bgmRose.duration : ROSE_MUSIC_END);
+        const wallElapsed = roseAcceptStartPerfMs > 0 ? (performance.now() - roseAcceptStartPerfMs) / 1000 : aT;
+        const audioCur = (bgmRose && Number.isFinite(bgmRose.currentTime) && bgmRose.currentTime > 0.5) ? bgmRose.currentTime : 0;
+        const roseCur = Math.max(audioCur, aT, wallElapsed);
         const roseRemain = roseDur - roseCur;
-        if (!isIOS && !isStaticTestSnapshot && aT >= 52.0 && roseRemain <= 3.5) {
-          const fadeU = THREE.MathUtils.clamp((roseRemain - 0.35) / 3.15, 0, 1);
+        if (!isIOS && !isStaticTestSnapshot && roseCur >= 50.0 && roseRemain <= 3.0) {
+          const fadeU = THREE.MathUtils.clamp((roseRemain - 0.25) / 2.75, 0, 1);
           try { bgmRose.volume = 0.88 * fadeU; } catch (_) {}
         }
-        if (!isStaticTestSnapshot && aT >= 52.0 && (bgmRose.ended || roseRemain <= 0.45)) {
+        if (!isStaticTestSnapshot && roseCur >= 50.0 && (bgmRose.ended || roseRemain <= 0.15)) {
           enterPrologue(true);
           return;
         }
