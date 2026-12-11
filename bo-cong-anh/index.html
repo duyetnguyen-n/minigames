@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb7';
+      const APP_VER = '20261211-cb8';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -1609,45 +1609,189 @@
       return sh;
     }
 
-    // SHAPE 5: 6-Arm Nebula Galaxy + Foreground Saturn + Dual Astrolabe Rings (48,000 pts)
+    // SHAPE 5: Full 8-Planet Solar System + Milky Way Spiral + Sparkling 4-Point Starfield (48,000 pts)
     function buildGalaxyShape() {
       const sh = createEmptyShape();
       const rnd = makeSeededRand(4444);
-      const eul = new THREE.Euler(0.56, 0.12, -0.22), tmp = new THREE.Vector3();
+      const tmp = new THREE.Vector3();
       let idx = 0;
 
-      for (let k = 0; k < 27000 && idx < PARTICLE_COUNT; k++, idx++) {
-        const arm = k % 6, dist = Math.pow(rnd(), 1.32) * 7.4, spin = dist * 0.92, knot = Math.sin(dist * 3.0 + arm) * 0.12;
-        const ang = (arm / 6) * Math.PI * 2 + spin + knot + (rnd() - 0.5) * (0.38 + 0.11 * dist);
-        tmp.set(Math.cos(ang) * dist, (rnd() - 0.5) * (0.92 * Math.exp(-dist * 0.36) + 0.16), Math.sin(ang) * dist).applyEuler(eul);
-
-        const coreT = Math.max(0, 1 - dist / 4.2), isMagenta = arm % 2 === 1 && dist > 2.0 && rnd() < 0.52, isCyan = arm % 3 === 0 && dist > 1.8 && !isMagenta;
-        const rCol = isMagenta ? 1.0 : (isCyan ? THREE.MathUtils.lerp(0.24, 0.98, coreT) : Math.min(1, THREE.MathUtils.lerp(0.42, 1.0, coreT) + (arm % 2 === 0 ? 0.25 : 0)));
-        const gCol = isMagenta ? 0.38 : (isCyan ? THREE.MathUtils.lerp(0.84, 0.92, coreT) : THREE.MathUtils.lerp(0.42, 0.86, coreT));
-        const bCol = isMagenta ? 0.88 : (isCyan ? 1.0 : THREE.MathUtils.lerp(1.0, 0.42, coreT));
-        setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, dist, ang);
+      // 1. Radiant Blazing Golden Sun at Center (5,200 pts; meta.x = 0.0)
+      for (let k = 0; k < 3800 && idx < PARTICLE_COUNT; k++, idx++) {
+        const u = rnd() * 2 - 1, phi = rnd() * Math.PI * 2;
+        const r = 1.05 * Math.cbrt(0.42 + 0.58 * rnd());
+        const sr = Math.sqrt(1 - u * u);
+        const flare = 0.5 + 0.5 * Math.sin(phi * 5.0 + u * 6.0);
+        const core = r < 0.72;
+        setP(
+          sh, idx,
+          r * sr * Math.cos(phi), r * u, r * sr * Math.sin(phi),
+          1.0,
+          core ? 0.96 : THREE.MathUtils.lerp(0.68, 0.88, flare),
+          core ? 0.78 : THREE.MathUtils.lerp(0.18, 0.42, flare),
+          0.0, phi
+        );
+      }
+      for (let k = 0; k < 1400 && idx < PARTICLE_COUNT; k++, idx++) {
+        const loop = k % 10;
+        const baseA = (loop / 10) * Math.PI * 2;
+        const t = (k / 10 % 140) / 140;
+        const arcR = 1.04 + Math.sin(t * Math.PI) * (0.24 + (loop % 3) * 0.08);
+        const th = baseA + (t - 0.5) * 0.42;
+        const lat = ((loop % 5) - 2) * 0.28 + (rnd() - 0.5) * 0.08;
+        setP(
+          sh, idx,
+          arcR * Math.cos(lat) * Math.cos(th),
+          arcR * Math.sin(lat),
+          arcR * Math.cos(lat) * Math.sin(th),
+          1.0, 0.82, 0.34, 0.0, th
+        );
       }
 
-      const sx = 4.3, sy = -0.85, sz = 2.7, sEul = new THREE.Euler(0.42, 0.25, -0.35);
-      for (let k = 0; k < 4000 && idx < PARTICLE_COUNT; k++, idx++) {
-        const u = rnd() * 2 - 1, phi = rnd() * Math.PI * 2, r = 0.85 * Math.cbrt(0.65 + 0.35 * rnd()), sr = Math.sqrt(1 - u * u);
-        tmp.set(r * sr * Math.cos(phi), r * u, r * sr * Math.sin(phi)).applyEuler(sEul);
-        const band = 0.5 + 0.5 * Math.sin(u * 12.0);
-        setP(sh, idx, sx + tmp.x, sy + tmp.y, sz + tmp.z, 1.0, 0.78 + band * 0.16, 0.45 + band * 0.25, 1.6, phi);
-      }
-      for (let k = 0; k < 8200 && idx < PARTICLE_COUNT; k++, idx++) {
-        const ang = rnd() * Math.PI * 2, inner = k < 4100, rad = inner ? (1.22 + rnd() * 0.44) : (1.78 + rnd() * 0.44);
-        tmp.set(Math.cos(ang) * rad, (rnd() - 0.5) * 0.04, Math.sin(ang) * rad).applyEuler(sEul);
-        setP(sh, idx, sx + tmp.x, sy + tmp.y, sz + tmp.z, inner ? 0.98 : 0.78, inner ? 0.90 : 0.92, inner ? 0.65 : 1.0, 1.6, ang);
+      // 2. 8 Planets + Earth's Moon + Asteroid Belt + 8 Crisp Orbital Rings (16,800 pts)
+      const planets = [
+        { name: 'mercury', orbitR: 1.75, theta:  0.42, rad: 0.16, pts:  420, cA: [0.76, 0.78, 0.84], cB: [0.54, 0.56, 0.62] },
+        { name: 'venus',   orbitR: 2.30, theta:  2.15, rad: 0.25, pts:  680, cA: [1.00, 0.88, 0.58], cB: [0.92, 0.66, 0.30] },
+        { name: 'earth',   orbitR: 3.05, theta: -0.95, rad: 0.31, pts: 1250, cA: [0.18, 0.62, 1.00], cB: [0.22, 0.86, 0.54] },
+        { name: 'mars',    orbitR: 3.78, theta:  1.28, rad: 0.23, pts:  720, cA: [0.98, 0.38, 0.22], cB: [0.76, 0.22, 0.14] },
+        { name: 'jupiter', orbitR: 5.20, theta: -2.35, rad: 0.58, pts: 2600, cA: [0.98, 0.84, 0.64], cB: [0.84, 0.46, 0.26] },
+        { name: 'saturn',  orbitR: 6.65, theta:  0.58, rad: 0.48, pts: 4660, cA: [1.00, 0.84, 0.52], cB: [0.76, 0.90, 1.00] },
+        { name: 'uranus',  orbitR: 7.90, theta:  2.85, rad: 0.34, pts: 1450, cA: [0.46, 0.94, 0.98], cB: [0.74, 0.98, 1.00] },
+        { name: 'neptune', orbitR: 8.95, theta: -1.45, rad: 0.33, pts: 1180, cA: [0.24, 0.48, 1.00], cB: [0.52, 0.78, 1.00] },
+      ];
+
+      const satRingEul = new THREE.Euler(0.42, 0.25, -0.32);
+      const urRingEul = new THREE.Euler(1.32, 0.15, 0.22);
+
+      for (let pI = 0; pI < planets.length; pI++) {
+        const pl = planets[pI];
+        // Luminous Orbital Path Ring sharing meta.x = pl.orbitR
+        for (let k = 0; k < 330 && idx < PARTICLE_COUNT; k++, idx++) {
+          const ang = (k / 330) * Math.PI * 2;
+          const tick = (k % 15 === 0);
+          const rr = pl.orbitR + (rnd() - 0.5) * (tick ? 0.06 : 0.02);
+          setP(
+            sh, idx,
+            Math.cos(ang) * rr, (rnd() - 0.5) * 0.02, Math.sin(ang) * rr,
+            tick ? 0.88 : 0.32, tick ? 0.92 : 0.60, tick ? 1.0 : 0.92,
+            pl.orbitR, ang
+          );
+        }
+
+        const px = Math.cos(pl.theta) * pl.orbitR;
+        const pz = Math.sin(pl.theta) * pl.orbitR;
+        const py = Math.sin(pl.theta * 2.0) * 0.12;
+
+        if (pl.name === 'saturn') {
+          for (let k = 0; k < 1660 && idx < PARTICLE_COUNT; k++, idx++) {
+            const u = rnd() * 2 - 1, phi = rnd() * Math.PI * 2, r = pl.rad * Math.cbrt(0.55 + 0.45 * rnd()), sr = Math.sqrt(1 - u * u);
+            const band = 0.5 + 0.5 * Math.sin(u * 12.0);
+            tmp.set(r * sr * Math.cos(phi), r * u, r * sr * Math.sin(phi)).applyEuler(satRingEul);
+            setP(sh, idx, px + tmp.x, py + tmp.y, pz + tmp.z, 1.0, 0.78 + band * 0.16, 0.44 + band * 0.24, pl.orbitR, phi);
+          }
+          for (let k = 0; k < 3000 && idx < PARTICLE_COUNT; k++, idx++) {
+            const ang = rnd() * Math.PI * 2, inner = k < 1500, rr = inner ? (0.72 + rnd() * 0.28) : (1.08 + rnd() * 0.28);
+            tmp.set(Math.cos(ang) * rr, (rnd() - 0.5) * 0.025, Math.sin(ang) * rr).applyEuler(satRingEul);
+            setP(sh, idx, px + tmp.x, py + tmp.y, pz + tmp.z, inner ? 0.98 : 0.78, inner ? 0.90 : 0.92, inner ? 0.65 : 1.0, pl.orbitR, ang);
+          }
+        } else if (pl.name === 'uranus') {
+          for (let k = 0; k < 1050 && idx < PARTICLE_COUNT; k++, idx++) {
+            const u = rnd() * 2 - 1, phi = rnd() * Math.PI * 2, r = pl.rad * Math.cbrt(0.55 + 0.45 * rnd()), sr = Math.sqrt(1 - u * u);
+            setP(sh, idx, px + r * sr * Math.cos(phi), py + r * u, pz + r * sr * Math.sin(phi),
+              pl.cA[0], pl.cA[1], pl.cA[2], pl.orbitR, phi);
+          }
+          for (let k = 0; k < 400 && idx < PARTICLE_COUNT; k++, idx++) {
+            const ang = rnd() * Math.PI * 2, rr = 0.52 + rnd() * 0.14;
+            tmp.set(Math.cos(ang) * rr, (rnd() - 0.5) * 0.02, Math.sin(ang) * rr).applyEuler(urRingEul);
+            setP(sh, idx, px + tmp.x, py + tmp.y, pz + tmp.z, pl.cB[0], pl.cB[1], pl.cB[2], pl.orbitR, ang);
+          }
+        } else {
+          const isEarth = pl.name === 'earth';
+          const moonPts = isEarth ? 210 : 0;
+          const bodyPts = pl.pts - moonPts;
+          for (let k = 0; k < bodyPts && idx < PARTICLE_COUNT; k++, idx++) {
+            const u = rnd() * 2 - 1, phi = rnd() * Math.PI * 2, r = pl.rad * Math.cbrt(0.55 + 0.45 * rnd()), sr = Math.sqrt(1 - u * u);
+            let rC = pl.cA[0], gC = pl.cA[1], bC = pl.cA[2];
+            if (isEarth) {
+              const land = Math.sin(phi * 3.0 + u * 4.0) + Math.cos(phi * 2.0 - u * 3.0) > 0.35;
+              const polar = Math.abs(u) > 0.86;
+              if (polar) { rC = 0.96; gC = 0.98; bC = 1.0; }
+              else if (land) { rC = pl.cB[0]; gC = pl.cB[1]; bC = pl.cB[2]; }
+            } else if (pl.name === 'jupiter') {
+              const band = Math.sin(u * 14.0);
+              const grs = Math.abs(u + 0.25) < 0.22 && Math.abs(Math.sin(phi - 0.6)) < 0.28;
+              if (grs) { rC = 1.0; gC = 0.34; bC = 0.20; }
+              else if (band > 0.1) { rC = pl.cA[0]; gC = pl.cA[1]; bC = pl.cA[2]; }
+              else { rC = pl.cB[0]; gC = pl.cB[1]; bC = pl.cB[2]; }
+            } else if (pl.name === 'mars' && Math.abs(u) > 0.85) {
+              rC = 1.0; gC = 0.95; bC = 0.95;
+            } else if (k % 3 === 0) {
+              rC = pl.cB[0]; gC = pl.cB[1]; bC = pl.cB[2];
+            }
+            setP(sh, idx, px + r * sr * Math.cos(phi), py + r * u, pz + r * sr * Math.sin(phi), rC, gC, bC, pl.orbitR, phi);
+          }
+          if (isEarth) {
+            const mx = px + 0.46, my = py + 0.14, mz = pz + 0.22;
+            for (let k = 0; k < moonPts && idx < PARTICLE_COUNT; k++, idx++) {
+              const u = rnd() * 2 - 1, phi = rnd() * Math.PI * 2, r = 0.085 * Math.cbrt(rnd()), sr = Math.sqrt(1 - u * u);
+              setP(sh, idx, mx + r * sr * Math.cos(phi), my + r * u, mz + r * sr * Math.sin(phi), 0.94, 0.96, 1.0, pl.orbitR, phi);
+            }
+          }
+        }
       }
 
-      const astroEulA = new THREE.Euler(0.56, 0.12, -0.22), astroEulB = new THREE.Euler(-0.48, 0.65, 0.42);
-      let remIdx = 0;
+      // Asteroid Belt between Mars & Jupiter (1,200 pts; meta.x = 4.40)
+      for (let k = 0; k < 1200 && idx < PARTICLE_COUNT; k++, idx++) {
+        const ang = rnd() * Math.PI * 2;
+        const rr = 4.18 + rnd() * 0.44;
+        setP(sh, idx, Math.cos(ang) * rr, (rnd() - 0.5) * 0.18, Math.sin(ang) * rr,
+          0.74, 0.68, 0.60, 4.40, ang);
+      }
+
+      // 3. Sweeping 6-Arm Milky Way Spiral Nebula (18,500 pts; meta.x = dist)
+      for (let k = 0; k < 18500 && idx < PARTICLE_COUNT; k++, idx++) {
+        const arm = k % 6;
+        const dist = 2.0 + Math.pow(rnd(), 1.18) * 8.4;
+        const spin = dist * 0.82;
+        const knot = Math.sin(dist * 2.8 + arm) * 0.14;
+        const ang = (arm / 6) * Math.PI * 2 + spin + knot + (rnd() - 0.5) * (0.42 + 0.10 * dist);
+        const yOff = (rnd() - 0.5) * (0.76 * Math.exp(-dist * 0.34) + 0.16);
+
+        const coreT = Math.max(0, 1 - (dist - 2.0) / 4.2);
+        const isMagenta = arm % 2 === 1 && dist > 2.6 && rnd() < 0.52;
+        const isCyan = arm % 3 === 0 && dist > 2.4 && !isMagenta;
+        const rCol = isMagenta ? 0.96 : (isCyan ? THREE.MathUtils.lerp(0.24, 0.92, coreT) : Math.min(1, THREE.MathUtils.lerp(0.42, 0.98, coreT) + 0.18));
+        const gCol = isMagenta ? 0.36 : (isCyan ? THREE.MathUtils.lerp(0.82, 0.90, coreT) : THREE.MathUtils.lerp(0.42, 0.84, coreT));
+        const bCol = isMagenta ? 0.88 : (isCyan ? 1.0 : THREE.MathUtils.lerp(1.0, 0.46, coreT));
+        setP(sh, idx, Math.cos(ang) * dist, yOff, Math.sin(ang) * dist, rCol, gCol, bCol, dist, ang);
+      }
+
+      // 4. 18 Luminous 4-Point Cross-Flare Stars + Sparkling Deep-Space Starfield (remaining ~7,500 pts; meta.x = -1.0)
+      for (let s = 0; s < 18 && idx + 60 <= PARTICLE_COUNT; s++) {
+        const th = (s / 18) * Math.PI * 2 + 0.35;
+        const rad = 7.4 + (s % 4) * 1.45;
+        const sy = ((s % 5) - 2) * 1.55 + (rnd() - 0.5) * 0.6;
+        const sx = Math.cos(th) * rad, sz = Math.sin(th) * rad;
+        const starR = 0.38 + (s % 3) * 0.16;
+        const cols = [[1.0, 0.94, 0.68], [0.68, 0.92, 1.0], [1.0, 0.74, 0.90]];
+        const c = cols[s % 3];
+        for (let k = 0; k < 60 && idx < PARTICLE_COUNT; k++, idx++) {
+          const arm = k % 2;
+          const u = (rnd() * 2 - 1) * starR;
+          const bx = arm === 0 ? u : (rnd() - 0.5) * 0.03;
+          const by = arm === 1 ? u : (rnd() - 0.5) * 0.03;
+          setP(sh, idx, sx + bx, sy + by, sz, c[0], c[1], c[2], -1.0, th);
+        }
+      }
       while (idx < PARTICLE_COUNT) {
-        const useB = (remIdx++ % 5) < 2, ang = rnd() * Math.PI * 2, isTick = remIdx % 16 === 0;
-        const rad = useB ? (6.45 + (isTick ? (rnd() - 0.5) * 0.42 : (rnd() - 0.5) * 0.16)) : (5.65 + (isTick ? (rnd() - 0.5) * 0.45 : (rnd() - 0.5) * 0.28));
-        tmp.set(Math.cos(ang) * rad, (rnd() - 0.5) * 0.12, Math.sin(ang) * rad).applyEuler(useB ? astroEulB : astroEulA);
-        setP(sh, idx, tmp.x, tmp.y, tmp.z, isTick ? 1.0 : (useB ? 0.92 : 0.70), isTick ? 0.94 : (useB ? 0.80 : 0.92), isTick ? 0.62 : 1.0, rad * 0.6, ang);
+        const th = rnd() * Math.PI * 2;
+        const ph = Math.acos(2 * rnd() - 1);
+        const r = 8.2 + rnd() * 9.5;
+        const pick = idx % 4;
+        const rC = pick === 0 ? 1.0 : (pick === 1 ? 0.68 : (pick === 2 ? 0.98 : 0.86));
+        const gC = pick === 0 ? 0.92 : (pick === 1 ? 0.88 : (pick === 2 ? 0.68 : 0.84));
+        const bC = pick === 0 ? 0.68 : 1.0;
+        setP(sh, idx, r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.68, r * Math.sin(ph) * Math.sin(th), rC, gC, bC, -1.0, th);
         idx++;
       }
       return sh;
@@ -2702,106 +2846,136 @@
         }
       }
 
-      // 2. 8 Graceful Overarching Particle Sakura & Wisteria Trees with Rosette Blossoms (15,200 pts = 1,900/tree)
+      // 2. 4 Majestic Sculpted Guardian Weeping Sakura & Wisteria Trees (17,400 pts = 4,350/tree)
       const trees = [
-        { x: -7.5, z:  2.4, h: 6.1, leanX:  1.8, pal: 1 },
-        { x: -5.4, z: -0.9, h: 6.8, leanX:  1.6, pal: 0 },
-        { x: -3.5, z: -4.6, h: 7.4, leanX:  1.2, pal: 2 },
-        { x: -1.8, z: -7.4, h: 6.5, leanX:  0.8, pal: 0 },
-        { x:  7.5, z:  2.3, h: 6.2, leanX: -1.8, pal: 2 },
-        { x:  5.5, z: -1.1, h: 6.9, leanX: -1.6, pal: 1 },
-        { x:  3.6, z: -4.8, h: 7.3, leanX: -1.2, pal: 0 },
-        { x:  1.9, z: -7.2, h: 6.4, leanX: -0.8, pal: 1 },
+        { x: -6.9, z:  1.4, h: 6.2, leanX:  2.3, pal: 0 }, // Left-Front Hero Sakura
+        { x:  6.8, z:  0.6, h: 6.6, leanX: -2.2, pal: 2 }, // Right-Front Hero Wisteria
+        { x: -4.2, z: -5.4, h: 7.5, leanX:  1.8, pal: 1 }, // Left-Deep Moonlight Blossom
+        { x:  4.3, z: -5.8, h: 7.3, leanX: -1.7, pal: 0 }, // Right-Deep Cathedral Sakura
       ];
       const treePalettes = [
-        { rim: [1.00, 0.80, 0.90], mid: [0.96, 0.40, 0.72] }, // Sakura Pink
-        { rim: [1.00, 0.94, 0.74], mid: [0.96, 0.72, 0.30] }, // Moonlight Gold
-        { rim: [0.94, 0.86, 1.00], mid: [0.76, 0.46, 0.98] }, // Wisteria Lavender
+        { deep: [0.64, 0.18, 0.46], mid: [0.98, 0.44, 0.76], rim: [1.00, 0.84, 0.92] }, // Sakura Rose-Pearl
+        { deep: [0.68, 0.36, 0.14], mid: [0.98, 0.72, 0.34], rim: [1.00, 0.94, 0.76] }, // Moonlight Gold-Peach
+        { deep: [0.44, 0.20, 0.68], mid: [0.78, 0.46, 0.98], rim: [0.95, 0.88, 1.00] }, // Wisteria Violet-Pearl
       ];
       for (let tI = 0; tI < trees.length && idx < PARTICLE_COUNT; tI++) {
         const tr = trees[tI];
         const by = floorY(tr.x, tr.z) - 0.15;
         const trunkCurve = new THREE.CatmullRomCurve3([
           new THREE.Vector3(tr.x, by, tr.z),
-          new THREE.Vector3(tr.x + tr.leanX * 0.25, by + tr.h * 0.35, tr.z + 0.14),
-          new THREE.Vector3(tr.x + tr.leanX * 0.72, by + tr.h * 0.68, tr.z - 0.10),
-          new THREE.Vector3(tr.x + tr.leanX * 1.12, by + tr.h * 0.88, tr.z),
+          new THREE.Vector3(tr.x + tr.leanX * 0.18, by + tr.h * 0.28, tr.z + 0.22),
+          new THREE.Vector3(tr.x + tr.leanX * 0.64, by + tr.h * 0.58, tr.z - 0.16),
+          new THREE.Vector3(tr.x + tr.leanX * 1.02, by + tr.h * 0.82, tr.z),
         ]);
-        // 2A. Slender bronze-gold stardust trunk (220 pts)
-        for (let k = 0; k < 220 && idx < PARTICLE_COUNT; k++, idx++) {
-          const u = k / 219;
+        // 2A. Gnarled Flared Trunk (610 pts) + 4 Sinuous Roots (240 pts) = 850 pts
+        for (let k = 0; k < 610 && idx < PARTICLE_COUNT; k++, idx++) {
+          const u = k / 609;
           const pt = trunkCurve.getPoint(u);
           const a = rnd() * Math.PI * 2;
-          const r = THREE.MathUtils.lerp(0.11, 0.04, u) * (0.7 + 0.3 * rnd());
-          setP(sh, idx, pt.x + Math.cos(a) * r, pt.y, pt.z + Math.sin(a) * r,
-            0.46, 0.30, 0.20, 0.0, u);
+          const rad = (0.40 * Math.pow(1 - u * 0.68, 1.25)) * Math.sqrt(0.45 + 0.55 * rnd());
+          const grain = 0.5 + 0.5 * Math.sin(a * 6.0 + u * 12.0);
+          setP(sh, idx, pt.x + Math.cos(a) * rad, pt.y, pt.z + Math.sin(a) * rad,
+            0.84, 0.56 + grain * 0.18, 0.32 + grain * 0.18, 0.0, u);
+        }
+        for (let r = 0; r < 4; r++) {
+          const ra = (r / 4) * Math.PI * 2 + tI * 0.6;
+          for (let k = 0; k < 60 && idx < PARTICLE_COUNT; k++, idx++) {
+            const tu = rnd();
+            const dist = 0.24 + tu * 1.25;
+            const rThick = (1.0 - tu * 0.72) * 0.12 * Math.sqrt(rnd());
+            const rx = tr.x + Math.cos(ra + Math.sin(tu * 3.0) * 0.22) * dist;
+            const rz = tr.z + Math.sin(ra + Math.sin(tu * 3.0) * 0.22) * dist;
+            const ry = floorY(rx, rz) + (1.0 - tu) * 0.14 + (rnd() - 0.5) * rThick;
+            setP(sh, idx, rx, ry, rz, 0.78, 0.54, 0.32, 0.0, tu);
+          }
         }
 
+        // 2B. 5 Sweeping Primary Boughs + Secondary Twigs (600 pts) + Billowing Multi-Tone Blossom Canopy (2,150 pts) + 10 Weeping Curtains (750 pts)
         const topPt = trunkCurve.getPoint(1.0);
         const palT = treePalettes[tr.pal];
-        for (let b = 0; b < 4; b++) {
-          const bAng = (b / 4) * Math.PI * 2 + tI * 0.7;
-          const bEnd = new THREE.Vector3(
-            topPt.x + Math.cos(bAng) * 2.1 + tr.leanX * 0.42,
-            topPt.y + 0.58 + (b % 2) * 0.34,
-            topPt.z + Math.sin(bAng) * 1.75
+        for (let b = 0; b < 5; b++) {
+          const bAng = (b / 5) * Math.PI * 2 + tI * 0.55;
+          const dirSignX = Math.cos(bAng);
+          const archLen = 2.65 + (b % 2) * 0.55;
+          const bMid = new THREE.Vector3(
+            topPt.x + dirSignX * archLen * 0.50 + tr.leanX * 0.25,
+            topPt.y + 0.92 + (b % 2) * 0.24,
+            topPt.z + Math.sin(bAng) * archLen * 0.45
           );
-          const bMid = topPt.clone().lerp(bEnd, 0.52).add(new THREE.Vector3(0, 0.38, 0));
+          const bEnd = new THREE.Vector3(
+            topPt.x + dirSignX * archLen + tr.leanX * 0.48,
+            topPt.y + 0.52 + (b % 3) * 0.22,
+            topPt.z + Math.sin(bAng) * archLen * 0.92
+          );
           const brCurve = new THREE.CatmullRomCurve3([topPt, bMid, bEnd]);
 
-          // Slender arching boughs (20 pts/branch = 80 pts/tree)
-          for (let k = 0; k < 20 && idx < PARTICLE_COUNT; k++, idx++) {
-            const u = k / 19;
-            const pt = brCurve.getPoint(u);
-            setP(sh, idx, pt.x + (rnd() - 0.5) * 0.04, pt.y + (rnd() - 0.5) * 0.04, pt.z + (rnd() - 0.5) * 0.04,
-              0.52, 0.34, 0.22, 0.0, u);
-          }
-
-          // 13 Crisp 5-Petal Light Blossom Rosettes along each branch (13 * 25 = 325 pts/branch = 1,300 pts/tree)
-          for (let ros = 0; ros < 13 && idx < PARTICLE_COUNT; ros++) {
-            const bu = 0.15 + (ros / 12) * 0.85;
-            const baseB = brCurve.getPoint(bu);
-            const cx = baseB.x + (rnd() - 0.5) * 1.15;
-            const cy = baseB.y + 0.12 + rnd() * 0.62;
-            const cz = baseB.z + (rnd() - 0.5) * 1.05;
-            const bSc = 0.24 + rnd() * 0.16;
-            const hF = THREE.MathUtils.clamp((cy - (topPt.y - 0.4)) / 1.8, 0, 1);
-            _eulHead.set(0.55 + (rnd() - 0.5) * 0.7, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.5);
-            _qHead.setFromEuler(_eulHead);
-            for (let pk = 0; pk < 25 && idx < PARTICLE_COUNT; pk++, idx++) {
-              if (pk === 0) {
-                setP(sh, idx, cx, cy, cz, 1.0, 0.90, 0.45, 0.50 + hF * 0.45, ros * 0.8);
-                continue;
-              }
-              const pet = (pk - 1) % 5;
-              const edgeU = ((pk - 1) / 24);
-              const th = (pet / 5) * Math.PI * 2 + (edgeU - 0.5) * 0.72;
-              const rad = bSc * (0.38 + 0.62 * Math.sin(edgeU * Math.PI));
-              _vTmp.set(Math.cos(th) * rad, Math.pow(rad / bSc, 1.3) * 0.08, Math.sin(th) * rad).applyQuaternion(_qHead);
-              const isTip = pk % 4 === 0;
-              const cMix = isTip ? palT.rim : palT.mid;
-              setP(sh, idx, cx + _vTmp.x, cy + _vTmp.y, cz + _vTmp.z, cMix[0], cMix[1], cMix[2], 0.50 + hF * 0.45, bAng + ros);
+          // Branch + forked secondary twig (120 pts/bough = 600 pts/tree)
+          for (let k = 0; k < 120 && idx < PARTICLE_COUNT; k++, idx++) {
+            const isFork = k >= 85;
+            const u = isFork ? ((k - 85) / 34) : (k / 84);
+            let pt;
+            if (!isFork) {
+              pt = brCurve.getPoint(u);
+            } else {
+              const fBase = brCurve.getPoint(0.45);
+              pt = new THREE.Vector3(
+                fBase.x + Math.cos(bAng + 0.55) * u * 1.15,
+                fBase.y + u * 0.72,
+                fBase.z + Math.sin(bAng + 0.55) * u * 0.95
+              );
             }
+            const brR = (1.0 - u * 0.72) * (isFork ? 0.055 : 0.115) * rnd();
+            const ja = rnd() * Math.PI * 2;
+            setP(sh, idx, pt.x + Math.cos(ja) * brR, pt.y + (rnd() - 0.5) * brR, pt.z + Math.sin(ja) * brR,
+              0.92, 0.68, 0.42, 0.25, b + u);
           }
 
-          // Delicate hanging wisteria flower tassel (75 pts/branch = 300 pts/tree)
-          const hStart = brCurve.getPoint(0.45 + (b % 2) * 0.35);
-          const dropLen = 0.95 + ((tI + b) % 3) * 0.36;
-          for (let k = 0; k < 75 && idx < PARTICLE_COUNT; k++, idx++) {
-            const u = k / 74;
-            const vy = hStart.y - u * dropLen;
-            const swirl = Math.sin(u * 14.0 + b) * (0.04 + 0.03 * (1 - u));
-            const clusterR = (k % 5 === 0) ? 0.08 : 0.025;
-            const ang = k * 2.4;
-            const isGold = k % 9 === 0;
-            setP(sh, idx, hStart.x + swirl + Math.cos(ang) * clusterR, vy, hStart.z + Math.sin(ang) * clusterR,
-              isGold ? 1.0 : palT.rim[0], isGold ? 0.88 : palT.mid[1], isGold ? 0.55 : palT.mid[2],
-              0.52 + (1.0 - u) * 0.35, bAng + u);
+          // Billowing multi-tone blossom canopy clouds along outer bough & fork (430 pts/bough = 2,150 pts/tree)
+          for (let k = 0; k < 430 && idx < PARTICLE_COUNT; k++, idx++) {
+            const sub = k % 4;
+            const anchor = sub === 3
+              ? brCurve.getPoint(0.48).add(new THREE.Vector3(Math.cos(bAng + 0.55) * 0.95, 0.58, Math.sin(bAng + 0.55) * 0.85))
+              : brCurve.getPoint(0.28 + sub * 0.34);
+            const u = rnd() * 2 - 1;
+            const ph = rnd() * Math.PI * 2;
+            const cRad = (k % 5 === 0 ? 0.92 : Math.cbrt(rnd())) * (sub === 0 ? 1.05 : 1.24);
+            const sr = Math.sqrt(1 - u * u);
+            const cx = anchor.x + sr * Math.cos(ph) * cRad * 1.15;
+            const cy = anchor.y + 0.24 + u * cRad * 0.62;
+            const cz = anchor.z + sr * Math.sin(ph) * cRad * 0.95;
+            const hF = THREE.MathUtils.clamp((cy - (topPt.y - 0.2)) / 2.1, 0, 1);
+            const cPick = u > 0.32 ? palT.rim : (u > -0.28 ? palT.mid : palT.deep);
+            const goldSpark = k % 17 === 0;
+            setP(
+              sh, idx, cx, cy, cz,
+              goldSpark ? 1.0 : cPick[0],
+              goldSpark ? 0.92 : cPick[1],
+              goldSpark ? 0.62 : cPick[2],
+              0.50 + hF * 0.45, bAng + sub
+            );
+          }
+
+          // 2 Graceful Cascading Weeping Blossom Curtains per Bough (2 * 75 = 150 pts/bough = 750 pts/tree)
+          for (let h = 0; h < 2; h++) {
+            const hStart = brCurve.getPoint(0.38 + h * 0.46);
+            const dropLen = 1.25 + ((tI + b + h) % 3) * 0.42;
+            for (let k = 0; k < 75 && idx < PARTICLE_COUNT; k++, idx++) {
+              const u = k / 74;
+              const vy = hStart.y - u * dropLen;
+              const swayX = Math.sin(u * 10.0 + b + h) * 0.055;
+              const beadR = (k % 4 === 0) ? 0.085 : 0.032;
+              const ang = k * 2.4;
+              const isGoldTip = u > 0.85 || k % 11 === 0;
+              const cB = u < 0.45 ? palT.mid : palT.rim;
+              setP(sh, idx, hStart.x + swayX + Math.cos(ang) * beadR, vy, hStart.z + Math.sin(ang) * beadR,
+                isGoldTip ? 1.0 : cB[0], isGoldTip ? 0.90 : cB[1], isGoldTip ? 0.62 : cB[2],
+                0.52 + (1.0 - u) * 0.35, bAng + u);
+            }
           }
         }
       }
 
-      // 3. Winding Moonlit Stardust Brook + Starry Meadow Banks (7,800 pts; meta.x = -3.0)
+      // 3. Winding Moonlit Stardust Brook + Starry Meadow Banks (6,600 pts; meta.x = -3.0)
       for (let k = 0; k < 2800 && idx < PARTICLE_COUNT; k++, idx++) {
         const v = rnd();
         const z = -9.0 + v * 15.2;
@@ -2817,7 +2991,7 @@
           isRipple ? 1.00 : 0.84,
           -3.0, z * 0.5 + u);
       }
-      for (let k = 0; k < 5000 && idx < PARTICLE_COUNT; k++, idx++) {
+      for (let k = 0; k < 3800 && idx < PARTICLE_COUNT; k++, idx++) {
         const x = (rnd() - 0.5) * 23.0;
         const z = -9.0 + rnd() * 16.0;
         const fy = floorY(x, z);
@@ -3519,11 +3693,20 @@
               p.y += sin(uTime * 0.85 + meta.y) * 0.12;
             }
           } else if (animType < 5.5) {
-            // 5: Keplerian Spiral Galaxy + Saturn
-            float r = max(0.0, meta.x);
-            float omega = (r < 0.05) ? 0.34 : (0.34 / (1.0 + r * 0.26));
-            float ang = uTime * omega, c = cos(ang), s = sin(ang);
-            p.xz = vec2(p.x * c - p.z * s, p.x * s + p.z * c);
+            // 5: Full 8-Planet Solar System + Milky Way Spiral + Deep Starfield
+            if (meta.x < -0.5) {
+              float angS = uTime * 0.032, csS = cos(angS), snS = sin(angS);
+              p.xz = vec2(p.x * csS - p.z * snS, p.x * snS + p.z * csS);
+            } else {
+              float r = max(0.0, meta.x);
+              float omega = (r < 0.05) ? 0.34 : (0.34 / (1.0 + r * 0.26));
+              float ang = uTime * omega, c = cos(ang), s = sin(ang);
+              p.xz = vec2(p.x * c - p.z * s, p.x * s + p.z * c);
+              float cX = cos(0.24), sX = sin(0.24);
+              p.yz = vec2(p.y * cX - p.z * sX, p.y * sX + p.z * cX);
+              float cZ = cos(-0.10), sZ = sin(-0.10);
+              p.xy = vec2(p.x * cZ - p.y * sZ, p.x * sZ + p.y * cZ);
+            }
           } else if (animType < 6.5) {
             // 6: Anatomical 3D Fire Phoenix (Weighted Eagle Dihedral + Constant-Length 2-Joint Wrist/Shoulder Wing Fold!)
             float fold = clamp(1.0 - uPhoenixUnfold, 0.0, 1.0);
@@ -9015,7 +9198,7 @@
       { pitch:  0.04, dist: 14.4, lookY:  0.05 }, // 2 Jellyfish
       { pitch:  0.40, dist: 13.6, lookY: -0.25 }, // 3 Lotus + Koi
       { pitch:  0.04, dist: 14.8, lookY:  0.05 }, // 4 Whale
-      { pitch:  0.22, dist: 14.6, lookY:  0.05 }, // 5 Galaxy
+      { pitch:  0.30, dist: 15.6, lookY:  0.05 }, // 5 Solar System & Galaxy
       { pitch:  0.06, dist: 15.6, lookY: -0.35 }, // 6 Imperial Phoenix
       { pitch:  0.06, dist: 14.8, lookY:  0.05 }, // 7 Crystal Stag & Aurora
       { pitch:  0.10, dist: 15.0, lookY:  0.35 }, // 8 Tree of Light & Lanterns
@@ -9618,11 +9801,11 @@
       const nowMs = performance.now();
       if (testMode === 'rose_prologue') {
         enterPrologue(true);
-      } else if (testMode === 'forest') {
+      } else if (testMode === 'forest' || testMode === 'galaxy') {
         expMode = 'main';
         started = true;
         prologueActive = false;
-        cycleStartPerfMs = nowMs - 8500;
+        cycleStartPerfMs = nowMs - (testMode === 'galaxy' ? 74500 : 8500);
         if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
       } else if (testMode === 'offer' || testMode === 'choice') {
         started = true;
