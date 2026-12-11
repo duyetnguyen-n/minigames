@@ -7,11 +7,33 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Bồ Công Anh" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <link rel="manifest" href="manifest.json" />
   <title>Cánh Đồng Bồ Công Anh ✨</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
+  <script>
+    (() => {
+      const APP_VER = '20261211-cb3';
+      if (location.protocol === 'file:') return;
+      fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data || !data.v || data.v === APP_VER) return;
+          try {
+            if (sessionStorage.getItem('bca_reloaded_v') === data.v) return;
+            sessionStorage.setItem('bca_reloaded_v', data.v);
+          } catch (_) {}
+          const u = new URL(location.href);
+          u.searchParams.set('v', data.v);
+          location.replace(u.toString());
+        })
+        .catch(() => {});
+    })();
+  </script>
   <script type="importmap">
     {
       "imports": {
@@ -92,6 +114,46 @@
 
     #touch-hint.visible {
       opacity: 1;
+    }
+
+    #prologue-prompt {
+      position: fixed;
+      left: 50%;
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 16px));
+      transform: translateX(-50%) translateY(10px);
+      z-index: 22;
+      max-width: min(92vw, 460px);
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1px solid rgba(253, 230, 138, 0.44);
+      background: rgba(8, 14, 34, 0.52);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      text-align: center;
+      pointer-events: none;
+      cursor: pointer;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      font-weight: 500;
+      font-size: clamp(12.5px, 2.5vw, 14.5px);
+      line-height: 1.4;
+      letter-spacing: 0.02em;
+      color: #fef9c3;
+      text-shadow: 0 1px 12px rgba(0, 0, 0, 0.72), 0 0 18px rgba(253, 224, 71, 0.35);
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 24px rgba(253, 224, 71, 0.16);
+      opacity: 0;
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+
+    #prologue-prompt.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+      animation: prologuePulse 2.8s ease-in-out infinite;
+    }
+
+    @keyframes prologuePulse {
+      0%, 100% { box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 22px rgba(253, 224, 71, 0.18); }
+      50%      { box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 36px rgba(253, 224, 71, 0.38); }
     }
 
     #wish-hud {
@@ -450,6 +512,7 @@
       </div>
     </div>
     <div id="slowmo-badge">❄ Ngưng đọng thời gian 360°</div>
+    <div id="prologue-prompt">Vuốt nhẹ qua bông hoa để đánh thức thế giới ✨</div>
     <audio id="bgm" src="assets/bgm.m4a" loop playsinline preload="auto"></audio>
 
     <div id="gate">
@@ -483,6 +546,7 @@
     const secretCardEl = document.getElementById('secret-card');
     const btnCloseSecret = document.getElementById('btn-close-secret');
     const slowmoBadgeEl = document.getElementById('slowmo-badge');
+    const prologuePromptEl = document.getElementById('prologue-prompt');
     const bgm = document.getElementById('bgm');
     const gate = document.getElementById('gate');
     const gateRotate = document.getElementById('gate-rotate');
@@ -494,6 +558,9 @@
     const isMobile = isIOS || /Android|Mobi|Mobile|iPhone|iPad|iPod/i.test(navigator.userAgent);
     let skipRotate = false;
     let started = false;
+    let prologueActive = false;
+    let prologuePointerDown = false;
+    let prologueStartX = 0, prologueStartY = 0, prologueSwipeDist = 0, prologueFireflyAcc = 0;
 
     function getViewportSize() {
       const rect = world.getBoundingClientRect();
@@ -507,8 +574,26 @@
       if (started) return;
       const { w, h } = getViewportSize();
       const needRotate = !skipRotate && h > w;
-      gateRotate.classList.toggle('gate-hidden', !needRotate);
-      gateReady.classList.toggle('gate-hidden', needRotate);
+      if (needRotate) {
+        prologueActive = false;
+        if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
+        gate.classList.remove('hidden', 'fade-out');
+        gateRotate.classList.remove('gate-hidden');
+        gateReady.classList.add('gate-hidden');
+        return;
+      }
+      if (startOffsetSec > 0 || autoUnlockWish5) {
+        prologueActive = false;
+        if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
+        gateRotate.classList.add('gate-hidden');
+        gateReady.classList.remove('gate-hidden');
+      } else {
+        prologueActive = true;
+        gateRotate.classList.add('gate-hidden');
+        gateReady.classList.add('gate-hidden');
+        gate.classList.add('fade-out', 'hidden');
+        if (prologuePromptEl) prologuePromptEl.classList.add('visible');
+      }
     }
 
     btnSkipRotate.addEventListener('click', () => {
@@ -517,7 +602,7 @@
     });
 
     // =========================================================================
-    // CONSTANTS & 9-CHAPTER MUSIC-ENERGY TIMELINE (151.88s)
+    // 10-CHAPTER MUSIC-ENERGY TIMELINE (151.88s)
     // =========================================================================
     const PARTICLE_COUNT = 48000;
     const BASE_DURATION = 151.88;
@@ -1908,6 +1993,321 @@
       return sh;
     }
 
+    // SHAPE 9: Makoto-Style Silhouette — Placing Glowing Blossom in Hair on a Moonlit Hilltop (48,000 pts)
+    function buildFlowerHairSceneShape() {
+      const sh = createEmptyShape();
+      const rnd = makeSeededRand(9909);
+      let idx = 0;
+
+      const hillYAt = (x) => -2.42 + 0.84 * Math.exp(-(x * x) / 26.0);
+
+      // 1. Moonlit Curved Hilltop Meadow, Swaying Grass & Tiny Blossoms (11,800 pts; meta.x = -3.0)
+      for (let k = 0; k < 11800 && idx < PARTICLE_COUNT; k++, idx++) {
+        const isRidgeBias = k < 4200;
+        const x = isRidgeBias ? (rnd() - 0.5) * 12.2 : (rnd() - 0.5) * 19.6;
+        const z = isRidgeBias ? (rnd() - 0.5) * 2.2 : -4.4 + rnd() * 8.2;
+        const baseY = hillYAt(x) - (z * z) * 0.018;
+        const grassTip = k % 3 === 0 ? Math.pow(rnd(), 0.7) * 0.36 : (rnd() - 0.5) * 0.07;
+        const isMeadowFlower = k % 16 === 0;
+        let rCol, gCol, bCol;
+        if (isMeadowFlower) {
+          if (k % 2 === 0) { rCol = 0.96; gCol = 0.54; bCol = 0.78; }
+          else { rCol = 0.96; gCol = 0.84; bCol = 0.48; }
+        } else {
+          const rimFactor = Math.max(0, 1 - Math.abs(z) / 3.8) * (0.35 + 0.65 * Math.exp(-(x * x) / 28.0));
+          rCol = THREE.MathUtils.lerp(0.12, 0.30, rimFactor);
+          gCol = THREE.MathUtils.lerp(0.28, 0.58, rimFactor);
+          bCol = THREE.MathUtils.lerp(0.55, 0.86, rimFactor);
+        }
+        setP(sh, idx, x, baseY + grassTip, z, rCol, gCol, bCol, -3.0, x * 0.7 + rnd());
+      }
+
+      // 2. Crisp Golden Crescent Moon Offset in Upper-Right Sky (2,800 pts; meta.x = -2.4)
+      const moonCx = 4.65, moonCy = 2.75, moonCz = -5.4;
+      for (let k = 0; k < 2800 && idx < PARTICLE_COUNT; k++, idx++) {
+        let px = 0, py = 0;
+        for (let att = 0; att < 10; att++) {
+          const a = rnd() * Math.PI * 2;
+          const r = Math.sqrt(rnd()) * 1.18;
+          px = Math.cos(a) * r;
+          py = Math.sin(a) * r;
+          if (Math.hypot(px + 0.42, py - 0.24) > 1.05) break;
+        }
+        setP(
+          sh, idx,
+          moonCx + px, moonCy + py, moonCz + (rnd() - 0.5) * 0.12,
+          0.95, 0.86, 0.62, -2.4, 0.0
+        );
+      }
+
+      // 3. Girl Silhouette on Right (gX = +1.34, facing left -X cleanly; 12,800 pts)
+      const gX = 1.34;
+      // 3a. Head (crisp rim profile facing -X) & Slender Neck (1,350 pts; meta.x = 0.0)
+      for (let k = 0; k < 1350 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 1080) {
+          const onSurface = k < 920;
+          const th = rnd() * Math.PI * 2;
+          const cph = rnd() * 2 - 1;
+          const sph = Math.sqrt(1 - cph * cph);
+          const radScale = onSurface ? (0.95 + rnd() * 0.06) : Math.cbrt(rnd()) * 0.85;
+          let lx = sph * Math.cos(th) * 0.34 * radScale;
+          const ly = cph * 0.41 * radScale;
+          const lz = sph * Math.sin(th) * 0.33 * radScale;
+          if (lx < -0.15 && Math.abs(ly + 0.04) < 0.14) lx -= 0.08 * (1 - Math.abs(ly + 0.04) / 0.14);
+          const lum = onSurface ? (lx < 0.0 ? 0.68 : 0.44) : 0.16;
+          setP(
+            sh, idx,
+            gX + lx, 1.50 + ly, 0.06 + lz,
+            lum * 0.96, lum * 0.68, lum * 0.88,
+            0.0, 0.0
+          );
+        } else {
+          const t = rnd();
+          const a = rnd() * Math.PI * 2;
+          const r = (rnd() < 0.78 ? 0.90 + rnd() * 0.11 : Math.sqrt(rnd()) * 0.82) * 0.14;
+          setP(sh, idx, gX + 0.05 + Math.cos(a) * r, 0.92 + t * 0.34, 0.06 + Math.sin(a) * r,
+            0.48, 0.36, 0.58, 0.0, 0.0);
+        }
+      }
+
+      // 3b. Girl's Silky Breeze-Swept Long Hair Streaming Right +X (5,200 pts; meta.x = 2.0 + hairU, meta.y = strandPhase)
+      const HAIR_STRANDS = 26;
+      for (let k = 0; k < 5200 && idx < PARTICLE_COUNT; k++, idx++) {
+        const sIdx = k % HAIR_STRANDS;
+        const sFrac = sIdx / (HAIR_STRANDS - 1);
+        const u = Math.pow(rnd(), 0.88);
+        const strandPhase = sIdx * 0.55;
+        const startY = 1.88 - sFrac * 0.60;
+        const startZ = -0.10 + Math.sin(sFrac * Math.PI) * 0.24 + (sIdx % 3 - 1) * 0.06;
+        const sweepLen = 2.15 + Math.sin(sFrac * Math.PI) * 1.10;
+        const px = (gX + 0.08) + u * sweepLen + (rnd() - 0.5) * 0.035;
+        const archY = startY + Math.sin(u * Math.PI * 0.82) * 0.16 - Math.pow(u, 1.32) * (1.28 + sFrac * 0.76);
+        const pz = startZ + Math.sin(u * 3.4 + sFrac * 2.1) * 0.16 + (rnd() - 0.5) * 0.035;
+        const gloss = (0.34 + 0.38 * Math.sin(u * Math.PI)) * (u < 0.18 ? 0.65 : 1.0);
+        setP(
+          sh, idx, px, archY + (rnd() - 0.5) * 0.035, pz,
+          gloss * 0.96, gloss * 0.62, gloss * 0.92,
+          2.0 + u, strandPhase
+        );
+      }
+
+      // 3c. Girl's Slender Shoulders, Waist & Breeze-Swept Pleated Sundress (5,350 pts; meta.x = 1.0 + dressU, meta.y = ang)
+      for (let k = 0; k < 5350 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 1500) {
+          const v = rnd();
+          const a = rnd() * Math.PI * 2;
+          const onRim = k < 1180;
+          const shRadius = THREE.MathUtils.lerp(0.19, 0.36, Math.pow(v, 0.85));
+          const rad = onRim ? (0.93 + rnd() * 0.08) : Math.sqrt(rnd()) * 0.82;
+          const lum = onRim ? (Math.cos(a) < 0.0 ? 0.64 : 0.42) : 0.15;
+          setP(
+            sh, idx,
+            gX + 0.06 + Math.cos(a) * shRadius * rad,
+            0.18 + v * 0.78,
+            0.05 + Math.sin(a) * shRadius * 0.66 * rad,
+            lum * 0.92, lum * 0.62, lum * 0.96,
+            1.0 + (1 - v) * 0.15, a
+          );
+        } else {
+          const u = rnd();
+          const a = rnd() * Math.PI * 2;
+          const onRim = k < 4500;
+          const pleat = 1.0 + 0.12 * Math.sin(a * 9.0 + u * 2.2) * u;
+          const baseRad = THREE.MathUtils.lerp(0.20, 0.88, Math.pow(u, 0.84)) * pleat;
+          const rad = onRim ? (0.93 + rnd() * 0.08) : Math.sqrt(rnd()) * 0.84;
+          const windX = Math.pow(u, 1.45) * 0.40;
+          const edgeLight = onRim ? (Math.cos(a) < 0.0 ? 0.68 : 0.42) : 0.15;
+          setP(
+            sh, idx,
+            gX + 0.08 + windX + Math.cos(a) * baseRad * 1.05 * rad,
+            0.18 - u * 1.82,
+            0.05 + Math.sin(a) * baseRad * 0.70 * rad,
+            edgeLight * 0.92, edgeLight * 0.62, edgeLight * 0.98,
+            1.0 + u, a
+          );
+        }
+      }
+
+      // 3d. Girl's Gently Clasped Hands Near Collarbone (900 pts; meta.x = 0.0)
+      for (let k = 0; k < 900 && idx < PARTICLE_COUNT; k++, idx++) {
+        const side = k % 2 === 0 ? 1 : -1;
+        const u = rnd();
+        const shPtX = gX + 0.06 + side * 0.28;
+        const elPtX = gX + 0.02 + side * 0.24;
+        const hdPtX = gX - 0.18 + side * 0.04;
+        const px = u < 0.48
+          ? THREE.MathUtils.lerp(shPtX, elPtX, u / 0.48)
+          : THREE.MathUtils.lerp(elPtX, hdPtX, (u - 0.48) / 0.52);
+        const py = u < 0.48
+          ? THREE.MathUtils.lerp(0.90, 0.54, u / 0.48)
+          : THREE.MathUtils.lerp(0.54, 0.68, (u - 0.48) / 0.52);
+        const pz = 0.10 + u * 0.18;
+        const a = rnd() * Math.PI * 2, r = 0.070 * Math.sqrt(rnd());
+        setP(sh, idx, px + Math.cos(a) * r, py + Math.sin(a) * r, pz + (rnd() - 0.5) * r,
+          0.54, 0.42, 0.66, 0.0, 0.0);
+      }
+
+      // 4. Boy Silhouette on Left (bX = -1.26, clear moonlit space gap between torsos; 11,800 pts)
+      const bX = -1.26;
+      // 4a. Boy Head (3/4 profile facing right toward her +X) & Hair (2,400 pts; meta.x = 0.0)
+      for (let k = 0; k < 2400 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 1500) {
+          const onRim = k < 1220;
+          const th = rnd() * Math.PI * 2;
+          const cph = rnd() * 2 - 1;
+          const sph = Math.sqrt(1 - cph * cph);
+          const rad = onRim ? (0.95 + rnd() * 0.06) : Math.cbrt(rnd()) * 0.85;
+          let lx = sph * Math.cos(th) * 0.35 * rad;
+          const ly = cph * 0.42 * rad;
+          const lz = sph * Math.sin(th) * 0.34 * rad;
+          if (lx > 0.16 && Math.abs(ly + 0.05) < 0.14) lx += 0.09 * (1 - Math.abs(ly + 0.05) / 0.14);
+          const lum = onRim ? (lx > 0.0 ? 0.68 : 0.44) : 0.16;
+          setP(
+            sh, idx,
+            bX + lx + 0.04 * (1 - Math.abs(cph)), 1.84 + ly, 0.06 + lz,
+            lum * 0.74, lum * 0.88, lum * 1.0,
+            0.0, 0.0
+          );
+        } else if (k < 2100) {
+          const u = rnd();
+          const a = rnd() * Math.PI * 2;
+          const hairAng = -0.25 + u * 2.6;
+          setP(
+            sh, idx,
+            bX + Math.cos(hairAng) * 0.37 + (rnd() - 0.5) * 0.05,
+            1.90 + Math.abs(Math.sin(hairAng) * 0.38) * 0.85 + (rnd() - 0.5) * 0.05,
+            0.06 + Math.sin(a) * 0.30 * rnd(),
+            0.52, 0.64, 0.82, 0.0, 0.0
+          );
+        } else {
+          const t = rnd();
+          const a = rnd() * Math.PI * 2;
+          const r = (rnd() < 0.78 ? 0.90 + rnd() * 0.11 : Math.sqrt(rnd()) * 0.82) * 0.155;
+          setP(sh, idx, bX - 0.02 + Math.cos(a) * r, 1.26 + t * 0.26, 0.06 + Math.sin(a) * r,
+            0.46, 0.58, 0.76, 0.0, 0.0);
+        }
+      }
+
+      // 4b. Boy Open Coat, Grounded Standing Legs & Relaxed Left Arm (6,000 pts; meta.x = 0.0)
+      for (let k = 0; k < 6000 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 2850) {
+          const u = rnd();
+          const a = rnd() * Math.PI * 2;
+          const onRim = k < 2280;
+          const widthW = u < 0.38 ? THREE.MathUtils.lerp(0.46, 0.34, u / 0.38) : THREE.MathUtils.lerp(0.34, 0.52, (u - 0.38) / 0.62);
+          const rad = onRim ? (0.93 + rnd() * 0.08) : Math.sqrt(rnd()) * 0.82;
+          const coatDriftX = u > 0.45 ? Math.pow((u - 0.45) / 0.55, 1.4) * 0.18 : 0;
+          const lum = onRim ? (Math.cos(a) > 0.0 ? 0.66 : 0.42) : 0.15;
+          setP(
+            sh, idx,
+            bX - 0.03 + coatDriftX + Math.cos(a) * widthW * rad,
+            1.30 - u * 1.88,
+            0.05 + Math.sin(a) * (widthW * 0.58) * rad,
+            lum * 0.72, lum * 0.86, lum * 1.0,
+            0.0, 0.0
+          );
+        } else if (k < 5000) {
+          const leg = k % 2 === 0 ? -1 : 1;
+          const u = rnd();
+          const a = rnd() * Math.PI * 2;
+          const onRim = rnd() < 0.78;
+          const rad = (onRim ? 0.92 + rnd() * 0.09 : Math.sqrt(rnd()) * 0.80) * THREE.MathUtils.lerp(0.16, 0.10, u);
+          const lx = bX - 0.04 + leg * (0.16 + u * 0.05) + (leg > 0 ? u * 0.08 : -u * 0.04);
+          const lz = 0.05 + leg * u * 0.08;
+          const lum = onRim ? 0.54 : 0.16;
+          setP(
+            sh, idx,
+            lx + Math.cos(a) * rad,
+            -0.35 - u * 1.28,
+            lz + Math.sin(a) * rad,
+            lum * 0.70, lum * 0.84, lum * 1.0, 0.0, 0.0
+          );
+        } else {
+          const u = rnd();
+          const a = rnd() * Math.PI * 2;
+          const rad = 0.095 * (1 - u * 0.28) * (0.85 + rnd() * 0.15);
+          setP(
+            sh, idx,
+            bX - 0.44 - Math.sin(u * Math.PI) * 0.08 + Math.cos(a) * rad,
+            1.20 - u * 1.08,
+            0.04 + Math.sin(a) * rad,
+            0.52, 0.64, 0.82, 0.0, 0.0
+          );
+        }
+      }
+
+      // 4c. Boy's Outstretched Right Arm Reaching Across Moonlit Space to Her Temple (3,400 pts; meta.x = 3.0 + armU, meta.y = armU)
+      // Shoulder (-0.86, 1.28, 0.18) -> Elbow (+0.02, 1.20, 0.34) -> Hand (+0.86, 1.56, 0.28)
+      for (let k = 0; k < 3400 && idx < PARTICLE_COUNT; k++, idx++) {
+        const u = rnd();
+        const omt = 1 - u;
+        const cx = omt * omt * (-0.86) + 2 * omt * u * (0.02) + u * u * 0.86;
+        const cy = omt * omt * 1.28 + 2 * omt * u * 1.20 + u * u * 1.56;
+        const cz = omt * omt * 0.18 + 2 * omt * u * 0.34 + u * u * 0.28;
+        const a = rnd() * Math.PI * 2;
+        const thick = THREE.MathUtils.lerp(0.11, 0.055, u);
+        const rad = (rnd() < 0.80 ? 0.90 + rnd() * 0.11 : Math.sqrt(rnd()) * 0.82) * thick;
+        const lum = THREE.MathUtils.lerp(0.56, 0.78, u);
+        setP(
+          sh, idx,
+          cx + Math.cos(a) * rad * 0.75,
+          cy + Math.sin(a) * rad,
+          cz + Math.cos(a + 1.1) * rad * 0.85,
+          lum * 0.86, lum * 0.90, lum * 1.0,
+          3.0 + u, u
+        );
+      }
+
+      // 5. Crisp 5-Petal Rose-Pink Sakura Blossom at (+0.98, +1.56, +0.28) — ZERO Bloom Washout! (1,450 pts; meta.x = 4.0 + rU)
+      const flCx = 0.98, flCy = 1.56, flCz = 0.28;
+      for (let k = 0; k < 1450 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 210) {
+          const a = rnd() * Math.PI * 2;
+          const r = Math.sqrt(rnd()) * 0.10;
+          setP(
+            sh, idx,
+            flCx + Math.cos(a) * r, flCy + Math.sin(a) * r, flCz + (rnd() - 0.5) * 0.06,
+            0.96, 0.84, 0.42, 4.0, a
+          );
+        } else {
+          const petal = k % 5;
+          const baseAng = (petal / 5) * Math.PI * 2 + 0.18;
+          const spread = (rnd() - 0.5) * 0.84;
+          const rU = Math.pow(rnd(), 0.75);
+          const theta = baseAng + spread * Math.sin(rU * Math.PI * 0.85);
+          const petalShape = 0.40 * Math.pow(Math.sin(Math.PI * (0.5 + spread)), 0.58);
+          const dist = 0.07 + rU * petalShape;
+          const lx = Math.cos(theta) * dist;
+          const ly = Math.sin(theta) * dist;
+          const lz = Math.sin(rU * Math.PI) * 0.08;
+          const isEdge = rU > 0.78;
+          setP(
+            sh, idx,
+            flCx + lx * 0.92, flCy + ly * 0.96, flCz + lz + lx * 0.25,
+            0.94,
+            isEdge ? 0.62 : THREE.MathUtils.lerp(0.72, 0.36, rU),
+            isEdge ? 0.82 : THREE.MathUtils.lerp(0.56, 0.68, rU),
+            4.0 + rU, theta
+          );
+        }
+      }
+
+      // 6. Drifting Hilltop Fireflies & Sakura Wind Petals (remaining ~13,150 pts; meta.x = -2.0)
+      while (idx < PARTICLE_COUNT) {
+        const isFirefly = idx % 3 === 0;
+        const x = (rnd() - 0.5) * 16.5;
+        const y = -1.3 + rnd() * 5.2;
+        const z = -4.2 + rnd() * 7.2;
+        if (isFirefly) {
+          setP(sh, idx, x, y, z, 0.78, 0.68, 0.36, -2.0, rnd() * 6.28);
+        } else {
+          setP(sh, idx, x, y, z, 0.72, 0.38, 0.58, -2.0, rnd() * 6.28);
+        }
+        idx++;
+      }
+      return sh;
+    }
+
     const shapes = [
       buildDandelionShape(),
       buildButterfliesShape(),
@@ -1918,6 +2318,7 @@
       buildPhoenixShape(),
       buildStagAuroraShape(),
       buildTreeLanternsShape(),
+      buildFlowerHairSceneShape(),
     ];
 
     // Pre-create Static BufferAttributes once per shape -> ZERO data copies / zero chapter-change lag!
@@ -1955,6 +2356,8 @@
       uTransType: { value: 0 },
       uWhaleBreach: { value: 0 },
       uPhoenixUnfold: { value: 1 },
+      uFlowerMoment: { value: 0 },
+      uFlowerBloom: { value: 0 },
       uClimaxPulse: { value: 0 },
       uBlow: { value: 0 },
       uGlobalOpacity: { value: 1 },
@@ -1996,6 +2399,8 @@
         uniform float uTransType;
         uniform float uWhaleBreach;
         uniform float uPhoenixUnfold;
+        uniform float uFlowerMoment;
+        uniform float uFlowerBloom;
         uniform float uClimaxPulse;
         uniform float uBlow;
         uniform float uGlobalOpacity;
@@ -2237,7 +2642,7 @@
                 p.x += sin(uTime * 0.9 + meta.y) * 0.25;
               }
             }
-          } else {
+          } else if (animType < 8.5) {
             // 8: Tree of Light + 140 Floating Golden Sky Lanterns + Mirror Lake
             if (meta.x >= -1.0) {
               // Soft weeping cherry-blossom breeze sway proportional to height above trunk base
@@ -2251,6 +2656,42 @@
               p.x += sin(uTime * 0.8 + meta.y) * 0.28;
             } else {
               p.y += sin(uTime * 1.4 + meta.y) * 0.025;
+            }
+          } else {
+            // 9: Silhouette Couple — Gentle Blossom-in-Hair Moment on Moonlit Hilltop
+            if (meta.x >= 3.5) {
+              vec3 shPt = vec3(-0.86, 1.28, 0.18);
+              float armAng = -(1.0 - uFlowerMoment) * 1.05;
+              float cA = cos(armAng), sA = sin(armAng);
+              vec3 v = p - shPt;
+              v.xy = vec2(v.x * cA - v.y * sA, v.x * sA + v.y * cA);
+              v.z -= (1.0 - uFlowerMoment) * 0.18;
+              p = shPt + v;
+              vec3 flCenter = vec3(0.98, 1.56, 0.28);
+              p = mix(flCenter + (p - flCenter) * (1.0 + uFlowerBloom * 0.20), p, 1.0 - uFlowerBloom * 0.4);
+            } else if (meta.x >= 2.5) {
+              float armU = clamp(meta.x - 3.0, 0.0, 1.0);
+              vec3 shPt = vec3(-0.86, 1.28, 0.18);
+              float armAng = -(1.0 - uFlowerMoment) * 1.05 * smoothstep(0.0, 0.92, armU);
+              float cA = cos(armAng), sA = sin(armAng);
+              vec3 v = p - shPt;
+              v.xy = vec2(v.x * cA - v.y * sA, v.x * sA + v.y * cA);
+              v.z -= (1.0 - uFlowerMoment) * 0.18 * armU;
+              p = shPt + v;
+            } else if (meta.x >= 1.5) {
+              float hairU = clamp(meta.x - 2.0, 0.0, 1.0);
+              p.y += sin(uTime * 1.9 - hairU * 4.2 + meta.y) * 0.18 * hairU;
+              p.x += (0.12 + 0.10 * sin(uTime * 1.3 + meta.y)) * hairU * hairU;
+              p.z += cos(uTime * 1.5 - hairU * 3.0 + meta.y) * 0.14 * hairU;
+            } else if (meta.x >= 0.5) {
+              float dressU = clamp(meta.x - 1.0, 0.0, 1.0);
+              p.x += sin(uTime * 1.5 - dressU * 2.5 + meta.y) * 0.12 * dressU;
+              p.z += cos(uTime * 1.3 + meta.y) * 0.09 * dressU;
+            } else if (meta.x > -2.2 && meta.x < -1.5) {
+              p.y = mod(p.y + uTime * 0.28 + 2.5, 6.2) - 2.5;
+              p.x += sin(uTime * 1.1 + meta.y) * 0.32;
+            } else if (meta.x <= -2.7) {
+              p.x += sin(uTime * 1.4 + p.x * 0.55) * 0.055;
             }
           }
           return p;
@@ -2300,9 +2741,12 @@
           } else if (uTransType < 7.5) {
             // 7: Antlers Sprouting Upward Into Tree Canopy & Lanterns
             mid += vec3(cos(aSeed.y) * 1.6, 2.4 + aSeed.w * 2.2, sin(aSeed.y) * 1.6);
+          } else if (uTransType < 8.5) {
+            // 8: Sky Lanterns Sweep Gently Into Moonlit Hilltop Starlight
+            mid += vec3(cos(aSeed.y + uTime * 0.7) * 2.1, 1.7 + cos(aSeed.w * 6.28), sin(aSeed.y + uTime * 0.7) * 2.1);
           } else {
-            // 8: Lullaby Falling-Lantern Spiral -> Royal Crystal Dandelion Rebirth
-            mid += vec3(cos(aSeed.y + uTime) * 2.5, 1.5 + cos(aSeed.w * 6.28), sin(aSeed.y + uTime) * 2.5);
+            // 9: Sakura Breeze Spiral -> Royal Crystal Dandelion Rebirth
+            mid += vec3(cos(aSeed.y + uTime) * 2.6, 1.4 + sin(aSeed.w * 6.28), sin(aSeed.y + uTime) * 2.6);
           }
 
           vec3 pos = mix(mix(pA, mid, localT), mix(mid, pB, localT), localT);
@@ -2412,17 +2856,20 @@
           if (uAnimA > 5.5 && uAnimA < 6.5 && aMetaA.x >= 0.5 && uPhoenixUnfold < 0.99) {
             adjCol *= mix(0.42, 1.0, uPhoenixUnfold);
           }
+          if ((uAnimA > 8.5 && aMetaA.x >= 3.5) || (uAnimB > 8.5 && aMetaB.x >= 3.5)) {
+            adjCol += vec3(0.24, 0.10, 0.16) * uFlowerBloom;
+          }
           if (uPointerStrength > 0.01) {
             vec3 diff = pos - uPointer3D;
             float dist = length(diff);
             if (uHoldCharge > 0.01) {
-              float pullR = mix(5.4, 8.2, uGodMode);
+              float pullR = mix(6.2, 8.8, uGodMode);
               if (dist < pullR && dist > 0.04) {
                 float pullMask = (1.0 - dist / pullR) * uHoldCharge;
                 vec3 toCenter = -normalize(diff);
                 vec3 swirlDir = normalize(cross(toCenter, vec3(0.0, 1.0, 0.0)) + vec3(0.001, 0.0, 0.0));
-                pos += toCenter * pullMask * min(dist * mix(0.62, 0.74, uGodMode), mix(1.95, 2.85, uGodMode)) + swirlDir * pullMask * mix(0.85, 1.35, uGodMode);
-                adjCol += vec3(0.45, 0.36, 0.16) * pullMask * mix(1.0, 1.85, uGodMode);
+                pos += toCenter * pullMask * min(dist * mix(0.68, 0.78, uGodMode), mix(2.25, 3.05, uGodMode)) + swirlDir * pullMask * mix(1.05, 1.55, uGodMode);
+                adjCol += vec3(0.55, 0.42, 0.22) * pullMask * mix(1.15, 2.0, uGodMode);
               }
             } else if (dist < 2.8 && dist > 0.01) {
               float push = (1.0 - dist / 2.8) * uPointerStrength;
@@ -3051,6 +3498,115 @@
       prevPhoenixBeat = beatSin;
     }
 
+    function triggerFlowerHairBloom(yaw) {
+      const useYaw = typeof yaw === 'number' ? yaw : facingYawA;
+      const wp = phoenixLocalToWorld(0.98, 1.56, 0.28, useYaw);
+      const count = isMobile ? 75 : 110;
+      const cols = [[1.0, 0.72, 0.86], [0.98, 0.88, 0.62], [0.98, 0.58, 0.78]];
+      for (let i = 0; i < count; i++) {
+        const th = (Math.random() - 0.35) * Math.PI * 1.1;
+        const spd = 1.6 + Math.random() * 3.2;
+        const c = cols[i % cols.length];
+        const vLocal = phoenixLocalToWorld(
+          Math.cos(th) * spd * 0.85 + 1.45,
+          Math.sin(th) * spd * 0.70 + 0.55,
+          (Math.random() - 0.5) * 2.0,
+          useYaw
+        );
+        spawnSpark(
+          wp.x + 0.25 + (Math.random() - 0.5) * 0.35,
+          wp.y + (Math.random() - 0.5) * 0.35,
+          wp.z + (Math.random() - 0.5) * 0.35,
+          vLocal.x, vLocal.y, vLocal.z,
+          c[0], c[1], c[2],
+          1.7 + Math.random() * 1.1,
+          0.22,
+          0.16,
+          wp.x, wp.y, wp.z,
+          0.42
+        );
+      }
+      _phoenixTmpVec.set(wp.x + 0.25, wp.y, wp.z);
+      const pCount = isMobile ? 16 : 24;
+      const pCols = [0xfda4af, 0xfbcfe8, 0xfef08a, 0xf9a8d4];
+      for (let i = 0; i < pCount; i++) {
+        const a = (i / pCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+        const wv = phoenixLocalToWorld(
+          1.15 + Math.cos(a) * (1.2 + Math.random() * 1.4),
+          0.45 + Math.sin(a) * 0.95 + Math.random() * 0.65,
+          (Math.random() - 0.5) * 1.6,
+          useYaw
+        );
+        spawnSceneSprite(petalTex, pCols[i % pCols.length], _phoenixTmpVec, {
+          kind: 'petal',
+          life: 2.8 + Math.random() * 1.1,
+          sx: 0.44 + Math.random() * 0.22,
+          sy: 0.44 + Math.random() * 0.22,
+          vx: wv.x, vy: wv.y, vz: wv.z,
+          rot: (Math.random() - 0.5) * 1.4,
+          rotSpeed: (Math.random() - 0.5) * 2.6,
+        });
+      }
+    }
+
+    function stepFlowerSceneAmbientFx(dt, songT, yaw) {
+      const env = THREE.MathUtils.smoothstep(songT, 137.8, 138.6) * (1.0 - THREE.MathUtils.smoothstep(songT, 145.0, 146.8));
+      if (env <= 0.01) return;
+      flowerAmbientPetalAcc += dt * (isMobile ? 2.6 : 4.2) * env;
+      while (flowerAmbientPetalAcc >= 1) {
+        flowerAmbientPetalAcc -= 1;
+        const wp = phoenixLocalToWorld(
+          -1.5 + Math.random() * 6.5,
+          1.2 + Math.random() * 2.8,
+          (Math.random() - 0.5) * 3.4,
+          yaw
+        );
+        _phoenixTmpVec.set(wp.x, wp.y, wp.z);
+        const wv = phoenixLocalToWorld(0.65 + Math.random() * 0.6, -0.22 + Math.random() * 0.35, (Math.random() - 0.5) * 0.4, yaw);
+        spawnSceneSprite(petalTex, Math.random() < 0.65 ? 0xfda4af : 0xfef08a, _phoenixTmpVec, {
+          kind: 'petal',
+          life: 3.1 + Math.random() * 0.8,
+          sx: 0.42 + Math.random() * 0.18,
+          sy: 0.42 + Math.random() * 0.18,
+          vx: wv.x, vy: wv.y, vz: wv.z,
+          rotSpeed: (Math.random() - 0.5) * 2.2,
+        });
+      }
+      flowerAmbientFireflyAcc += dt * (isMobile ? 16 : 28) * env;
+      while (flowerAmbientFireflyAcc >= 1) {
+        flowerAmbientFireflyAcc -= 1;
+        const wp = phoenixLocalToWorld(
+          (Math.random() - 0.5) * 10.5,
+          -1.8 + Math.random() * 3.6,
+          -2.4 + Math.random() * 4.8,
+          yaw
+        );
+        spawnSpark(
+          wp.x, wp.y, wp.z,
+          (Math.random() - 0.5) * 0.35, 0.25 + Math.random() * 0.45, (Math.random() - 0.5) * 0.35,
+          1.0, 0.90, 0.56,
+          2.1 + Math.random() * 1.1,
+          0.16, 0.12 * (Math.random() < 0.5 ? 1 : -1), 0, 0, 0, 0.55
+        );
+      }
+    }
+
+    function stepPrologueFireflies(dt) {
+      prologueFireflyAcc += dt * (isMobile ? 10 : 18);
+      while (prologueFireflyAcc >= 1) {
+        prologueFireflyAcc -= 1;
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 1.8 + Math.random() * 4.8;
+        spawnSpark(
+          Math.cos(ang) * rad, -2.4 + Math.random() * 4.6, Math.sin(ang) * rad,
+          (Math.random() - 0.5) * 0.3, 0.22 + Math.random() * 0.45, (Math.random() - 0.5) * 0.3,
+          1.0, 0.92, 0.58,
+          2.2 + Math.random() * 1.2,
+          0.14, 0.14 * (Math.random() < 0.5 ? 1 : -1), 0, 0, 0, 0.55
+        );
+      }
+    }
+
     // Sculpted Glowing 3D Paper Sky Lantern Texture (warm dome + crisp golden rim + incandescent flame core)
     const lanternCanvas = document.createElement('canvas');
     lanternCanvas.width = 128; lanternCanvas.height = 128;
@@ -3259,6 +3815,45 @@
       g.fillStyle = ag; g.fillRect(40, 6, 48, 116);
     });
 
+    const diamondStarTex = makeFxTex((g) => {
+      const halo = g.createRadialGradient(64, 64, 2, 64, 64, 58);
+      halo.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      halo.addColorStop(0.18, 'rgba(255,242,168,0.92)');
+      halo.addColorStop(0.44, 'rgba(251,146,192,0.42)');
+      halo.addColorStop(0.75, 'rgba(56,189,248,0.16)');
+      halo.addColorStop(1.0, 'rgba(56,189,248,0)');
+      g.fillStyle = halo;
+      g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
+      for (let i = 0; i < 4; i++) {
+        g.save(); g.translate(64, 64); g.rotate((i * Math.PI) / 2);
+        const sg = g.createLinearGradient(0, 0, 0, -60);
+        sg.addColorStop(0, 'rgba(255,255,255,1)');
+        sg.addColorStop(0.45, 'rgba(255,244,185,0.86)');
+        sg.addColorStop(1, 'rgba(255,220,160,0)');
+        g.fillStyle = sg;
+        g.beginPath(); g.moveTo(-6.5, 0); g.lineTo(0, -60); g.lineTo(6.5, 0); g.closePath(); g.fill();
+        g.restore();
+      }
+      for (let i = 0; i < 4; i++) {
+        g.save(); g.translate(64, 64); g.rotate((i * Math.PI) / 2 + Math.PI / 4);
+        const dg = g.createLinearGradient(0, 0, 0, -34);
+        dg.addColorStop(0, 'rgba(255,255,255,0.92)');
+        dg.addColorStop(0.55, 'rgba(186,230,253,0.58)');
+        dg.addColorStop(1, 'rgba(186,230,253,0)');
+        g.fillStyle = dg;
+        g.beginPath(); g.moveTo(-3.6, 0); g.lineTo(0, -34); g.lineTo(3.6, 0); g.closePath(); g.fill();
+        g.restore();
+      }
+    });
+
+    const holdOrbMat = new THREE.SpriteMaterial({
+      map: diamondStarTex, color: 0xfef08a, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: 0,
+    });
+    const holdOrbSprite = new THREE.Sprite(holdOrbMat);
+    holdOrbSprite.position.set(0, 9999, 0);
+    scene.add(holdOrbSprite);
+
     const SCENE_FX_MAX = 64;
     const sceneFxPool = [];
     for (let i = 0; i < SCENE_FX_MAX; i++) {
@@ -3362,7 +3957,7 @@
     const _fxRight = new THREE.Vector3();
     const _fxUp = new THREE.Vector3();
     const _fxFwd = new THREE.Vector3();
-    const CHAPTER_RIPPLE_COLORS = [0xe0f2fe, 0xf472b6, 0x22d3ee, 0xfda4af, 0x38bdf8, 0xc084fc, 0xf97316, 0x34d399, 0xfbbf24];
+    const CHAPTER_RIPPLE_COLORS = [0xe0f2fe, 0xf472b6, 0x22d3ee, 0xfda4af, 0x38bdf8, 0xc084fc, 0xf97316, 0x34d399, 0xfbbf24, 0xf9a8d4];
 
     function spawnCamAligned(pt, x2, y2, z2, vx2, vy2, vz2, r, g, b, opts = {}) {
       const px = pt.x + _fxRight.x * x2 + _fxUp.x * y2 + _fxFwd.x * z2;
@@ -3479,7 +4074,7 @@
             vy: -0.65 - Math.random() * 0.4, rotSpeed: (Math.random() - 0.5) * 1.8,
           });
         }
-      } else {
+      } else if (chIdx === 8) {
         spawnUserLantern(pt);
         for (let i = 0; i < 6; i++) {
           spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfef08a : 0xfbcfe8, pt, {
@@ -3489,6 +4084,16 @@
             rotSpeed: (Math.random() - 0.5) * 2.4,
           });
         }
+      } else {
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+          spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfda4af : 0xfef08a, pt, {
+            kind: 'petal', life: 2.9, sx: 0.54, sy: 0.54,
+            vx: Math.cos(a) * 0.85 + 0.45, vy: 0.35 + Math.random() * 0.5, vz: Math.sin(a) * 0.65,
+            rotSpeed: (Math.random() - 0.5) * 2.2,
+          });
+        }
+        spawnBurstSparks(pt, isMobile ? 16 : 24, false);
       }
     }
 
@@ -3669,24 +4274,33 @@
       arcGeo.attributes.color.needsUpdate = true;
     }
 
-    // Catchable Wish Star Mini-Game + 10-Meteor Shower Reward
+    // Dazzling 4-Point Diamond Wish Star + Prismatic Stardust Trail + Meteor Shower Reward
     const wishHeadMat = new THREE.SpriteMaterial({
-      map: meteorTex, color: 0xfff5a8, blending: THREE.AdditiveBlending,
+      map: diamondStarTex, color: 0xfff8d6, blending: THREE.AdditiveBlending,
       transparent: true, depthWrite: false, opacity: 0,
     });
     const wishHead = new THREE.Sprite(wishHeadMat);
-    wishHead.scale.set(1.45, 1.45, 1);
+    wishHead.scale.set(1.85, 1.85, 1);
     wishHead.position.set(0, 9999, 0);
     scene.add(wishHead);
 
-    const WISH_TRAIL_N = 14;
+    const wishFlareMat = new THREE.SpriteMaterial({
+      map: diamondStarTex, color: 0xfef08a, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, opacity: 0,
+    });
+    const wishFlare = new THREE.Sprite(wishFlareMat);
+    wishFlare.scale.set(1.25, 1.25, 1);
+    wishFlare.position.set(0, 9999, 0);
+    scene.add(wishFlare);
+
+    const WISH_TRAIL_N = 28;
     const wishTrailPos = new Float32Array(WISH_TRAIL_N * 3);
     const wishTrailCol = new Float32Array(WISH_TRAIL_N * 3);
     const wishTrailGeo = new THREE.BufferGeometry();
     wishTrailGeo.setAttribute('position', new THREE.BufferAttribute(wishTrailPos, 3));
     wishTrailGeo.setAttribute('color', new THREE.BufferAttribute(wishTrailCol, 3));
     const wishTrailMat = new THREE.PointsMaterial({
-      size: 0.44, map: meteorTex, vertexColors: true,
+      size: 0.50, map: meteorTex, vertexColors: true,
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
     });
     scene.add(new THREE.Points(wishTrailGeo, wishTrailMat));
@@ -3700,6 +4314,7 @@
     let wishBaseElev = 0.6;
     let wishCaught = 0;
     let meteorShowerTimer = 0;
+    let miniBurstTimer = 0;
     let rainbowModeTimer = 0;
     let godModeUnlocked = false;
     let secretCardTimer = null;
@@ -3808,6 +4423,13 @@
       }
     }
 
+    function triggerShakeMeteorBurst() {
+      if (meteorShowerTimer <= 0) miniBurstTimer = 2.6;
+      triggerManualMeteor(performance.now() * 0.001);
+      playLanternChime();
+      triggerHaptic([20, 25, 40]);
+    }
+
     function stepWishAndShower(dt, elapsedSec, currentYaw, camLook) {
       if (!started) return;
       if (!wishActive && meteorShowerTimer <= 0 && elapsedSec >= wishNextSpawnSec) {
@@ -3822,8 +4444,10 @@
         if (u >= 1) {
           wishActive = false;
           wishHeadMat.opacity = 0;
+          wishFlareMat.opacity = 0;
           wishTrailMat.opacity = 0;
           wishHead.position.y = 9999;
+          wishFlare.position.y = 9999;
           wishNextSpawnSec = elapsedSec + 10.5;
         } else {
           const rightX = Math.cos(currentYaw), rightZ = -Math.sin(currentYaw);
@@ -3833,43 +4457,76 @@
           const elev = camLook + wishBaseElev + Math.sin(u * Math.PI) * 1.35;
           wishWorldPos.set(camDirX * 2.2 + rightX * lat, elev, camDirZ * 2.2 + rightZ * lat);
           wishHead.position.copy(wishWorldPos);
-          wishHead.scale.setScalar(1.32 + Math.sin(elapsedSec * 7.0) * 0.22);
-          wishHeadMat.opacity = env * 0.96;
+          wishHead.scale.setScalar(1.85 + Math.sin(elapsedSec * 7.5) * 0.28);
+          wishHeadMat.opacity = env * 0.98;
+          wishFlare.position.copy(wishWorldPos);
+          wishFlare.scale.setScalar(1.25 + Math.cos(elapsedSec * 9.0) * 0.20);
+          wishFlareMat.rotation = elapsedSec * 2.2;
+          wishFlareMat.opacity = env * 0.82;
 
           for (let i = 0; i < WISH_TRAIL_N; i++) {
             const k = i / (WISH_TRAIL_N - 1);
-            const tu = Math.max(0, u - k * 0.085);
+            const tu = Math.max(0, u - k * 0.14);
             const tLat = (-6.2 + tu * 12.4) * wishDir;
             const tElev = camLook + wishBaseElev + Math.sin(tu * Math.PI) * 1.35;
             wishTrailPos[i * 3]     = camDirX * 2.2 + rightX * tLat;
             wishTrailPos[i * 3 + 1] = tElev;
             wishTrailPos[i * 3 + 2] = camDirZ * 2.2 + rightZ * tLat;
-            const fade = Math.pow(1 - k, 1.5);
-            wishTrailCol[i * 3] = fade; wishTrailCol[i * 3 + 1] = 0.88 * fade; wishTrailCol[i * 3 + 2] = 0.48 * fade + 0.35 * (1 - fade);
+            const fade = Math.pow(1 - k, 1.35);
+            // Prismatic white-gold -> sakura-pink -> cyan diamond stardust tail
+            const rC = k < 0.45 ? 1.0 : THREE.MathUtils.lerp(1.0, 0.38, (k - 0.45) / 0.55);
+            const gC = k < 0.45 ? THREE.MathUtils.lerp(0.96, 0.64, k / 0.45) : THREE.MathUtils.lerp(0.64, 0.90, (k - 0.45) / 0.55);
+            const bC = k < 0.45 ? THREE.MathUtils.lerp(0.68, 0.86, k / 0.45) : THREE.MathUtils.lerp(0.86, 1.0, (k - 0.45) / 0.55);
+            wishTrailCol[i * 3] = rC * fade;
+            wishTrailCol[i * 3 + 1] = gC * fade;
+            wishTrailCol[i * 3 + 2] = bC * fade;
           }
           wishTrailGeo.attributes.position.needsUpdate = true;
           wishTrailGeo.attributes.color.needsUpdate = true;
-          wishTrailMat.opacity = env * 0.90;
+          wishTrailMat.opacity = env * 0.94;
+
+          if (Math.random() < (isMobile ? 0.55 : 0.85)) {
+            const spCol = Math.random() < 0.5 ? [1.0, 0.94, 0.65] : [0.98, 0.68, 0.88];
+            spawnSpark(
+              wishWorldPos.x + (Math.random() - 0.5) * 0.22,
+              wishWorldPos.y + (Math.random() - 0.5) * 0.22,
+              wishWorldPos.z + (Math.random() - 0.5) * 0.22,
+              -wishDir * (0.6 + Math.random() * 0.8), (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6,
+              spCol[0], spCol[1], spCol[2], 0.72, 0.05
+            );
+          }
         }
       }
 
-      if (meteorShowerTimer > 0) {
-        const age = 10.5 - meteorShowerTimer;
-        meteorShowerTimer = Math.max(0, meteorShowerTimer - dt);
+      if (meteorShowerTimer > 0 || miniBurstTimer > 0) {
+        const isFull = meteorShowerTimer > 0;
+        const maxDur = isFull ? 10.5 : 2.6;
+        const curTimer = isFull ? meteorShowerTimer : miniBurstTimer;
+        const age = maxDur - curTimer;
+        if (isFull) meteorShowerTimer = Math.max(0, meteorShowerTimer - dt);
+        if (miniBurstTimer > 0) miniBurstTimer = Math.max(0, miniBurstTimer - dt);
+        const remTimer = isFull ? meteorShowerTimer : miniBurstTimer;
+        const burstCount = isFull ? SHOWER_COUNT : 9;
         const rightX = Math.cos(currentYaw), rightZ = -Math.sin(currentYaw);
         const baseCx = -Math.sin(currentYaw) * 23.0;
         const baseCz = -Math.cos(currentYaw) * 23.0;
 
         for (let m = 0; m < SHOWER_COUNT; m++) {
           const s = showerPool[m];
-          const localAge = (age - s.delay) % 2.4;
-          const p = (age >= s.delay) ? (localAge / 1.55) : -1;
-          if (p < 0 || p > 1 || meteorShowerTimer <= 0.1) {
+          if (m >= burstCount) {
             s.hMat.opacity = 0;
             s.tMat.opacity = 0;
             continue;
           }
-          const env = Math.sin(p * Math.PI) * Math.min(1, meteorShowerTimer / 1.2);
+          const mDelay = isFull ? s.delay : m * 0.14;
+          const localAge = isFull ? ((age - mDelay) % 2.4) : (age - mDelay);
+          const p = (age >= mDelay) ? (localAge / 1.45) : -1;
+          if (p < 0 || p > 1 || remTimer <= 0.1) {
+            s.hMat.opacity = 0;
+            s.tMat.opacity = 0;
+            continue;
+          }
+          const env = Math.sin(p * Math.PI) * Math.min(1, remTimer / 0.85);
           const [cHot, cTail] = SHOWER_COLORS[s.paletteIdx];
           const lat = s.latStart + p * s.latSpan;
           const elev = s.elevStart - p * s.slopeY;
@@ -3901,23 +4558,41 @@
       if (!wishActive) return false;
       const { w, h } = getViewportSize();
       wishProjVec.copy(wishWorldPos).project(camera);
-      if (wishProjVec.z > 1) return false;
+      let matched = wishProjVec.z <= 1;
       const px = (wishProjVec.x * 0.5 + 0.5) * w;
       const py = (-wishProjVec.y * 0.5 + 0.5) * h;
-      if (Math.hypot(px - clientX, py - clientY) > 72) return false;
+      let hitOk = matched && Math.hypot(px - clientX, py - clientY) <= 96;
+      if (!hitOk) {
+        const samples = [7, 15, 23];
+        for (let si = 0; si < samples.length; si++) {
+          const idx = samples[si];
+          wishProjVec.set(wishTrailPos[idx * 3], wishTrailPos[idx * 3 + 1], wishTrailPos[idx * 3 + 2]).project(camera);
+          if (wishProjVec.z <= 1) {
+            const tx = (wishProjVec.x * 0.5 + 0.5) * w;
+            const ty = (-wishProjVec.y * 0.5 + 0.5) * h;
+            if (Math.hypot(tx - clientX, ty - clientY) <= 68) {
+              hitOk = true;
+              break;
+            }
+          }
+        }
+      }
+      if (!hitOk) return false;
 
       wishActive = false;
       wishHeadMat.opacity = 0;
+      wishFlareMat.opacity = 0;
       wishTrailMat.opacity = 0;
       wishHead.position.y = 9999;
+      wishFlare.position.y = 9999;
       wishNextSpawnSec = elapsedSec + 10.5;
 
       wishCaught = Math.min(5, wishCaught + 1);
       syncWishHud();
-      spawnBurstSparks(wishWorldPos, isMobile ? 42 : 64, true);
+      spawnBurstSparks(wishWorldPos, isMobile ? 48 : 72, true);
       pUniforms.uRippleOrigin.value.copy(wishWorldPos);
       rippleRadius = 0.05;
-      rippleAmp = 1.35;
+      rippleAmp = 1.45;
       triggerHaptic([20, 20, 50]);
       playTouchNote(px / w, Math.max(0, 0.7 - wishCaught * 0.12), true);
 
@@ -3980,7 +4655,7 @@
     }
 
     let pointerDown = false, prevPX = 0, prevPY = 0;
-    let downStartX = 0, downStartY = 0, downTimeMs = 0, downTotalMove = 0;
+    let downStartX = 0, downStartY = 0, downTimeMs = 0, downTotalMove = 0, downMaxDisp = 0;
     let lastTapMs = 0, lastTapX = 0, lastTapY = 0;
     let holdCharge = 0, holdHalfHaptic = false, holdFullHaptic = false;
     let rippleRadius = 0, rippleAmp = 0;
@@ -3989,6 +4664,8 @@
     const activePointers = new Map();
     let prevPinchDist = 0;
     let twoFingerSteadySec = 0;
+    let twoFingerLastPinchMoveMs = 0;
+    let wasSlowMoActive = false;
     let lastTwoFingerTimeMs = 0;
     let ribbonStrokeActive = false;
     let lastRibbonPt = null;
@@ -4000,6 +4677,8 @@
     let phoenixAmbientFeatherTimer = 0;
     let phoenixAmbientEmberAcc = 0;
     let prevPhoenixBeat = 0;
+    let flowerAmbientPetalAcc = 0;
+    let flowerAmbientFireflyAcc = 0;
     let comboEnergy = 0;
 
     const raycaster = new THREE.Raycaster();
@@ -4624,16 +5303,106 @@
       } catch (_) {}
     }
 
+    function playPrologueWindAwaken() {
+      try {
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, dry, wet } = bus;
+        const t = ac.currentTime + 0.015;
+        triggerHaptic([15, 20, 35]);
+
+        const wind = ac.createBufferSource();
+        wind.buffer = getNoiseBuffer(ac);
+        const wf = ac.createBiquadFilter();
+        wf.type = 'bandpass';
+        wf.Q.setValueAtTime(1.4, t);
+        wf.frequency.setValueAtTime(280, t);
+        wf.frequency.exponentialRampToValueAtTime(1450, t + 0.45);
+        wf.frequency.exponentialRampToValueAtTime(340, t + 1.65);
+        const wg = ac.createGain();
+        wg.gain.setValueAtTime(0.0001, t);
+        wg.gain.linearRampToValueAtTime(0.20, t + 0.18);
+        wg.gain.exponentialRampToValueAtTime(0.0001, t + 1.7);
+        wind.connect(wf); wf.connect(wg); wg.connect(dry); wg.connect(wet);
+        wind.start(t); wind.stop(t + 1.75);
+
+        [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((freq, i) => {
+          const st = t + i * 0.075;
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(0.11, st + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + 1.9);
+          o.connect(g); g.connect(dry); g.connect(wet);
+          o.start(st); o.stop(st + 1.95);
+        });
+      } catch (_) {}
+    }
+
+    function playFlowerHairChime() {
+      try {
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, dry, wet } = bus;
+        const t = ac.currentTime + 0.02;
+        triggerHaptic([18, 28, 32]);
+
+        [523.25, 659.25, 783.99, 987.77, 1318.51, 1567.98].forEach((freq, idx) => {
+          const st = t + idx * 0.095;
+          const o = ac.createOscillator();
+          const o2 = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = 'sine';
+          o2.type = 'triangle';
+          o.frequency.setValueAtTime(freq, st);
+          o2.frequency.setValueAtTime(freq * 2.0, st);
+          const g2 = ac.createGain();
+          g2.gain.setValueAtTime(0.14, st);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(0.105, st + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + 2.65);
+          o.connect(g); o2.connect(g2); g2.connect(g);
+          g.connect(dry); g.connect(wet);
+          o.start(st); o2.start(st);
+          o.stop(st + 2.7); o2.stop(st + 2.7);
+        });
+      } catch (_) {}
+    }
+
+    function playTimeFreezeChime() {
+      try {
+        const bus = getClimaxBus();
+        if (!bus) return;
+        const { ac, wet } = bus;
+        const t = ac.currentTime + 0.01;
+        [1567.98, 2093.0].forEach((freq, idx) => {
+          const st = t + idx * 0.05;
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(0.08, st + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + 1.15);
+          o.connect(g); g.connect(wet);
+          o.start(st); o.stop(st + 1.2);
+        });
+      } catch (_) {}
+    }
+
     const CLIMAX_CUES = [
-      { id: 'whale',         time: 58.0,  fn: playWhaleSong },
-      { id: 'splash',        time: 69.1,  fn: playSplashBurst },
-      { id: 'egg_crack',     time: 81.8,  fn: playEggCrackRumble },
-      { id: 'egg_crack2',    time: 83.8,  fn: playEggCrackRumble },
-      { id: 'egg_shatter',   time: 85.35, fn: triggerEggShatterPuff },
-      { id: 'phoenix',       time: 85.40, fn: playPhoenixCry },
-      { id: 'phoenix_burst', time: 87.15, fn: () => { triggerPhoenixRebirthFireBurst(facingYawA); playFireIgnitionWhoosh(); } },
-      { id: 'stag',          time: 108.0, fn: playStagAuroraCall },
-      { id: 'lantern',       time: 124.0, fn: playLanternChime },
+      { id: 'whale',             time: 58.0,  fn: playWhaleSong },
+      { id: 'splash',            time: 69.1,  fn: playSplashBurst },
+      { id: 'egg_crack',         time: 81.8,  fn: playEggCrackRumble },
+      { id: 'egg_crack2',        time: 83.8,  fn: playEggCrackRumble },
+      { id: 'egg_shatter',       time: 85.35, fn: triggerEggShatterPuff },
+      { id: 'phoenix',           time: 85.40, fn: playPhoenixCry },
+      { id: 'phoenix_burst',     time: 87.15, fn: () => { triggerPhoenixRebirthFireBurst(facingYawA); playFireIgnitionWhoosh(); } },
+      { id: 'stag',              time: 108.0, fn: playStagAuroraCall },
+      { id: 'lantern',           time: 124.0, fn: playLanternChime },
+      { id: 'flower_hair_bloom', time: 137.8, fn: () => { triggerFlowerHairBloom(facingYawA); playFlowerHairChime(); } },
     ];
     const triggeredClimaxCues = new Set();
 
@@ -4655,20 +5424,204 @@
       let prevAcc = null;
       window.addEventListener('devicemotion', (e) => {
         if (!started) return;
+        const nowMs = performance.now();
+        if (nowMs - lastShakeMs <= 1600) return;
+
+        const pure = e.acceleration;
+        if (pure && pure.x !== null && pure.y !== null && pure.z !== null) {
+          const mag = Math.hypot(pure.x, pure.y, pure.z);
+          if (mag > 12.5) {
+            lastShakeMs = nowMs;
+            triggerShakeMeteorBurst();
+            return;
+          }
+        }
+
         const a = e.accelerationIncludingGravity;
         if (!a || a.x === null) return;
         if (prevAcc) {
           const d = Math.abs(a.x - prevAcc.x) + Math.abs(a.y - prevAcc.y) + Math.abs(a.z - prevAcc.z);
-          const nowMs = performance.now();
-          if (d > 26 && nowMs - lastShakeMs > 2200) {
+          if (d > 16.5) {
             lastShakeMs = nowMs;
-            triggerManualMeteor(nowMs * 0.001);
-            triggerHaptic([20, 30, 30]);
-            playTouchNote(0.5, 0.2, true);
+            triggerShakeMeteorBurst();
           }
         }
         prevAcc = { x: a.x, y: a.y, z: a.z };
       }, { passive: true });
+    }
+
+    function startBgmAndSensors(showDefaultHint = true) {
+      // 1. Trigger bgm.play() FIRST synchronously inside user gesture so iOS Safari never blocks audio!
+      try {
+        bgm.muted = false;
+        if (!isIOS) bgm.volume = 0;
+        const p = bgm.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            audioStarted = true;
+            hideAudioRescue();
+            if (!isIOS) {
+              let v = 0;
+              const fade = setInterval(() => {
+                v = Math.min(0.88, v + 0.05);
+                bgm.volume = v;
+                if (v >= 0.88) clearInterval(fade);
+              }, 80);
+            }
+          }).catch(() => { audioStarted = false; });
+        } else {
+          audioStarted = true;
+          hideAudioRescue();
+          if (!isIOS) bgm.volume = 0.88;
+        }
+      } catch (e) { audioStarted = false; }
+
+      ensureAudio();
+
+      if (showDefaultHint) {
+        showTouchHintOnce();
+      }
+
+      if (startOffsetSec > 0) {
+        const syncSeek = () => {
+          if (pendingSeekSec <= 0) return;
+          try {
+            if (Math.abs(bgm.currentTime - pendingSeekSec) > 1.5) bgm.currentTime = pendingSeekSec;
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          } catch (e) {}
+        };
+        try { bgm.currentTime = startOffsetSec; } catch (e) {}
+        bgm.addEventListener('loadedmetadata', syncSeek, { once: true });
+        bgm.addEventListener('playing', syncSeek, { once: true });
+      }
+
+      // 2. Request BOTH iOS orientation AND shake/accelerometer permissions after bgm.play()
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission().then((r) => {
+            if (r === 'granted') attachGyro();
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          }).catch(() => {
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          });
+        } else {
+          attachGyro();
+        }
+      } catch (e) { attachGyro(); }
+
+      try {
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+          DeviceMotionEvent.requestPermission().then((r) => {
+            if (r === 'granted') attachShakeListener();
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          }).catch(() => {
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          });
+        } else {
+          attachShakeListener();
+        }
+      } catch (e) { attachShakeListener(); }
+
+      setTimeout(() => {
+        if (started && bgm.paused) showAudioRescue();
+      }, 1500);
+
+      if (!isIOS) {
+        try {
+          if (world.requestFullscreen) world.requestFullscreen().catch(() => {});
+          else if (world.webkitRequestFullscreen) world.webkitRequestFullscreen();
+        } catch (e) {}
+        try {
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
+        } catch (e) {}
+      }
+    }
+
+    function triggerPrologueAwaken(dir = 1) {
+      if (started) return;
+      prologueActive = false;
+      prologuePointerDown = false;
+      if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
+
+      started = true;
+      startedPerfMs = performance.now();
+      cycleStartPerfMs = startedPerfMs;
+      prevSongT = 0;
+      pendingSeekSec = 0;
+      activeChIdx = 0;
+      facingYawA = camYaw;
+      facingYawB = camYaw;
+      facingBLatched = false;
+      triggeredClimaxCues.clear();
+      phoenixAmbientFeatherTimer = 0;
+      phoenixAmbientEmberAcc = 0;
+      prevPhoenixBeat = 0;
+      flowerAmbientPetalAcc = 0;
+      flowerAmbientFireflyAcc = 0;
+      wishNextSpawnSec = startedPerfMs * 0.001 + 3.2;
+
+      startBgmAndSensors(false);
+      playPrologueWindAwaken();
+
+      swipeDir = dir >= 0 ? 1 : -1;
+      swipeBlow = 1.0;
+      blowPeakHold = 1.0;
+      comboEnergy = 0.65;
+      pointerStrength = 0;
+      const flowerCenter = new THREE.Vector3(0, 1.25, 0);
+      pUniforms.uRippleOrigin.value.copy(flowerCenter);
+      pUniforms.uRippleColor.value.setHex(0xe0f2fe);
+      rippleRadius = 0.08;
+      rippleAmp = 1.55;
+
+      const seedCount = isMobile ? 22 : 34;
+      for (let i = 0; i < seedCount; i++) {
+        const a = (i / seedCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
+        spawnSceneSprite(dandelionTex, i % 2 === 0 ? 0xfff8dc : 0xbaf2ff, flowerCenter, {
+          kind: 'seed',
+          life: 3.1 + Math.random() * 0.9,
+          sx: 0.72 + Math.random() * 0.3,
+          sy: 0.92 + Math.random() * 0.3,
+          vx: swipeDir * (1.2 + Math.random() * 2.2) + Math.cos(a) * 0.7,
+          vy: 0.65 + Math.random() * 1.45,
+          vz: Math.sin(a) * 1.15,
+          rotSpeed: (Math.random() - 0.5) * 1.2,
+        });
+      }
+      const spCount = isMobile ? 90 : 140;
+      for (let i = 0; i < spCount; i++) {
+        const th = Math.random() * Math.PI * 2;
+        const ph = Math.acos(2 * Math.random() - 1);
+        const rad = Math.random() * 1.1;
+        const spd = 2.0 + Math.random() * 3.8;
+        const gold = i % 3 !== 0;
+        spawnSpark(
+          Math.sin(ph) * Math.cos(th) * rad,
+          1.25 + Math.cos(ph) * rad,
+          Math.sin(ph) * Math.sin(th) * rad,
+          swipeDir * (1.2 + Math.random() * 2.4) + Math.sin(ph) * Math.cos(th) * spd * 0.6,
+          0.5 + Math.cos(ph) * spd * 0.5,
+          Math.sin(ph) * Math.sin(th) * spd,
+          gold ? 1.0 : 0.58, gold ? 0.92 : 0.94, gold ? 0.56 : 1.0,
+          1.6 + Math.random() * 0.9,
+          0.18, 0.15, 0, 1.25, 0, 0.45
+        );
+      }
+
+      setTimeout(() => {
+        if (started && wishHudEl) {
+          wishHudEl.classList.add('visible');
+          syncWishHud();
+        }
+      }, 2000);
+    }
+
+    if (prologuePromptEl) {
+      prologuePromptEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+      prologuePromptEl.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (prologueActive && !started) triggerPrologueAwaken(1);
+      });
     }
 
     window.addEventListener('keydown', (e) => {
@@ -4682,6 +5635,17 @@
     });
 
     world.addEventListener('pointerdown', (e) => {
+      if (prologueActive && !started) {
+        prologuePointerDown = true;
+        prologueStartX = e.clientX;
+        prologueStartY = e.clientY;
+        prevPX = e.clientX;
+        prevPY = e.clientY;
+        prologueSwipeDist = 0;
+        pointerStrength = 0.85;
+        updateHitPoint(e.clientX, e.clientY);
+        return;
+      }
       if (!started) return;
       hideTouchHint();
       if (bgm.paused) {
@@ -4701,7 +5665,8 @@
         const pts = Array.from(activePointers.values());
         prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         twoFingerSteadySec = 0;
-        lastTwoFingerTimeMs = performance.now();
+        twoFingerLastPinchMoveMs = performance.now();
+        lastTwoFingerTimeMs = twoFingerLastPinchMoveMs;
         ensureAudio();
         return;
       }
@@ -4714,12 +5679,36 @@
       downStartX = e.clientX; downStartY = e.clientY;
       downTimeMs = performance.now();
       downTotalMove = 0;
+      downMaxDisp = 0;
       holdCharge = 0; holdHalfHaptic = false; holdFullHaptic = false;
       pointerStrength = 1.0;
       ensureAudio();
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (prologueActive && !started) {
+        if (!prologuePointerDown) return;
+        const dx = e.clientX - prevPX, dy = e.clientY - prevPY;
+        prevPX = e.clientX; prevPY = e.clientY;
+        prologueSwipeDist = Math.max(prologueSwipeDist, Math.hypot(e.clientX - prologueStartX, e.clientY - prologueStartY));
+        swipeDir = dx >= 0 ? 1 : -1;
+        swipeBlow = Math.max(swipeBlow, Math.min(0.92, prologueSwipeDist / 95));
+        updateHitPoint(e.clientX, e.clientY);
+        pointerStrength = 0.95;
+        if (Math.hypot(dx, dy) > 2.5) {
+          spawnTrailSparks(hitPoint, isMobile ? 2 : 3);
+          if (Math.random() < 0.35) {
+            spawnSceneSprite(dandelionTex, 0xfff8dc, hitPoint, {
+              kind: 'seed', life: 2.2, sx: 0.62, sy: 0.80,
+              vx: swipeDir * (0.9 + Math.random() * 1.1), vy: 0.45 + Math.random() * 0.55, vz: (Math.random() - 0.5) * 0.5,
+            });
+          }
+        }
+        if (prologueSwipeDist > 135) {
+          triggerPrologueAwaken(swipeDir);
+        }
+        return;
+      }
       if (!started) return;
       if (activePointers.has(e.pointerId)) {
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -4729,16 +5718,14 @@
         const pts = Array.from(activePointers.values());
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         const nowMs = performance.now();
-        const moveDt = Math.max(0.005, Math.min(0.08, (nowMs - lastTwoFingerTimeMs) / 1000));
         lastTwoFingerTimeMs = nowMs;
 
         if (prevPinchDist > 0) {
           const delta = d - prevPinchDist;
           userZoomOffset = Math.max(-7.0, Math.min(5.5, userZoomOffset - delta * 0.022));
-          if (Math.abs(delta) < 2.2) {
-            twoFingerSteadySec += moveDt;
-          } else {
-            twoFingerSteadySec = Math.max(0, twoFingerSteadySec - moveDt * 0.5);
+          if (Math.abs(delta) >= 3.2) {
+            twoFingerSteadySec = Math.max(0, twoFingerSteadySec - 0.08);
+            twoFingerLastPinchMoveMs = nowMs;
           }
         }
         prevPinchDist = d;
@@ -4750,9 +5737,13 @@
 
       const dx = e.clientX - prevPX, dy = e.clientY - prevPY;
       const spd = Math.hypot(dx, dy);
-      if (pointerDown) downTotalMove += spd;
+      if (pointerDown) {
+        downTotalMove += spd;
+        downMaxDisp = Math.max(downMaxDisp, Math.hypot(e.clientX - downStartX, e.clientY - downStartY));
+      }
 
-      if (pointerDown && spd > 0.5) {
+      const isIntentionalDrag = pointerDown && (downMaxDisp > 12 || ((performance.now() - downTimeMs) < 180 && spd > 2.2));
+      if (isIntentionalDrag && spd > 0.5) {
         dragYaw -= (dx / Math.max(300, w)) * 1.35;
         dragPitch = Math.max(-0.55, Math.min(0.65, dragPitch - (dy / Math.max(300, h)) * 0.95));
         pointerStrength = 1.0;
@@ -4771,7 +5762,7 @@
         pointerStrength = Math.max(pointerStrength, 0.55);
       }
 
-      if ((pointerDown || e.pointerType === 'mouse') && spd > 7) {
+      if ((isIntentionalDrag || e.pointerType === 'mouse') && spd > 7) {
         swipeDir = dx >= 0 ? 1 : -1;
         const blowGain = activeChIdx === 0 ? 1.0 : 0.85;
         swipeBlow = Math.min(1, swipeBlow + (spd / 55) * 0.35 * blowGain);
@@ -4780,6 +5771,15 @@
     });
 
     function handlePointerRelease(e, isCancel = false) {
+      if (prologueActive && !started) {
+        if (!prologuePointerDown) return;
+        prologuePointerDown = false;
+        if (!isCancel) {
+          triggerPrologueAwaken(swipeDir);
+        }
+        return;
+      }
+
       const hadTwoOrMore = activePointers.size >= 2;
       activePointers.delete(e.pointerId);
       if (hadTwoOrMore || activePointers.size >= 1) {
@@ -4805,20 +5805,21 @@
       const clientY = typeof e.clientY === 'number' ? e.clientY : prevPY;
       const { nx, ny } = updateHitPoint(clientX, clientY);
       const nowMs = performance.now();
+      downMaxDisp = Math.max(downMaxDisp, Math.hypot(clientX - downStartX, clientY - downStartY));
 
-      if (holdCharge > 0.25 && downTotalMove < 28) {
+      if (holdCharge > 0.22 && downMaxDisp < 34) {
         pUniforms.uRippleOrigin.value.copy(hitPoint);
         rippleRadius = 0.05;
-        rippleAmp = 1.15 + holdCharge * 1.25;
-        comboEnergy = Math.min(1, comboEnergy + 0.38);
-        spawnBurstSparks(hitPoint, isMobile ? 36 : 52, true);
-        triggerHaptic([20, 20, 45]);
+        rippleAmp = 1.65 + holdCharge * 1.45;
+        comboEnergy = Math.min(1, comboEnergy + 0.48);
+        spawnBurstSparks(hitPoint, isMobile ? 48 : 72, true);
+        triggerHaptic([22, 20, 55]);
         playTouchNote(nx, ny, true);
         holdCharge = 0;
         return;
       }
 
-      if (downTotalMove < 22 && nowMs - downTimeMs < 380) {
+      if (downMaxDisp < 24 && nowMs - downTimeMs < 460) {
         if (checkWishStarHit(clientX, clientY, nowMs * 0.001)) {
           comboEnergy = Math.min(1, comboEnergy + 0.55);
           return;
@@ -4835,27 +5836,116 @@
           spawnBurstSparks(hitPoint, isMobile ? 18 : 26, true);
         }
 
-        const isDoubleTap = (nowMs - lastTapMs < 320) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 50);
+        const isDoubleTap = (nowMs - lastTapMs < 420) && (Math.hypot(clientX - lastTapX, clientY - lastTapY) < 78);
         if (isDoubleTap) {
           lastTapMs = 0;
-          rippleAmp = 1.25;
-          comboEnergy = Math.min(1, comboEnergy + 0.42);
+          rippleAmp = 1.38;
+          comboEnergy = Math.min(1, comboEnergy + 0.45);
           if (activeChIdx === 0) {
             swipeBlow = 1.0;
-            spawnBurstSparks(hitPoint, 28, true);
+            for (let i = 0; i < (isMobile ? 12 : 18); i++) {
+              const a = (i / 18) * Math.PI * 2 + Math.random() * 0.3;
+              spawnSceneSprite(dandelionTex, i % 2 === 0 ? 0xfff8dc : 0xbaf2ff, hitPoint, {
+                kind: 'seed', life: 3.0, sx: 0.78, sy: 0.98,
+                vx: Math.cos(a) * 1.6 + 0.8, vy: 1.0 + Math.random() * 1.0, vz: Math.sin(a) * 1.2,
+              });
+            }
+            spawnBurstSparks(hitPoint, 36, true);
+            playTouchNote(nx, ny, true);
+          } else if (activeChIdx === 1) {
+            const bCols = [0xf472b6, 0xfef08a, 0xc084fc, 0x67e8f9];
+            for (let i = 0; i < 12; i++) {
+              const a = (i / 12) * Math.PI * 2;
+              spawnSceneSprite(butterflyTex, bCols[i % bCols.length], hitPoint, {
+                kind: 'butterfly', life: 3.1, sx: 0.95, sy: 0.82,
+                vx: Math.cos(a) * 1.85, vy: 0.95 + Math.random() * 0.85, vz: Math.sin(a) * 1.55,
+              });
+            }
+            spawnBurstSparks(hitPoint, 30, true);
+            playTouchNote(nx, ny, true);
+          } else if (activeChIdx === 2) {
+            spawnLakeRipple(hitPoint.x, hitPoint.z);
+            setTimeout(() => { if (started) spawnLakeRipple(hitPoint.x + 0.2, hitPoint.z - 0.2); }, 180);
+            for (let i = 0; i < 12; i++) {
+              spawnSceneSprite(bubbleTex, i % 2 === 0 ? 0x67e8f9 : 0xc084fc, hitPoint, {
+                kind: 'bubble', life: 2.9, sx: 0.56 + Math.random() * 0.4, sy: 0.56 + Math.random() * 0.4,
+                ox: (Math.random() - 0.5) * 1.4, oy: (Math.random() - 0.5) * 0.7, oz: (Math.random() - 0.5) * 0.8,
+                vy: 1.2 + Math.random() * 0.9,
+              });
+            }
+            spawnBurstSparks(hitPoint, 44, true);
+            playSplashBurst();
+          } else if (activeChIdx === 3) {
+            spawnLakeRipple(hitPoint.x, hitPoint.z);
+            for (let i = 0; i < 3; i++) {
+              spawnSceneSprite(lotusBloomTex, 0xffffff, hitPoint, {
+                kind: 'lotus', life: 3.2, sx: 1.35, sy: 1.35,
+                ox: (i - 1) * 1.25, vy: 0.14 + i * 0.04, rotSpeed: 0.25,
+              });
+            }
+            for (let i = 0; i < 6; i++) {
+              spawnSceneSprite(fishTex, i % 2 === 0 ? 0xfda4af : 0xfbbf24, hitPoint, {
+                kind: 'fish', life: 3.0, sx: 0.82, sy: 0.52, phase: (i / 6) * Math.PI * 2,
+                vx: (Math.random() - 0.5) * 0.6, vy: 0.35, vz: (Math.random() - 0.5) * 0.6,
+              });
+            }
             playTouchNote(nx, ny, true);
           } else if (activeChIdx === 4) {
             manualWhaleBoost = 1.0;
             playWhaleSong();
             spawnLakeRipple(0, 0);
+            for (let i = 0; i < 8; i++) {
+              spawnSceneSprite(fishTex, i % 2 === 0 ? 0x38bdf8 : 0xfb7185, hitPoint, {
+                kind: 'fish', life: 3.0, sx: 0.92, sy: 0.58, phase: (i / 8) * Math.PI * 2,
+                vx: (Math.random() - 0.5) * 0.8, vy: 0.75 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.8,
+              });
+            }
+          } else if (activeChIdx === 5) {
+            for (let i = 0; i < 3; i++) {
+              spawnSceneSprite(saturnRingTex, 0xffffff, hitPoint, {
+                kind: 'saturn', life: 2.3, sx: 1.15 + i * 0.25, sy: 1.15 + i * 0.25,
+                ox: (i - 1) * 1.1, rot: -0.35 + i * 0.25, rotSpeed: 1.6,
+              });
+            }
+            spawnBurstSparks(hitPoint, isMobile ? 36 : 52, true);
+            triggerManualMeteor(nowMs * 0.001);
+            playTouchNote(nx, ny, true);
           } else if (activeChIdx === 6) {
             manualPhoenixBoost = 1.0;
             playPhoenixCry();
             triggerPhoenixRebirthFireBurst(facingYawA);
             spawnBurstSparks(hitPoint, isMobile ? 32 : 44, true);
+          } else if (activeChIdx === 7) {
+            for (let i = 0; i < 5; i++) {
+              spawnSceneSprite(auroraTex, i % 2 === 0 ? 0x6ee7b7 : 0x38bdf8, hitPoint, {
+                kind: 'aurora', life: 3.0, sx: 1.5, sy: 1.45, ox: (i - 2) * 1.1, oy: 0.6, vy: 0.8,
+              });
+            }
+            for (let i = 0; i < 14; i++) {
+              spawnSceneSprite(snowflakeTex, 0xe0f2fe, hitPoint, {
+                kind: 'snow', life: 3.2, sx: 0.55 + Math.random() * 0.25, sy: 0.55 + Math.random() * 0.25,
+                ox: (Math.random() - 0.5) * 3.8, oy: 1.5 + Math.random() * 1.2, oz: (Math.random() - 0.5) * 1.6,
+                vy: -0.65 - Math.random() * 0.4, rotSpeed: (Math.random() - 0.5) * 1.8,
+              });
+            }
+            playStagAuroraCall();
+          } else if (activeChIdx === 8) {
+            for (let i = 0; i < 10; i++) {
+              const lp = hitPoint.clone();
+              lp.x += (Math.random() - 0.5) * 3.6;
+              lp.z += (Math.random() - 0.5) * 2.2;
+              spawnUserLantern(lp);
+            }
+            for (let i = 0; i < 14; i++) {
+              spawnSceneSprite(petalTex, i % 2 === 0 ? 0xfef08a : 0xfbcfe8, hitPoint, {
+                kind: 'petal', life: 3.0, sx: 0.54, sy: 0.54,
+                ox: (Math.random() - 0.5) * 2.6, vy: -0.35 - Math.random() * 0.35, rotSpeed: (Math.random() - 0.5) * 2.4,
+              });
+            }
+            playLanternChime();
           } else {
-            triggerManualMeteor(nowMs * 0.001);
-            playTouchNote(nx, ny, true);
+            triggerFlowerHairBloom(facingYawA);
+            playFlowerHairChime();
           }
         } else {
           playChapterTapSfx(activeChIdx, nx, ny);
@@ -4894,32 +5984,9 @@
     });
 
     btnStart.addEventListener('click', () => {
-      // 1. Trigger bgm.play() FIRST synchronously inside click gesture so iOS Safari never blocks it!
-      try {
-        bgm.muted = false;
-        if (!isIOS) bgm.volume = 0;
-        const p = bgm.play();
-        if (p && typeof p.then === 'function') {
-          p.then(() => {
-            audioStarted = true;
-            hideAudioRescue();
-            if (!isIOS) {
-              let v = 0;
-              const fade = setInterval(() => {
-                v = Math.min(0.88, v + 0.05);
-                bgm.volume = v;
-                if (v >= 0.88) clearInterval(fade);
-              }, 80);
-            }
-          }).catch(() => { audioStarted = false; });
-        } else {
-          audioStarted = true;
-          hideAudioRescue();
-          if (!isIOS) bgm.volume = 0.88;
-        }
-      } catch (e) { audioStarted = false; }
-
       started = true;
+      prologueActive = false;
+      if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
       startedPerfMs = performance.now();
       cycleStartPerfMs = startedPerfMs - startOffsetSec * 1000;
       prevSongT = startOffsetSec;
@@ -4932,63 +5999,18 @@
       phoenixAmbientFeatherTimer = 0;
       phoenixAmbientEmberAcc = 0;
       prevPhoenixBeat = 0;
+      flowerAmbientPetalAcc = 0;
+      flowerAmbientFireflyAcc = 0;
       wishNextSpawnSec = startedPerfMs * 0.001 + 2.8;
       if (wishHudEl) wishHudEl.classList.add('visible');
       syncWishHud();
-      ensureAudio();
-      showTouchHintOnce();
+
+      startBgmAndSensors(true);
+
       if (autoUnlockWish5) {
         setTimeout(() => {
           if (started) startMeteorShower();
         }, 450);
-      }
-
-      if (startOffsetSec > 0) {
-        const syncSeek = () => {
-          if (pendingSeekSec <= 0) return;
-          try {
-            if (Math.abs(bgm.currentTime - pendingSeekSec) > 1.5) bgm.currentTime = pendingSeekSec;
-            if (started && bgm.paused) bgm.play().catch(() => {});
-          } catch (e) {}
-        };
-        try { bgm.currentTime = startOffsetSec; } catch (e) {}
-        bgm.addEventListener('loadedmetadata', syncSeek, { once: true });
-        bgm.addEventListener('playing', syncSeek, { once: true });
-      }
-
-      // Single permission flow after bgm.play() to avoid stealing iOS user gesture
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          DeviceOrientationEvent.requestPermission().then((r) => {
-            if (r === 'granted') {
-              attachGyro();
-              attachShakeListener();
-            }
-            if (started && bgm.paused) bgm.play().catch(() => {});
-          }).catch(() => {
-            if (started && bgm.paused) bgm.play().catch(() => {});
-          });
-        } else {
-          attachGyro();
-          attachShakeListener();
-        }
-      } catch (e) {
-        attachGyro();
-        attachShakeListener();
-      }
-
-      setTimeout(() => {
-        if (started && bgm.paused) showAudioRescue();
-      }, 1500);
-
-      if (!isIOS) {
-        try {
-          if (world.requestFullscreen) world.requestFullscreen().catch(() => {});
-          else if (world.webkitRequestFullscreen) world.webkitRequestFullscreen();
-        } catch (e) {}
-        try {
-          if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-        } catch (e) {}
       }
 
       gate.classList.add('fade-out');
@@ -5025,7 +6047,7 @@
     });
 
     // =========================================================================
-    // 9-CHAPTER AUDIO-SYNCED SCHEDULE, TINTS & CONTINUOUS CAMERA KEYFRAMES
+    // 10-CHAPTER AUDIO-SYNCED SCHEDULE, TINTS & CONTINUOUS CAMERA KEYFRAMES
     // =========================================================================
     const CHAPTER_SCHEDULE = [
       { start: 0.0,   holdEnd: 14.8,  end: 18.0,  from: 0, to: 1, transType: 0 }, // Ch 0: Dandelion -> Wind-Peel -> Butterfly
@@ -5036,7 +6058,8 @@
       { start: 73.0,  holdEnd: 77.2,  end: 85.5,  from: 5, to: 6, transType: 5 }, // Ch 5: Galaxy -> 1:17.2 Sculpted Egg -> 1:25.5 Supernova Hatching
       { start: 85.5,  holdEnd: 98.0,  end: 101.0, from: 6, to: 7, transType: 6 }, // Ch 6: Imperial Phoenix -> Feather Aurora -> Crystal Stag
       { start: 101.0, holdEnd: 113.0, end: 116.0, from: 7, to: 8, transType: 7 }, // Ch 7: Crystal Stag & Aurora -> Antler Growth -> Tree & Lanterns
-      { start: 116.0, holdEnd: 134.5, end: 146.5, from: 8, to: 0, transType: 8 }, // Ch 8: Tree & 140 Lanterns (2:04 peak) -> Lullaby Rebirth -> Dandelion
+      { start: 116.0, holdEnd: 128.0, end: 131.5, from: 8, to: 9, transType: 8 }, // Ch 8: Tree & 140 Lanterns (2:04 peak) -> Moonlit Hilltop Silhouette
+      { start: 131.5, holdEnd: 145.5, end: 151.4, from: 9, to: 0, transType: 9 }, // Ch 9: Placing Glowing Blossom in Hair -> Sakura Breeze Rebirth -> Dandelion
     ];
 
     const CHAPTER_TINTS = [
@@ -5049,6 +6072,7 @@
       { a: new THREE.Color(0x12050d), b: new THREE.Color(0x2e0e0f), c: new THREE.Color(0x451a10), mw: 0.35, aura: new THREE.Color(0xf97316), water: 0.0 },
       { a: new THREE.Color(0x03111c), b: new THREE.Color(0x0a2e38), c: new THREE.Color(0x26164a), mw: 0.85, aura: new THREE.Color(0x10b981), water: 1.0 },
       { a: new THREE.Color(0x05081a), b: new THREE.Color(0x15143a), c: new THREE.Color(0x2d1832), mw: 0.92, aura: new THREE.Color(0xfbbf24), water: 1.0 },
+      { a: new THREE.Color(0x05081a), b: new THREE.Color(0x131130), c: new THREE.Color(0x281332), mw: 0.85, aura: new THREE.Color(0x4c1d4b), water: 0.0 },
     ];
 
     const ENERGY_KEYS = [
@@ -5080,6 +6104,7 @@
       { pitch:  0.06, dist: 15.6, lookY: -0.35 }, // 6 Imperial Phoenix
       { pitch:  0.06, dist: 14.8, lookY:  0.05 }, // 7 Crystal Stag & Aurora
       { pitch:  0.10, dist: 15.0, lookY:  0.35 }, // 8 Tree of Light & Lanterns
+      { pitch:  0.04, dist: 13.8, lookY:  0.20 }, // 9 Silhouette Couple — Blossom in Hair
     ];
 
     function getContinuousCameraPose(songT, elapsed, chIdx, morphT, whaleBreach) {
@@ -5151,23 +6176,38 @@
         if (Math.abs(dragPitch) < 0.002) dragPitch = 0;
       }
 
-      const wantSlowMo = started && (spaceSlowMo || (activePointers.size === 2 && twoFingerSteadySec > 0.28));
-      slowMoFactor += ((wantSlowMo ? 0.10 : 1.0) - slowMoFactor) * Math.min(1, dt * 6.5);
+      if (started && activePointers.size >= 2 && (now - twoFingerLastPinchMoveMs) > 60) {
+        twoFingerSteadySec += dt;
+      } else if (activePointers.size < 2) {
+        twoFingerSteadySec = 0;
+      }
+
+      const wantSlowMo = started && (spaceSlowMo || (activePointers.size === 2 && twoFingerSteadySec > 0.18));
+      if (wantSlowMo && !wasSlowMoActive) {
+        playTimeFreezeChime();
+        triggerHaptic([18, 25, 22]);
+      }
+      wasSlowMoActive = wantSlowMo;
+      slowMoFactor += ((wantSlowMo ? 0.04 : 1.0) - slowMoFactor) * Math.min(1, dt * 8.0);
       simTime += dt * slowMoFactor;
       if (slowmoBadgeEl) slowmoBadgeEl.classList.toggle('visible', slowMoFactor < 0.55);
 
-      if (activePointers.size === 2) {
+      if (started && activePointers.size === 2) {
         const pts = Array.from(activePointers.values());
         updateHitPointToVec(pts[0].x, pts[0].y, arcP1);
         updateHitPointToVec(pts[1].x, pts[1].y, arcP2);
         arcGroup.visible = true;
         camera.getWorldDirection(camFwdTmp);
         updateDualFingerArc(elapsed, camFwdTmp);
-        if (Math.random() < 0.35) {
+        const arcSparks = slowMoFactor < 0.45 ? 3 : (Math.random() < 0.45 ? 1 : 0);
+        for (let as = 0; as < arcSparks; as++) {
+          const tArc = Math.random();
           spawnSpark(
-            (arcP1.x + arcP2.x) * 0.5, (arcP1.y + arcP2.y) * 0.5, (arcP1.z + arcP2.z) * 0.5,
+            THREE.MathUtils.lerp(arcP1.x, arcP2.x, tArc),
+            THREE.MathUtils.lerp(arcP1.y, arcP2.y, tArc),
+            THREE.MathUtils.lerp(arcP1.z, arcP2.z, tArc),
             (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4,
-            0.7, 0.95, 1.0, 0.55
+            0.72, 0.95, 1.0, 0.58
           );
         }
       } else {
@@ -5192,33 +6232,46 @@
           phoenixAmbientFeatherTimer = 0;
           phoenixAmbientEmberAcc = 0;
           prevPhoenixBeat = 0;
+          flowerAmbientPetalAcc = 0;
+          flowerAmbientFireflyAcc = 0;
         }
         prevSongT = songT;
       }
 
       swipeBlow = Math.max(0, swipeBlow - dt * 0.85);
-      pointerStrength = Math.max(0, pointerStrength - dt * (pointerDown ? 0.2 : 1.6));
+      pointerStrength = Math.max(0, pointerStrength - dt * ((pointerDown || prologuePointerDown) ? 0.2 : 1.6));
 
-      if (started && pointerDown && downTotalMove < 28) {
+      if (started && pointerDown && downMaxDisp < 34) {
         const elapsedHoldSec = (now - downTimeMs) / 1000;
-        const holdDelay = godModeUnlocked ? 0.16 : 0.22;
-        const holdDur = godModeUnlocked ? 0.62 : 1.1;
+        const holdDelay = godModeUnlocked ? 0.14 : 0.20;
+        const holdDur = godModeUnlocked ? 0.58 : 0.95;
         if (elapsedHoldSec > holdDelay) {
           holdCharge = Math.min(1.0, (elapsedHoldSec - holdDelay) / holdDur);
-          pointerStrength = Math.max(pointerStrength, 0.90);
+          pointerStrength = Math.max(pointerStrength, 0.95);
           if (!holdHalfHaptic && holdCharge >= 0.45) { holdHalfHaptic = true; triggerHaptic(14); }
           if (!holdFullHaptic && holdCharge >= 0.95) { holdFullHaptic = true; triggerHaptic(24); }
-          for (let s = 0; s < 2; s++) {
+          const pullCount = isMobile ? 3 : 4;
+          for (let s = 0; s < pullCount; s++) {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 1.6 + Math.random() * 1.4;
+            const rad = 2.0 + Math.random() * 2.0;
             const ox = Math.cos(ang) * rad;
             const oy = (Math.random() - 0.5) * rad;
             const oz = Math.sin(ang) * rad;
-            spawnSpark(hitPoint.x + ox, hitPoint.y + oy, hitPoint.z + oz, -ox * 1.35, -oy * 1.35, -oz * 1.35, 1.0, 0.92, 0.55, 0.58);
+            spawnSpark(hitPoint.x + ox, hitPoint.y + oy, hitPoint.z + oz, -ox * 1.6, -oy * 1.6, -oz * 1.6, 1.0, 0.86, 0.62, 0.58);
           }
         }
       } else if (!pointerDown) {
         holdCharge = Math.max(0, holdCharge - dt * 4.5);
+      }
+
+      if (holdCharge > 0.02 && started) {
+        holdOrbSprite.position.copy(hitPoint);
+        holdOrbSprite.scale.setScalar(0.55 + holdCharge * 1.65 + Math.sin(elapsed * 14.0) * 0.12);
+        holdOrbMat.rotation = elapsed * 2.6;
+        holdOrbMat.opacity = Math.min(0.95, holdCharge * 1.15);
+      } else {
+        holdOrbMat.opacity = 0;
+        holdOrbSprite.position.y = 9999;
       }
 
       if (rippleAmp > 0.002) {
@@ -5281,8 +6334,8 @@
           facingYawB = camYaw;
           facingBLatched = true;
         }
-        // Egg is radially symmetric around Y: keep aligning Phoenix hatch facingYawB to camYaw until 85.15s!
-        if (chIdx === 5 && songT < 85.15) {
+        // Egg is radially symmetric around Y: keep aligning Phoenix hatch facingYawB to camYaw until 85.15s; align Ch 9 silhouette dead-front until 131.2s!
+        if ((chIdx === 5 && songT < 85.15) || (chIdx === 8 && songT >= 128.0 && songT < 131.2)) {
           facingYawB = camYaw;
         }
       }
@@ -5312,6 +6365,12 @@
         phoenixUnfold = rawUnfold * rawUnfold * (3.0 - 2.0 * rawUnfold);
       }
       pUniforms.uPhoenixUnfold.value = phoenixUnfold;
+      pUniforms.uFlowerMoment.value = (started && songT >= 131.0)
+        ? THREE.MathUtils.smoothstep(songT, 132.4, 137.8)
+        : 0;
+      pUniforms.uFlowerBloom.value = (started && songT >= 137.4)
+        ? THREE.MathUtils.smoothstep(songT, 137.4, 138.6) * (1.0 - 0.35 * THREE.MathUtils.smoothstep(songT, 141.5, 145.5))
+        : 0;
 
       const tintA = CHAPTER_TINTS[ch.from], tintB = CHAPTER_TINTS[ch.to] || tintA;
       if (morphT > 0.001) {
@@ -5366,6 +6425,7 @@
         peakEnv(songT, 87.2, 1.4, 5.2) * 1.00 +
         peakEnv(songT, 108.3, 0.65, 4.8) * 0.88 +
         peakEnv(songT, 124.3, 0.65, 4.8) * 0.92 +
+        peakEnv(songT, 138.0, 0.50, 4.0) * 0.65 +
         manualPhoenixBoost * 0.90
       ) : 0;
       pUniforms.uClimaxPulse.value = climaxPulse;
@@ -5394,9 +6454,15 @@
           yawRate = 0.006; // Near-locked dead-front symmetrical IMAX wing-spread & fire reveal!
         } else if (chIdx === 6 && songT >= 88.4) {
           yawRate = 0.105 * Math.sin((songT - 88.4) * 0.42); // Graceful artistic parallax sweep
+        } else if (songT >= 131.0 && songT < 139.0) {
+          yawRate = 0.008; // Gentle dead-front framing for silhouette flower-in-hair moment
+        } else if (chIdx === 9 && songT >= 139.0) {
+          yawRate = 0.065 * Math.sin((songT - 139.0) * 0.38);
         } else if (chIdx === 5) {
           yawRate = 0.12;
         }
+      } else if (prologueActive) {
+        yawRate = 0.032 * Math.cos(elapsed * 0.18);
       }
       autoOrbitYaw += yawRate * dt;
 
@@ -5412,7 +6478,7 @@
       [autoCamDist, autoCamDistVel]       = stepSpring(autoCamDist,    autoCamDistVel,    targetPose.dist,  3.2, dt);
       [autoLookY, autoLookYVel]           = stepSpring(autoLookY,      autoLookYVel,      targetPose.lookY, 3.2, dt);
 
-      const hatchGyroDamp = (started && songT >= 84.6 && songT < 88.4) ? 0.35 : 1.0;
+      const hatchGyroDamp = (started && ((songT >= 84.6 && songT < 88.4) || (songT >= 131.0 && songT < 139.0))) ? 0.35 : 1.0;
       const desiredYaw = startYawRad + (gyroActive ? smoothGyroYaw * hatchGyroDamp : 0) + dragYaw + autoOrbitYaw;
       const desiredPitch = Math.max(-0.85, Math.min(0.85, autoOrbitPitch + (gyroActive ? smoothGyroPitch : 0) + dragPitch));
       camYaw += shortestAngleDiff(desiredYaw, camYaw) * Math.min(1, dt * 5.2);
@@ -5433,8 +6499,14 @@
       camera.getWorldDirection(skyUniforms.uCamDir.value);
 
       updateMeteor(started ? songT : -1, elapsed, camYaw);
+      if (prologueActive && !started) {
+        stepPrologueFireflies(dt);
+      }
       if (started && chIdx === 6 && songT >= 87.05 && songT < 100.2) {
         stepPhoenixAmbientFx(dt, simTime, songT, facingYawA);
+      }
+      if (started && chIdx === 9 && songT >= 137.8 && songT < 146.8) {
+        stepFlowerSceneAmbientFx(dt, songT, facingYawA);
       }
       stepSparks(dt);
       stepUserLanterns(dt, elapsed);
