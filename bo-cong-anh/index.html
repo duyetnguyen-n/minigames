@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb13';
+      const APP_VER = '20261211-cb14';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -784,10 +784,8 @@
     let micState = 'idle'; // 'idle' | 'requesting' | 'listening' | 'denied'
     let htmlAudioUnlocked = false;
     let micStream = null;
-    let micAudioCtx = null;
     let micSource = null;
     let micAnalyser = null;
-    let micMuteGain = null;
     let micFreqData = null;
     let micTimeData = null;
     let micRequestStartMs = 0;
@@ -8602,8 +8600,7 @@
 
     function unlockAllHtmlAudioSync() {
       ensureAudio();
-      if (htmlAudioUnlocked) return Promise.resolve();
-      const tasks = [];
+      if (htmlAudioUnlocked) return;
       [bgm, bgmRose, bgmReject].forEach((el) => {
         if (!el || !el.paused) return;
         const prevMuted = el.muted;
@@ -8611,7 +8608,7 @@
           el.muted = true;
           const p = el.play();
           if (p && typeof p.then === 'function') {
-            tasks.push(p.then(() => {
+            p.then(() => {
               htmlAudioUnlocked = true;
               try {
                 if (expMode === 'prologue' || (el === bgm && expMode !== 'main') || (el === bgmRose && expMode !== 'rose_accept') || (el === bgmReject && expMode !== 'heart_reject')) {
@@ -8620,17 +8617,12 @@
                 }
                 el.muted = prevMuted;
               } catch (_) {}
-            }).catch(() => { try { el.muted = prevMuted; } catch (_) {} }));
+            }).catch(() => { try { el.muted = prevMuted; } catch (_) {} });
           }
         } catch (_) {
           try { el.muted = prevMuted; } catch (_) {}
         }
       });
-      if (!tasks.length) return Promise.resolve();
-      return Promise.race([
-        Promise.allSettled(tasks),
-        new Promise((resolve) => setTimeout(resolve, 280)),
-      ]);
     }
 
     function requestMicStreamWithTimeout(constraints, timeoutMs = 12000) {
@@ -8667,18 +8659,11 @@
       if (micAnalyser) {
         try { micAnalyser.disconnect(); } catch (_) {}
       }
-      if (micMuteGain) {
-        try { micMuteGain.disconnect(); } catch (_) {}
-      }
       micSource = ctx.createMediaStreamSource(stream);
       micAnalyser = ctx.createAnalyser();
       micAnalyser.fftSize = 512;
-      micAnalyser.smoothingTimeConstant = 0.55;
-      micMuteGain = ctx.createGain();
-      micMuteGain.gain.value = 0.0;
+      micAnalyser.smoothingTimeConstant = 0.58;
       micSource.connect(micAnalyser);
-      micAnalyser.connect(micMuteGain);
-      micMuteGain.connect(ctx.destination);
       micFreqData = new Uint8Array(micAnalyser.frequencyBinCount);
       micTimeData = new Uint8Array(micAnalyser.fftSize);
     }
@@ -8696,17 +8681,6 @@
         try { micAnalyser.disconnect(); } catch (_) {}
         micAnalyser = null;
       }
-      if (micMuteGain) {
-        try { micMuteGain.disconnect(); } catch (_) {}
-        micMuteGain = null;
-      }
-      if (micAudioCtx) {
-        try { micAudioCtx.close().catch(() => {}); } catch (_) {}
-        micAudioCtx = null;
-      }
-      if (navigator.audioSession) {
-        try { navigator.audioSession.type = 'playback'; } catch (_) {}
-      }
       micFreqData = null;
       micTimeData = null;
       micBlowCharge = 0;
@@ -8720,20 +8694,15 @@
 
     async function armMicrophoneAndAudio() {
       if (micState === 'listening') {
-        try {
-          if (micAudioCtx && micAudioCtx.state === 'interrupted' && micStream) {
-            try { micAudioCtx.close().catch(() => {}); } catch (_) {}
-            const AC = window.AudioContext || window.webkitAudioContext;
-            if (AC) {
-              micAudioCtx = new AC();
-              micAudioCtx.resume().catch(() => {});
-              wireMicGraphToStream(micAudioCtx, micStream);
-            }
-          } else if (micAudioCtx && micAudioCtx.state !== 'running') {
-            micAudioCtx.resume().catch(() => {});
+        const tracks = micStream ? micStream.getAudioTracks() : [];
+        if (tracks.length > 0 && tracks[0].readyState === 'live') {
+          if (audioCtx && audioCtx.state !== 'running') {
+            audioCtx.resume().catch(() => {});
           }
-        } catch (_) {}
-        return;
+          return;
+        }
+        // Track was ended while still in listening UI — clean up and re-arm cleanly
+        disarmMicrophone();
       }
       if (micState === 'requesting' && (performance.now() - micRequestStartMs) < 12000) return;
 
@@ -8743,30 +8712,17 @@
         return;
       }
 
-      // Synchronously inside tap gesture: unlock HTMLAudio first (short 280ms cap so
-      // .pause() never collides with iOS getUserMedia() on repeat visits), and create
-      // dedicated micAudioCtx without ever awaiting resume().
-      const unlockWait = unlockAllHtmlAudioSync();
-      try {
-        if (micAudioCtx) {
-          try { micAudioCtx.close().catch(() => {}); } catch (_) {}
-          micAudioCtx = null;
-        }
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          micAudioCtx = new AC();
-          micAudioCtx.resume().catch(() => {});
-        }
-      } catch (_) {}
+      // Synchronously inside tap gesture (exact 7912445 single-AudioContext flow):
+      // NO second AudioContext, NO navigator.audioSession switch, NO await before getUserMedia()
+      unlockAllHtmlAudioSync();
+      if (audioCtx && audioCtx.state !== 'running') {
+        audioCtx.resume().catch(() => {});
+      }
 
       micState = 'requesting';
       micRequestStartMs = performance.now();
       updateProloguePromptUI();
       try {
-        await unlockWait;
-        if (navigator.audioSession) {
-          try { navigator.audioSession.type = 'play-and-record'; } catch (_) {}
-        }
         try {
           micStream = await requestMicStreamWithTimeout({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -8777,14 +8733,11 @@
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'MicTimeout') throw err;
           micStream = await requestMicStreamWithTimeout({ audio: true, video: false }, 8000);
         }
-        if (!micAudioCtx || micAudioCtx.state === 'closed') {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) micAudioCtx = new AC();
+        ensureAudio();
+        if (audioCtx && audioCtx.state !== 'running') {
+          audioCtx.resume().catch(() => {});
         }
-        if (micAudioCtx && micAudioCtx.state !== 'running') {
-          micAudioCtx.resume().catch(() => {});
-        }
-        wireMicGraphToStream(micAudioCtx, micStream);
+        wireMicGraphToStream(audioCtx, micStream);
 
         micNoiseFloor = 24;
         micBlowCharge = 0;
@@ -8814,15 +8767,18 @@
       const nowMs = performance.now();
       const listenAgeMs = nowMs - micListeningSinceMs;
       const tracks = micStream ? micStream.getAudioTracks() : [];
-      if (listenAgeMs > 600 && (!tracks.length || tracks[0].readyState === 'ended')) {
-        disarmMicrophone();
-        updateProloguePromptUI();
+      if (!tracks.length || tracks[0].readyState === 'ended') {
+        micBlowCharge = 0;
+        micBlowRaw = 0;
+        if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+        if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
+        if (blowMeterLabelEl) blowMeterLabelEl.textContent = '🎙️ Mic bị ngắt · Chạm vào đây để bật lại';
         return;
       }
-      if (micAudioCtx && micAudioCtx.state !== 'running') {
+      if (audioCtx && audioCtx.state !== 'running') {
         if (nowMs - lastMicResumeTryMs > 900) {
           lastMicResumeTryMs = nowMs;
-          micAudioCtx.resume().catch(() => {});
+          audioCtx.resume().catch(() => {});
         }
         if (listenAgeMs > 1200 && blowMeterLabelEl) {
           blowMeterLabelEl.textContent = '🎙️ Chạm nhẹ vào thanh này để đánh thức Mic';
@@ -8835,7 +8791,7 @@
         micBlowRaw = 0;
         if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
         if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
-        if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
+        if (blowMeterLabelEl && (!audioCtx || audioCtx.state === 'running')) {
           blowMeterLabelEl.textContent = '🎙️ Đang chuẩn bị mic...';
         }
         return;
@@ -8870,7 +8826,7 @@
         micBlowRaw = 0;
         if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
         if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
-        if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
+        if (blowMeterLabelEl && (!audioCtx || audioCtx.state === 'running')) {
           blowMeterLabelEl.textContent = '🎙️ Đang chuẩn bị mic...';
         }
         return;
@@ -8898,7 +8854,7 @@
       }
       const pct = Math.round(micBlowCharge * 100);
       if (blowMeterFillEl) blowMeterFillEl.style.width = `${pct}%`;
-      if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
+      if (blowMeterLabelEl && (!audioCtx || audioCtx.state === 'running')) {
         if (pct >= 80) blowMeterLabelEl.textContent = '🔥 Sắp đủ gió — Bay ngay thôi! ✨';
         else if (pct >= 25) blowMeterLabelEl.textContent = '💨 Đang thổi tốt — Thêm chút nữa!';
         else blowMeterLabelEl.textContent = roseModeUnlocked ? '💨 Thổi đầy thanh để cánh hồng bay 🌹' : '💨 Thổi đầy thanh để hoa bay ✨';
@@ -8911,13 +8867,6 @@
         triggerPrologueAwaken(1);
       }
     }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden && micState !== 'idle' && (expMode === 'prologue' || expMode === 'rose_accept')) {
-        disarmMicrophone();
-        updateProloguePromptUI();
-      }
-    });
 
     function triggerPrologueAwaken(dir = 1) {
       if (expMode !== 'prologue' && !(expMode === 'rose_accept' && roseBlowReady)) return;
@@ -9155,22 +9104,8 @@
         e.stopPropagation();
         const readyToBlow = (prologueActive && !started) || (expMode === 'rose_accept' && roseBlowReady);
         if (!readyToBlow) return;
-        if (micState === 'idle' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 12000)) {
+        if (micState === 'idle' || micState === 'listening' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 12000)) {
           armMicrophoneAndAudio();
-        } else if (micState === 'listening') {
-          try {
-            if (micAudioCtx && micAudioCtx.state === 'interrupted' && micStream) {
-              try { micAudioCtx.close().catch(() => {}); } catch (_) {}
-              const AC = window.AudioContext || window.webkitAudioContext;
-              if (AC) {
-                micAudioCtx = new AC();
-                micAudioCtx.resume().catch(() => {});
-                wireMicGraphToStream(micAudioCtx, micStream);
-              }
-            } else if (micAudioCtx && micAudioCtx.state !== 'running') {
-              micAudioCtx.resume().catch(() => {});
-            }
-          } catch (_) {}
         } else if (micState === 'denied') {
           triggerPrologueAwaken(1);
         }
