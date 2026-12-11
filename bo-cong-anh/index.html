@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb11';
+      const APP_VER = '20261211-cb12';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -171,24 +171,80 @@
       50%      { box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45), 0 0 36px rgba(253, 224, 71, 0.38); }
     }
 
-    #blow-meter-track {
+    #blow-meter-wrap {
       display: none;
       width: 100%;
-      max-width: 240px;
-      height: 4px;
-      margin: 7px auto 0;
+      min-width: min(76vw, 290px);
+      margin-top: 8px;
+      flex-direction: column;
+      gap: 5px;
+    }
+    #blow-meter-wrap.visible { display: flex; }
+    #blow-meter-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 11.5px;
+      line-height: 1.2;
+      color: rgba(254, 249, 195, 0.92);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+    }
+    #prologue-prompt.rose-theme #blow-meter-head {
+      color: rgba(255, 228, 230, 0.95);
+    }
+    #blow-meter-pct {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #fde047;
+    }
+    #prologue-prompt.rose-theme #blow-meter-pct {
+      color: #fda4af;
+    }
+    #blow-meter-track {
+      position: relative;
+      width: 100%;
+      height: 10px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       overflow: hidden;
     }
-    #blow-meter-track.visible { display: block; }
-    #blow-meter-fill {
+    #blow-meter-track::after {
+      content: '';
+      position: absolute;
+      right: 2px;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 8px rgba(254, 240, 138, 0.95);
+      z-index: 2;
+    }
+    #blow-meter-live {
+      position: absolute;
+      inset: 0 auto 0 0;
       width: 0%;
       height: 100%;
       border-radius: 999px;
-      background: linear-gradient(90deg, #67e8f9, #fef08a, #f472b6);
-      box-shadow: 0 0 10px rgba(254, 240, 138, 0.85);
+      background: rgba(125, 211, 252, 0.36);
+      transition: width 0.05s linear;
+    }
+    #blow-meter-fill {
+      position: relative;
+      z-index: 1;
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #fde047, #fb7185);
+      box-shadow: 0 0 12px rgba(254, 240, 138, 0.9);
       transition: width 0.06s linear;
+    }
+    #prologue-prompt.rose-theme #blow-meter-fill {
+      background: linear-gradient(90deg, #fb7185, #f472b6, #fde68a);
+      box-shadow: 0 0 12px rgba(251, 113, 133, 0.95);
     }
 
     #flower-choice-bar {
@@ -650,7 +706,16 @@
     <div id="slowmo-badge">❄ Ngưng đọng thời gian 360°</div>
     <div id="prologue-prompt">
       <span id="prologue-prompt-text">🌬️ Chạm bật Mic rồi thổi nhẹ vào bông bồ công anh ✨</span>
-      <div id="blow-meter-track"><div id="blow-meter-fill"></div></div>
+      <div id="blow-meter-wrap">
+        <div id="blow-meter-head">
+          <span id="blow-meter-label">💨 Thổi đầy thanh để hoa bay ✨</span>
+          <span id="blow-meter-pct">0%</span>
+        </div>
+        <div id="blow-meter-track">
+          <div id="blow-meter-live"></div>
+          <div id="blow-meter-fill"></div>
+        </div>
+      </div>
     </div>
     <div id="flower-choice-bar" aria-hidden="true">
       <div class="flower-choice-q">Bông hoa này dành cho em... em có nhận không?</div>
@@ -696,7 +761,10 @@
     const slowmoBadgeEl = document.getElementById('slowmo-badge');
     const prologuePromptEl = document.getElementById('prologue-prompt');
     const prologuePromptTextEl = document.getElementById('prologue-prompt-text');
-    const blowMeterTrackEl = document.getElementById('blow-meter-track');
+    const blowMeterWrapEl = document.getElementById('blow-meter-wrap');
+    const blowMeterLabelEl = document.getElementById('blow-meter-label');
+    const blowMeterPctEl = document.getElementById('blow-meter-pct');
+    const blowMeterLiveEl = document.getElementById('blow-meter-live');
     const blowMeterFillEl = document.getElementById('blow-meter-fill');
     const flowerChoiceBar = document.getElementById('flower-choice-bar');
     const btnAcceptFlower = document.getElementById('btn-accept-flower');
@@ -724,12 +792,14 @@
     let roseBlowReady = false;
     let micState = 'idle'; // 'idle' | 'requesting' | 'listening' | 'denied'
     let micStream = null;
+    let micAudioCtx = null;
     let micSource = null;
     let micAnalyser = null;
     let micMuteGain = null;
     let micFreqData = null;
     let micTimeData = null;
     let micRequestStartMs = 0;
+    let micListeningSinceMs = 0;
     let lastMicResumeTryMs = 0;
     let micNoiseFloor = 18;
     let micBlowCharge = 0;
@@ -775,7 +845,12 @@
       }
       if (prologuePromptTextEl) prologuePromptTextEl.textContent = msg;
       else prologuePromptEl.textContent = msg;
-      if (blowMeterTrackEl) blowMeterTrackEl.classList.toggle('visible', micState === 'listening');
+      if (blowMeterWrapEl) blowMeterWrapEl.classList.toggle('visible', micState === 'listening');
+      if (micState === 'listening' && blowMeterLabelEl && micBlowCharge < 0.05) {
+        blowMeterLabelEl.textContent = roseModeUnlocked
+          ? '💨 Thổi đầy thanh để cánh hồng bay 🌹'
+          : '💨 Thổi đầy thanh để hoa bay ✨';
+      }
       prologuePromptEl.classList.toggle('rose-theme', roseModeUnlocked);
     }
 
@@ -845,7 +920,7 @@
     const testMode = (() => {
       try { return urlParams ? (urlParams.get('test') || '').trim() : ''; } catch (e) { return ''; }
     })();
-    let isStaticTestSnapshot = (testMode === 'rose' || testMode === 'rose_bud' || testMode === 'reject_drop' || testMode === 'reject_bloom' || testMode === 'heart_beat' || testMode === 'heart_crack' || testMode === 'heart_boom');
+    let isStaticTestSnapshot = (testMode === 'rose' || testMode === 'rose_bud' || testMode === 'blow_meter' || testMode === 'reject_drop' || testMode === 'reject_bloom' || testMode === 'heart_beat' || testMode === 'heart_crack' || testMode === 'heart_boom');
     if (urlParams && urlParams.get('rose') === '1') {
       roseModeUnlocked = true;
     }
@@ -8558,6 +8633,56 @@
       });
     }
 
+    function requestMicStreamWithTimeout(constraints, timeoutMs = 12000) {
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          const err = new Error('MicTimeout');
+          err.name = 'MicTimeout';
+          reject(err);
+        }, timeoutMs);
+        navigator.mediaDevices.getUserMedia(constraints).then((stream) => {
+          if (settled) {
+            try { stream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+            return;
+          }
+          settled = true;
+          clearTimeout(timer);
+          resolve(stream);
+        }, (err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          reject(err);
+        });
+      });
+    }
+
+    function wireMicGraphToStream(ctx, stream) {
+      if (micSource) {
+        try { micSource.disconnect(); } catch (_) {}
+      }
+      if (micAnalyser) {
+        try { micAnalyser.disconnect(); } catch (_) {}
+      }
+      if (micMuteGain) {
+        try { micMuteGain.disconnect(); } catch (_) {}
+      }
+      micSource = ctx.createMediaStreamSource(stream);
+      micAnalyser = ctx.createAnalyser();
+      micAnalyser.fftSize = 512;
+      micAnalyser.smoothingTimeConstant = 0.55;
+      micMuteGain = ctx.createGain();
+      micMuteGain.gain.value = 0.0;
+      micSource.connect(micAnalyser);
+      micAnalyser.connect(micMuteGain);
+      micMuteGain.connect(ctx.destination);
+      micFreqData = new Uint8Array(micAnalyser.frequencyBinCount);
+      micTimeData = new Uint8Array(micAnalyser.fftSize);
+    }
+
     function disarmMicrophone() {
       if (micStream) {
         try { micStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
@@ -8575,23 +8700,43 @@
         try { micMuteGain.disconnect(); } catch (_) {}
         micMuteGain = null;
       }
+      if (micAudioCtx) {
+        try { micAudioCtx.close().catch(() => {}); } catch (_) {}
+        micAudioCtx = null;
+      }
+      if (navigator.audioSession) {
+        try { navigator.audioSession.type = 'playback'; } catch (_) {}
+      }
       micFreqData = null;
       micTimeData = null;
       micBlowCharge = 0;
       micBlowRaw = 0;
       micRequestStartMs = 0;
+      micListeningSinceMs = 0;
       if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+      if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
+      if (blowMeterPctEl) blowMeterPctEl.textContent = '0%';
       micState = (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) ? 'denied' : 'idle';
     }
 
     async function armMicrophoneAndAudio() {
       if (micState === 'listening') {
-        if (audioCtx && audioCtx.state !== 'running') {
-          audioCtx.resume().catch(() => {});
-        }
+        try {
+          if (micAudioCtx && micAudioCtx.state === 'interrupted' && micStream) {
+            try { micAudioCtx.close().catch(() => {}); } catch (_) {}
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) {
+              micAudioCtx = new AC();
+              micAudioCtx.resume().catch(() => {});
+              wireMicGraphToStream(micAudioCtx, micStream);
+            }
+          } else if (micAudioCtx && micAudioCtx.state !== 'running') {
+            micAudioCtx.resume().catch(() => {});
+          }
+        } catch (_) {}
         return;
       }
-      if (micState === 'requesting' && (performance.now() - micRequestStartMs) < 8000) return;
+      if (micState === 'requesting' && (performance.now() - micRequestStartMs) < 12000) return;
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         micState = 'denied';
@@ -8599,64 +8744,52 @@
         return;
       }
 
-      // Unlock AudioContext + HTMLAudio elements synchronously inside tap gesture
-      // without triggering competing iOS DeviceOrientation permission sheets.
+      // Synchronously inside tap gesture: route iOS audio session, unlock HTMLAudio,
+      // and pre-create a dedicated micAudioCtx WITHOUT ever awaiting resume().
+      if (navigator.audioSession) {
+        try { navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+      }
+      unlockAllHtmlAudioSync();
       try {
-        if (!audioCtx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
+        if (micAudioCtx) {
+          try { micAudioCtx.close().catch(() => {}); } catch (_) {}
+          micAudioCtx = null;
         }
-        if (audioCtx && audioCtx.state !== 'running') {
-          audioCtx.resume().catch(() => {});
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          micAudioCtx = new AC();
+          micAudioCtx.resume().catch(() => {});
         }
       } catch (_) {}
-      unlockAllHtmlAudioSync();
 
       micState = 'requesting';
       micRequestStartMs = performance.now();
       updateProloguePromptUI();
       try {
         try {
-          micStream = await navigator.mediaDevices.getUserMedia({
+          micStream = await requestMicStreamWithTimeout({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-          });
+            video: false,
+          }, 12000);
         } catch (err) {
           const name = err && err.name ? err.name : '';
-          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') throw err;
-          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'MicTimeout') throw err;
+          micStream = await requestMicStreamWithTimeout({ audio: true, video: false }, 8000);
         }
-        if (!audioCtx) {
+        if (!micAudioCtx || micAudioCtx.state === 'closed') {
           const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) audioCtx = new AC();
+          if (AC) micAudioCtx = new AC();
         }
-        if (audioCtx && audioCtx.state !== 'running') {
-          await audioCtx.resume().catch(() => {});
+        if (micAudioCtx && micAudioCtx.state !== 'running') {
+          micAudioCtx.resume().catch(() => {});
         }
-        if (micSource) {
-          try { micSource.disconnect(); } catch (_) {}
-        }
-        if (micAnalyser) {
-          try { micAnalyser.disconnect(); } catch (_) {}
-        }
-        if (micMuteGain) {
-          try { micMuteGain.disconnect(); } catch (_) {}
-        }
-        micSource = audioCtx.createMediaStreamSource(micStream);
-        micAnalyser = audioCtx.createAnalyser();
-        micAnalyser.fftSize = 512;
-        micAnalyser.smoothingTimeConstant = 0.62;
-        micMuteGain = audioCtx.createGain();
-        micMuteGain.gain.value = 0.0;
-        micSource.connect(micAnalyser);
-        micAnalyser.connect(micMuteGain);
-        micMuteGain.connect(audioCtx.destination);
+        wireMicGraphToStream(micAudioCtx, micStream);
 
-        micFreqData = new Uint8Array(micAnalyser.frequencyBinCount);
-        micTimeData = new Uint8Array(micAnalyser.fftSize);
         micNoiseFloor = 16;
         micBlowCharge = 0;
         micBlowRaw = 0;
         micRequestStartMs = 0;
+        micListeningSinceMs = performance.now();
         micState = 'listening';
       } catch (_) {
         disarmMicrophone();
@@ -8666,12 +8799,16 @@
     }
 
     function stepMicBlowDetector(dt) {
+      if (isStaticTestSnapshot) return;
       const listeningWindow = (expMode === 'prologue' && prologueActive && !started) || (expMode === 'rose_accept' && roseBlowReady);
       if (!listeningWindow || micState !== 'listening' || !micAnalyser || !micFreqData) {
         if (micBlowCharge > 0) {
           micBlowCharge = Math.max(0, micBlowCharge - dt * 1.4);
-          if (blowMeterFillEl) blowMeterFillEl.style.width = `${Math.round(micBlowCharge * 100)}%`;
+          const pct = Math.round(micBlowCharge * 100);
+          if (blowMeterFillEl) blowMeterFillEl.style.width = `${pct}%`;
+          if (blowMeterPctEl) blowMeterPctEl.textContent = `${pct}%`;
         }
+        if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
         return;
       }
       const tracks = micStream ? micStream.getAudioTracks() : [];
@@ -8680,11 +8817,14 @@
         updateProloguePromptUI();
         return;
       }
-      if (audioCtx && audioCtx.state !== 'running') {
+      if (micAudioCtx && micAudioCtx.state !== 'running') {
         const nowMs = performance.now();
         if (nowMs - lastMicResumeTryMs > 900) {
           lastMicResumeTryMs = nowMs;
-          audioCtx.resume().catch(() => {});
+          micAudioCtx.resume().catch(() => {});
+        }
+        if ((nowMs - micListeningSinceMs) > 1200 && blowMeterLabelEl) {
+          blowMeterLabelEl.textContent = '🎙️ Chạm nhẹ vào thanh này để đánh thức Mic';
         }
       }
 
@@ -8709,6 +8849,8 @@
         timeLevel = rms * 240;
       }
       const breathSignal = Math.max(lowAvg, timeLevel * 0.85);
+      const liveMeterPct = Math.round(THREE.MathUtils.clamp((breathSignal - Math.max(8, micNoiseFloor * 0.9)) / 36, 0, 1) * 100);
+      if (blowMeterLiveEl) blowMeterLiveEl.style.width = `${liveMeterPct}%`;
 
       // Reject sudden high-frequency tonal noise; adapt ambient floor slowly when calm
       if (breathSignal < micNoiseFloor * 1.35) {
@@ -8727,13 +8869,20 @@
       } else {
         micBlowCharge = Math.max(0, micBlowCharge - dt * 0.58);
       }
-      if (blowMeterFillEl) {
-        blowMeterFillEl.style.width = `${Math.round(micBlowCharge * 100)}%`;
+      const pct = Math.round(micBlowCharge * 100);
+      if (blowMeterFillEl) blowMeterFillEl.style.width = `${pct}%`;
+      if (blowMeterPctEl) blowMeterPctEl.textContent = `${pct}%`;
+      if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
+        if (pct >= 80) blowMeterLabelEl.textContent = '🔥 Sắp đủ gió — Bay ngay thôi! ✨';
+        else if (pct >= 25) blowMeterLabelEl.textContent = '💨 Đang thổi tốt — Thêm chút nữa!';
+        else blowMeterLabelEl.textContent = roseModeUnlocked ? '💨 Thổi đầy thanh để cánh hồng bay 🌹' : '💨 Thổi đầy thanh để hoa bay ✨';
       }
       if (micBlowCharge >= 1.0) {
         micBlowCharge = 0;
         micBlowRaw = 0;
         if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+        if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
+        if (blowMeterPctEl) blowMeterPctEl.textContent = '0%';
         triggerPrologueAwaken(1);
       }
     }
@@ -8974,12 +9123,22 @@
         e.stopPropagation();
         const readyToBlow = (prologueActive && !started) || (expMode === 'rose_accept' && roseBlowReady);
         if (!readyToBlow) return;
-        if (micState === 'idle' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 8000)) {
+        if (micState === 'idle' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 12000)) {
           armMicrophoneAndAudio();
         } else if (micState === 'listening') {
-          if (audioCtx && audioCtx.state !== 'running') {
-            audioCtx.resume().catch(() => {});
-          }
+          try {
+            if (micAudioCtx && micAudioCtx.state === 'interrupted' && micStream) {
+              try { micAudioCtx.close().catch(() => {}); } catch (_) {}
+              const AC = window.AudioContext || window.webkitAudioContext;
+              if (AC) {
+                micAudioCtx = new AC();
+                micAudioCtx.resume().catch(() => {});
+                wireMicGraphToStream(micAudioCtx, micStream);
+              }
+            } else if (micAudioCtx && micAudioCtx.state !== 'running') {
+              micAudioCtx.resume().catch(() => {});
+            }
+          } catch (_) {}
         } else if (micState === 'denied') {
           triggerPrologueAwaken(1);
         }
@@ -10148,6 +10307,15 @@
       const nowMs = performance.now();
       if (testMode === 'rose_prologue') {
         enterPrologue(true);
+      } else if (testMode === 'blow_meter') {
+        enterPrologue(false);
+        micState = 'listening';
+        updateProloguePromptUI();
+        if (prologuePromptEl) prologuePromptEl.classList.add('visible');
+        if (blowMeterLiveEl) blowMeterLiveEl.style.width = '82%';
+        if (blowMeterFillEl) blowMeterFillEl.style.width = '64%';
+        if (blowMeterPctEl) blowMeterPctEl.textContent = '64%';
+        if (blowMeterLabelEl) blowMeterLabelEl.textContent = '💨 Đang thổi tốt — Thêm chút nữa!';
       } else if (testMode === 'forest' || testMode === 'galaxy') {
         expMode = 'main';
         started = true;
