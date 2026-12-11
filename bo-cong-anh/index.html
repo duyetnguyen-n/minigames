@@ -9404,31 +9404,44 @@
       }
     }
 
+    function stopAllBgm() {
+      [bgm, bgmRose, bgmReject].forEach((el) => {
+        if (!el) return;
+        try {
+          el.pause();
+          el.currentTime = 0;
+          if (!isIOS) el.volume = 0.88;
+        } catch (_) {}
+      });
+    }
+
     function unlockAllHtmlAudioSync() {
       ensureAudio();
-      if (htmlAudioUnlocked) return;
-      [bgm, bgmRose, bgmReject].forEach((el) => {
-        if (!el || !el.paused) return;
-        const prevMuted = el.muted;
-        try {
-          el.muted = true;
-          const p = el.play();
-          if (p && typeof p.then === 'function') {
-            p.then(() => {
-              htmlAudioUnlocked = true;
-              try {
-                if (expMode === 'prologue' || (el === bgm && expMode !== 'main') || (el === bgmRose && expMode !== 'rose_accept') || (el === bgmReject && expMode !== 'heart_reject')) {
-                  el.pause();
-                  el.currentTime = 0;
-                }
-                el.muted = prevMuted;
-              } catch (_) {}
-            }).catch(() => { try { el.muted = prevMuted; } catch (_) {} });
-          }
-        } catch (_) {
-          try { el.muted = prevMuted; } catch (_) {}
+      if (expMode === 'prologue' || roseBlowReady) stopAllBgm();
+      if (htmlAudioUnlocked || !bgm) return;
+      if (!bgm.paused) {
+        htmlAudioUnlocked = true;
+        return;
+      }
+      const prevMuted = bgm.muted;
+      try {
+        bgm.muted = true;
+        const p = bgm.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            htmlAudioUnlocked = true;
+            try {
+              if (expMode !== 'main') {
+                bgm.pause();
+                bgm.currentTime = 0;
+              }
+              bgm.muted = prevMuted;
+            } catch (_) {}
+          }).catch(() => { try { bgm.muted = prevMuted; } catch (_) {} });
         }
-      });
+      } catch (_) {
+        try { bgm.muted = prevMuted; } catch (_) {}
+      }
     }
 
     function requestMicStreamWithTimeout(constraints, timeoutMs = 12000) {
@@ -9501,7 +9514,7 @@
           navigator.audioSession.type = 'playback';
           setTimeout(() => {
             try {
-              if (!micActive && 'audioSession' in navigator && expMode === 'prologue') {
+              if (micState !== 'listening' && micState !== 'requesting' && 'audioSession' in navigator && expMode === 'prologue') {
                 navigator.audioSession.type = 'auto';
               }
             } catch (_) {}
@@ -9514,6 +9527,7 @@
       if (micState === 'listening') {
         const tracks = micStream ? micStream.getAudioTracks() : [];
         if (tracks.length > 0 && tracks[0].readyState === 'live') {
+          stopAllBgm();
           if (audioCtx && audioCtx.state !== 'running') {
             audioCtx.resume().catch(() => {});
           }
@@ -9530,6 +9544,8 @@
         return;
       }
 
+      // Guarantee silence before arming microphone so speakers never self-trigger the blow detector
+      stopAllBgm();
       // Synchronously inside tap gesture (exact 7912445 single-AudioContext flow):
       // NO second AudioContext, NO navigator.audioSession switch, NO await before getUserMedia()
       unlockAllHtmlAudioSync();
@@ -9931,7 +9947,7 @@
       }
     });
     bgmRose.addEventListener('play', () => {
-      if (expMode !== 'rose_accept' && !bgmRose.muted) {
+      if (expMode !== 'rose_accept' || roseBlowReady || micState === 'listening' || micState === 'requesting') {
         try { bgmRose.pause(); bgmRose.currentTime = 0; } catch (_) {}
         return;
       }
@@ -9948,6 +9964,30 @@
       if (expMode === 'heart_reject') {
         try { if (!bgm.paused) { bgm.pause(); bgm.currentTime = 0; } } catch (_) {}
         try { if (!bgmRose.paused) { bgmRose.pause(); bgmRose.currentTime = 0; } } catch (_) {}
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      stopAllBgm();
+      disarmMicrophone();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        enterPrologue(roseModeUnlocked);
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        [bgm, bgmRose, bgmReject].forEach((el) => {
+          try { if (el && !el.paused) el.pause(); } catch (_) {}
+        });
+        if (micState === 'listening' || micState === 'requesting') {
+          disarmMicrophone();
+          updateProloguePromptUI();
+        }
+      } else if (expMode === 'prologue' || roseBlowReady) {
+        stopAllBgm();
+        updateProloguePromptUI();
       }
     });
 
@@ -9979,16 +10019,16 @@
       const interactiveReady = started || prologueActive;
       if (!interactiveReady) return;
       hideTouchHint();
-      if (expMode === 'main' && bgm.paused) {
+      if (expMode === 'main' && started && bgm.paused) {
         bgm.muted = false;
         bgm.play().then(() => {
           audioStarted = true;
           hideAudioRescue();
         }).catch(() => {});
-      } else if (expMode === 'rose_accept' && bgmRose.paused && !bgmRose.ended) {
+      } else if (expMode === 'rose_accept' && !roseBlowReady && roseAcceptElapsed < 47.0 && micState === 'idle' && bgmRose.paused && !bgmRose.ended) {
         bgmRose.muted = false;
         bgmRose.play().catch(() => {});
-      } else if (expMode === 'heart_reject' && bgmReject.paused && !bgmReject.ended) {
+      } else if (expMode === 'heart_reject' && micState === 'idle' && bgmReject.paused && !bgmReject.ended) {
         bgmReject.muted = false;
         bgmReject.play().catch(() => {});
       }
@@ -10844,10 +10884,13 @@
         activeShapeIdx = shTo;
         ensureShapePair(shFrom, shTo);
 
-        if (!isStaticTestSnapshot && !roseBlowReady && aT >= 47.8) {
-          roseBlowReady = true;
-          updateProloguePromptUI();
-          if (prologuePromptEl) prologuePromptEl.classList.add('visible');
+        if (!isIOS && !isStaticTestSnapshot && aT >= 46.6) {
+          const fadeU = THREE.MathUtils.clamp((48.2 - aT) / 1.6, 0, 1);
+          try { bgmRose.volume = 0.88 * fadeU; } catch (_) {}
+        }
+        if (!isStaticTestSnapshot && aT >= 48.2) {
+          enterPrologue(true);
+          return;
         }
         pUniforms.uHeartBeat.value = 0.0;
         pUniforms.uHeartCrack.value = 0.0;
@@ -11327,6 +11370,7 @@
       }
     }
 
+    stopAllBgm();
     applyTestMode();
     syncGateOrientation();
     requestAnimationFrame(animate);
