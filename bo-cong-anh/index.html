@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb5';
+      const APP_VER = '20261211-cb6';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -54,6 +54,8 @@
     body {
       width: 100%;
       height: 100%;
+      min-height: 100%;
+      min-height: -webkit-fill-available;
       overflow: hidden;
       background: #02040d;
       color: #f8fafc;
@@ -68,10 +70,9 @@
       position: fixed;
       top: 0;
       left: 0;
-      width: 100vw;
-      width: 100lvw;
-      height: 100vh;
-      height: 100lvh;
+      right: 0;
+      bottom: 0;
+      bottom: calc(-1 * env(safe-area-inset-bottom, 0px));
       overflow: hidden;
       background: #02040d;
       touch-action: none;
@@ -733,6 +734,31 @@
     let activeShapeIdx = 0;
     const HEART_REJECT_DUR = 11.8;
 
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    let lastBgSyncMs = 0;
+
+    function syncFullBleedContainer() {
+      if (!isIOS) return;
+      try { window.scrollTo(0, 0); } catch (_) {}
+      const isStandalone = Boolean(window.navigator.standalone) || Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+      const sMin = Math.min(screen.width || 0, screen.height || 0);
+      const sMax = Math.max(screen.width || 0, screen.height || 0);
+      const isLand = window.innerWidth >= window.innerHeight;
+      const physW = isLand ? sMax : sMin;
+      const physH = isLand ? sMin : sMax;
+      if (isStandalone && physH > window.innerHeight && (physH - window.innerHeight) <= 96) {
+        world.style.width = `${Math.max(window.innerWidth, physW)}px`;
+        world.style.height = `${physH}px`;
+        document.documentElement.style.minHeight = `${physH}px`;
+        document.body.style.minHeight = `${physH}px`;
+      } else {
+        world.style.width = '';
+        world.style.height = '';
+        document.documentElement.style.minHeight = '';
+        document.body.style.minHeight = '';
+      }
+    }
+
     function getViewportSize() {
       const rect = world.getBoundingClientRect();
       return {
@@ -874,6 +900,7 @@
     // =========================================================================
     // 60FPS RENDERER, HALF-RES BLOOM & SMOOTH ZERO-GRID TRIG NEBULA SKY
     // =========================================================================
+    syncFullBleedContainer();
     const initSize = getViewportSize();
     let lastRenderW = initSize.w;
     let lastRenderH = initSize.h;
@@ -8170,6 +8197,22 @@
       });
     }
 
+    function disarmMicrophone() {
+      if (micStream) {
+        try { micStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
+        micStream = null;
+      }
+      if (micAnalyser) {
+        try { micAnalyser.disconnect(); } catch (_) {}
+        micAnalyser = null;
+      }
+      micFreqData = null;
+      micBlowCharge = 0;
+      micBlowRaw = 0;
+      if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+      if (micState !== 'denied') micState = 'idle';
+    }
+
     async function armMicrophoneAndAudio() {
       unlockAllHtmlAudioSync();
       requestGyroPermissionSync();
@@ -8259,9 +8302,7 @@
       prologueActive = false;
       prologuePointerDown = false;
       roseBlowReady = false;
-      micBlowCharge = 0;
-      micBlowRaw = 0;
-      if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+      disarmMicrophone();
       expMode = 'main';
       if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
       if (flowerChoiceBar) {
@@ -8377,9 +8418,7 @@
       prologueActive = true;
       prologuePointerDown = false;
       roseBlowReady = false;
-      micBlowCharge = 0;
-      micBlowRaw = 0;
-      if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+      disarmMicrophone();
       pointerDown = false;
       activePointers.clear();
       pUniforms.uRoseBloom.value = 1.0;
@@ -8417,8 +8456,7 @@
       prologueActive = false;
       roseAcceptElapsed = 0;
       roseBlowReady = false;
-      micBlowCharge = 0;
-      micBlowRaw = 0;
+      disarmMicrophone();
       activeShapeIdx = 11;
       try { bgm.pause(); } catch (_) {}
       try { bgmReject.pause(); bgmReject.currentTime = 0; } catch (_) {}
@@ -8909,6 +8947,7 @@
     });
 
     function onResize() {
+      syncFullBleedContainer();
       const { w, h } = getViewportSize();
       const pr = Math.min(window.devicePixelRatio || 1, 2.0);
       lastRenderW = w;
@@ -8932,6 +8971,7 @@
       targetGyroPitch = 0;
       smoothGyroYaw = 0;
       smoothGyroPitch = 0;
+      syncFullBleedContainer();
       setTimeout(onResize, 120);
       setTimeout(onResize, 320);
       setTimeout(onResize, 600);
@@ -9430,6 +9470,15 @@
         skyUniforms.uAuraCol.value.lerp(tintA.aura, Math.min(1, dt * 3));
         skyUniforms.uMilkyWay.value += (tintA.mw - skyUniforms.uMilkyWay.value) * Math.min(1, dt * 2.5);
         skyUniforms.uWaterGlow.value += (tintA.water - skyUniforms.uWaterGlow.value) * Math.min(1, dt * 2.5);
+      }
+
+      if (now - lastBgSyncMs >= 350) {
+        lastBgSyncMs = now;
+        const bgHex = '#' + skyUniforms.uTintA.value.getHexString();
+        document.documentElement.style.backgroundColor = bgHex;
+        document.body.style.backgroundColor = bgHex;
+        world.style.backgroundColor = bgHex;
+        if (themeColorMeta) themeColorMeta.content = bgHex;
       }
 
       comboEnergy = Math.max(0, comboEnergy - dt * 0.16);
