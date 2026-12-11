@@ -3727,95 +3727,56 @@
       return sh;
     }
 
-    // SHAPE 13: Twin Parallel-to-Helix-to-Split Luminous Cosmos Ribbons (Act 2A; 48,000 pts)
+    // SHAPE 13: Parametric Liquid-Silk Twin Cosmos Ribbons — Computed Live in Shader (Act 2A; 48,000 pts)
     function buildTwinRibbonsShape() {
       const sh = createEmptyShape();
       const rnd = makeSeededRand(13131);
       let idx = 0;
 
-      const evalRibbonCenter = (u, ribbonSign) => {
-        // Sweep across cosmos (-4.2, -3.2) -> (+4.2, +3.1) fitting Parallel -> Intertwine -> Split cleanly inside 16:9 frame
-        const baseX = THREE.MathUtils.lerp(-4.2, 4.2, u);
-        const baseY = THREE.MathUtils.lerp(-3.2, 3.1, u) + Math.sin(u * Math.PI) * 0.65;
-        const baseZ = THREE.MathUtils.lerp(1.5, -1.8, u);
-
-        // Phase profile: Parallel entry (0..0.34) -> Double-helix intertwine (0.34..0.66) -> Wide symmetric split (0.66..1.0)
-        const helixEnv = Math.sin(THREE.MathUtils.clamp((u - 0.30) / 0.40, 0, 1) * Math.PI);
-        const splitGrow = THREE.MathUtils.smoothstep(u, 0.62, 1.0);
-        const parallelSep = 1.38 * (1.0 - THREE.MathUtils.smoothstep(u, 0.24, 0.40));
-        const sep = parallelSep + helixEnv * 0.44 + splitGrow * 2.45;
-
-        const twistAngle = (u - 0.32) * 19.5 + (ribbonSign < 0 ? Math.PI : 0.0);
-        const parallelOffX = ribbonSign * parallelSep * 0.72;
-        const parallelOffY = -ribbonSign * parallelSep * 0.45;
-
-        const splitOffX = ribbonSign < 0 ? -splitGrow * 2.45 : splitGrow * 1.45;
-        const splitOffY = ribbonSign < 0 ? splitGrow * 1.45 : -splitGrow * 0.75;
-        const splitOffZ = ribbonSign * splitGrow * 0.90;
-
-        const hAmp = helixEnv * 0.55;
-        const rx = baseX + parallelOffX + splitOffX + Math.cos(twistAngle) * hAmp;
-        const ry = baseY + parallelOffY + splitOffY + Math.sin(twistAngle) * hAmp * 0.55;
-        const rz = baseZ + splitOffZ + Math.sin(twistAngle) * (hAmp * 0.85 + sep * 0.14);
-        return { x: rx, y: ry, z: rz, helixEnv };
-      };
-
-      // 1 & 2. Twin Braided Silk Ribbons (19,000 pts each = 38,000 pts)
-      const RIBBON_STRANDS = 14;
+      // 1 & 2. Twin Flowing Liquid-Silk Streams (18,500 pts each = 37,000 pts)
+      // Continuous cross-section sampling so liquid silk flows smoothly without discrete scanlines
       for (let rIdx = 0; rIdx < 2; rIdx++) {
-        const sign = rIdx === 0 ? -1 : 1;
         const metaBase = rIdx === 0 ? 1.0 : 2.0;
-        for (let k = 0; k < 19000 && idx < PARTICLE_COUNT; k++, idx++) {
-          const sIdx = k % RIBBON_STRANDS;
-          const sFrac = (sIdx / (RIBBON_STRANDS - 1)) * 2.0 - 1.0; // -1..+1 across ribbon width
-          const isCore = k % 4 === 0;
-          const u = rnd();
-          const pt = evalRibbonCenter(u, sign);
-          const ribbonW = isCore ? 0.10 : (0.36 + 0.18 * Math.sin(u * 9.0));
-          const wave = Math.sin(u * 14.0 + sIdx * 0.7) * 0.14;
-          const px = pt.x + sFrac * ribbonW * 0.65 + (rnd() - 0.5) * 0.05;
-          const py = pt.y + wave + sFrac * ribbonW * 0.35 + (rnd() - 0.5) * 0.05;
-          const pz = pt.z + Math.cos(u * 11.0 + sIdx * 0.9) * ribbonW * 0.60 + (rnd() - 0.5) * 0.05;
-
-          const vortexGold = pt.helixEnv * pt.helixEnv;
+        for (let k = 0; k < 18500 && idx < PARTICLE_COUNT; k++, idx++) {
+          const isCore = k % 3 === 0;
+          const gU = (rnd() + rnd()) * 0.5 - 0.5; // triangle-bell centered around silk spine
+          const sFrac = isCore ? gU * 0.55 : (rnd() * 2.0 - 1.0);
+          const u = Math.pow(rnd(), 0.90) * 0.96; // 0 = dazzling comet head, 0.96 = wispy tail
+          const crossAng = rnd() * Math.PI * 2;
+          const jAmt = (rnd() - 0.5) * (isCore ? 0.16 : 0.55);
           let rC, gC, bC;
           if (rIdx === 0) {
-            // Moonlit Cyan-Silver -> Golden-White at central intertwine
-            rC = THREE.MathUtils.lerp(isCore ? 0.72 : 0.34, 1.0, vortexGold * 0.85);
-            gC = THREE.MathUtils.lerp(isCore ? 0.96 : 0.82, 0.96, vortexGold * 0.85);
-            bC = THREE.MathUtils.lerp(1.0, 0.84, vortexGold * 0.65);
+            rC = isCore ? 0.78 : 0.34;
+            gC = isCore ? 0.98 : 0.86;
+            bC = 1.0;
           } else {
-            // Sakura-Pink & Rose-Gold -> Golden-White at central intertwine
             rC = 1.0;
-            gC = THREE.MathUtils.lerp(isCore ? 0.62 : 0.42, 0.92, vortexGold * 0.82);
-            bC = THREE.MathUtils.lerp(isCore ? 0.78 : 0.66, 0.76, vortexGold * 0.65);
+            gC = isCore ? 0.68 : 0.42;
+            bC = isCore ? 0.82 : 0.66;
           }
-          setP(sh, idx, px, py, pz, rC, gC, bC, metaBase + u * 0.95, sIdx * 0.45);
+          setP(sh, idx, crossAng, sFrac, jAmt, rC, gC, bC, metaBase + u, sFrac * 3.14159);
         }
       }
 
-      // 3. Central Double-Helix Golden-White Vortex Burst & Orbiting Stardust (5,000 pts; meta.x = 3.0..4.0)
-      for (let k = 0; k < 5000 && idx < PARTICLE_COUNT; k++, idx++) {
-        const ang = rnd() * Math.PI * 2;
-        const rU = Math.pow(rnd(), 0.75);
-        const rad = rU * 2.35;
-        const z = (rnd() - 0.5) * 1.45;
+      // 3. Swirling Golden-White Coiling Vortex Sparks Shed Around Heads & Helix (5,500 pts; meta.x = 3.0..3.9)
+      for (let k = 0; k < 5500 && idx < PARTICLE_COUNT; k++, idx++) {
+        const u = rnd() * 0.90;
+        const orbitR = (0.35 + Math.pow(rnd(), 0.8) * 1.85);
+        const orbitAng = rnd() * Math.PI * 2;
         setP(
           sh, idx,
-          0.1 + Math.cos(ang) * rad,
-          0.08 + Math.sin(ang) * rad * 0.72,
-          z,
+          orbitR, (rnd() - 0.5) * 0.85, rnd() * 6.28,
           1.0,
-          THREE.MathUtils.lerp(0.95, 0.78, rU),
-          THREE.MathUtils.lerp(0.86, 0.52, rU),
-          3.0 + rU * 0.9, ang
+          THREE.MathUtils.lerp(0.96, 0.76, u),
+          THREE.MathUtils.lerp(0.88, 0.52, u),
+          3.0 + u, orbitAng
         );
       }
 
-      // 4. High-Speed Cosmic Star-Streaks & Passing Stardust (remaining 5,000 pts; meta.x = -2.0)
+      // 4. High-Speed Cosmic Star-Streaks Racing Past Camera (remaining 5,500 pts; meta.x = -2.0)
       while (idx < PARTICLE_COUNT) {
         const ang = rnd() * Math.PI * 2;
-        const r = 2.8 + rnd() * 6.4;
+        const r = 3.0 + rnd() * 6.6;
         const y = -5.5 + rnd() * 11.0;
         const warm = idx % 3 === 0;
         setP(
@@ -3831,231 +3792,125 @@
       return sh;
     }
 
-    // SHAPE 14: Twin Luminous Particle Swallows Flying Side-by-Side Toward Glowing Horizon (Act 2B; 48,000 pts)
-    function buildTwinSwallowsShape() {
+    // SHAPE 14: Radiant Sunrise Sun, God-Rays & Makoto-Style Sea of Sunlit Clouds (Act 2B Sky Backdrop; 48,000 pts)
+    function buildSunriseSkyShape() {
       const sh = createEmptyShape();
       const rnd = makeSeededRand(14141);
-      const _eul = new THREE.Euler();
-      const _q = new THREE.Quaternion();
-      const _v = new THREE.Vector3();
       let idx = 0;
 
-      function addSwallow(cfg) {
-        const { cx, cy, cz, sc, yaw, pitch, roll, bodyCol, rimCol, tipCol, birdBase } = cfg;
-        _eul.set(pitch, yaw, roll, 'YXZ');
-        _q.setFromEuler(_eul);
+      const sunCx = 4.6, sunCy = 1.35, sunCz = -10.5;
 
-        const pushPt = (lx, ly, lz, rC, gC, bC, mx, my) => {
-          if (idx >= PARTICLE_COUNT) return;
-          _v.set(lx * sc, ly * sc, lz * sc).applyQuaternion(_q);
-          setP(sh, idx, cx + _v.x, cy + _v.y, cz + _v.z, rC, gC, bC, mx, my);
-          idx++;
-        };
+      // 1. Radiant Sunrise Horizon Sun Core, Halo & 16 Volumetric God-Rays (10,500 pts; meta.x = 1.0 + rU)
+      for (let k = 0; k < 10500 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 5600) {
+          // Dense glowing golden solar sphere + warm amber/rose solar corona
+          const ang = rnd() * Math.PI * 2;
+          const phi = Math.acos(rnd() * 2 - 1);
+          const isDisk = k < 2800;
+          const rU = isDisk ? Math.pow(rnd(), 0.65) * 0.38 : 0.35 + Math.pow(rnd(), 1.3) * 0.65;
+          const rad = rU * 4.2;
+          const coreT = 1.0 - THREE.MathUtils.clamp(rU / 0.44, 0, 1);
+          setP(
+            sh, idx,
+            sunCx + Math.sin(phi) * Math.cos(ang) * rad * 1.10,
+            sunCy + Math.cos(phi) * rad * 0.94,
+            sunCz + Math.sin(phi) * Math.sin(ang) * rad * 0.42,
+            1.0,
+            THREE.MathUtils.lerp(0.64, 0.98, coreT),
+            THREE.MathUtils.lerp(0.40, 0.90, coreT),
+            1.0 + rU * 0.9, ang
+          );
+        } else {
+          // 16 warm light shafts radiating diagonally from sunrise sun across cloud tops
+          const rayIdx = (k - 5600) % 16;
+          const rayAng = -Math.PI * 0.96 + (rayIdx / 15) * Math.PI * 1.18 + (rnd() - 0.5) * 0.035;
+          const distU = rnd();
+          const dist = 1.1 + distU * 11.0;
+          const spread = (rnd() - 0.5) * (0.14 + distU * 0.45);
+          const bri = Math.pow(1.0 - distU, 1.15) * 0.88;
+          setP(
+            sh, idx,
+            sunCx + Math.cos(rayAng) * dist + spread * 0.45,
+            sunCy + Math.sin(rayAng) * dist * 0.68 + (rnd() - 0.5) * 0.28,
+            sunCz + dist * 0.18 + (rnd() - 0.5) * 0.5,
+            1.0 * bri, 0.78 * bri, 0.54 * bri,
+            1.0 + distU * 0.9, rayIdx * 0.5
+          );
+        }
+      }
 
-        // 1. Sleek Aerodynamic Swallow Body & Torso (2,400 pts; meta.x = birdBase + 0.05)
-        for (let k = 0; k < 2400 && idx < PARTICLE_COUNT; k++) {
-          const u = rnd(); // -1..+1 tail base to chest: map 0..1 -> x in [-1.05..+0.92]
-          const bx = -1.05 + u * 1.97;
-          const profile = Math.pow(Math.sin(Math.pow(u, 0.82) * Math.PI), 0.72);
-          const onRim = k < 1800;
+      // 2. Sculpted Billowing Cumulus Towers & Sea of Sunlit Clouds (31,500 pts; meta.x = 2.0 + depthFrac)
+      const CLOUDS = [
+        // Sweeping Horizon & Midground Cumulus Banks (warm coral/gold rimmed domes over deep violet bellies)
+        { cx: -9.8, cy: -1.75, cz: -4.2, sx: 3.4, sy: 1.75, sz: 1.55, pts: 1850 },
+        { cx: -5.4, cy: -1.95, cz: -3.6, sx: 3.6, sy: 1.85, sz: 1.65, pts: 2150 },
+        { cx: -0.9, cy: -2.05, cz: -4.8, sx: 3.8, sy: 1.80, sz: 1.70, pts: 2250 },
+        { cx:  3.6, cy: -1.75, cz: -6.2, sx: 3.6, sy: 1.75, sz: 1.60, pts: 2200 },
+        { cx:  8.4, cy: -1.50, cz: -7.0, sx: 3.5, sy: 1.70, sz: 1.55, pts: 1950 },
+        { cx: -13.2, cy: -1.45, cz: -6.2, sx: 3.2, sy: 1.60, sz: 1.50, pts: 1450 },
+        { cx:  12.4, cy: -1.35, cz: -7.8, sx: 3.2, sy: 1.55, sz: 1.45, pts: 1350 },
+        // Deep Horizon Golden Glow Clouds Flanking the Rising Sun
+        { cx: -6.2, cy: -0.55, cz: -10.2, sx: 4.0, sy: 1.35, sz: 1.25, pts: 1650 },
+        { cx: -0.6, cy: -0.45, cz: -11.0, sx: 4.2, sy: 1.40, sz: 1.25, pts: 1750 },
+        { cx:  4.9, cy: -0.48, cz: -11.5, sx: 3.9, sy: 1.25, sz: 1.20, pts: 1700 },
+        { cx: 10.2, cy: -0.60, cz: -10.4, sx: 3.6, sy: 1.30, sz: 1.20, pts: 1450 },
+        // Lower Foreground Silky Cloud Sea Floor
+        { cx: -7.2, cy: -3.45, cz:  0.6, sx: 3.9, sy: 1.35, sz: 1.65, pts: 1650 },
+        { cx: -2.2, cy: -3.40, cz:  1.1, sx: 4.1, sy: 1.40, sz: 1.65, pts: 1750 },
+        { cx:  2.8, cy: -3.35, cz:  0.4, sx: 3.9, sy: 1.35, sz: 1.60, pts: 1650 },
+        { cx:  7.8, cy: -3.25, cz: -0.4, sx: 3.6, sy: 1.30, sz: 1.55, pts: 1450 },
+        // High Twilight Sakura Cirrus Ribbons Framing Upper Frame
+        { cx: -7.8, cy:  3.05, cz: -6.8, sx: 3.4, sy: 0.72, sz: 1.05, pts: 1300 },
+        { cx: -2.6, cy:  3.45, cz: -8.0, sx: 3.5, sy: 0.68, sz: 1.00, pts: 1350 },
+        { cx:  2.2, cy:  3.35, cz: -8.8, sx: 3.1, sy: 0.62, sz: 0.95, pts: 1100 },
+        { cx: -10.8, cy: 2.15, cz: -8.4, sx: 3.0, sy: 0.68, sz: 0.95, pts: 1000 },
+        { cx:  9.8, cy:  2.85, cz: -9.0, sx: 2.9, sy: 0.62, sz: 0.95, pts: 500 },
+      ];
+      for (let cIdx = 0; cIdx < CLOUDS.length; cIdx++) {
+        const cl = CLOUDS[cIdx];
+        const puffs = 7;
+        const depthNorm = THREE.MathUtils.clamp((-cl.cz + 2.0) / 14.0, 0, 1);
+        for (let k = 0; k < cl.pts && idx < PARTICLE_COUNT; k++, idx++) {
+          const pIdx = k % puffs;
+          const pFrac = pIdx / (puffs - 1) - 0.5;
+          const puffX = cl.cx + pFrac * cl.sx * 1.26;
+          const puffY = cl.cy + (1.0 - Math.abs(pFrac) * 1.35) * cl.sy * 0.56 + Math.sin(pIdx * 2.3) * 0.18;
+          const puffZ = cl.cz + Math.cos(pIdx * 1.7) * cl.sz * 0.38;
+
           const th = rnd() * Math.PI * 2;
-          const rad = onRim ? (0.92 + rnd() * 0.09) : Math.sqrt(rnd()) * 0.80;
-          const rx = profile * 0.24 * rad;
-          const by = 0.06 * Math.sin(u * Math.PI) + Math.sin(th) * rx * 0.86;
-          const bz = Math.cos(th) * rx;
-          const blendRim = onRim ? 0.82 : 0.28;
-          pushPt(
-            bx, by, bz,
-            THREE.MathUtils.lerp(bodyCol[0], rimCol[0], blendRim),
-            THREE.MathUtils.lerp(bodyCol[1], rimCol[1], blendRim),
-            THREE.MathUtils.lerp(bodyCol[2], rimCol[2], blendRim),
-            birdBase + 0.05, u
-          );
-        }
+          const cph = rnd() * 2 - 1;
+          const sph = Math.sqrt(1 - cph * cph);
+          const onRim = k % 5 < 3;
+          const rad = onRim ? (0.88 + rnd() * 0.14) : Math.cbrt(rnd()) * 0.84;
+          const pr = (0.50 + (1.0 - Math.abs(pFrac)) * 0.54) * rad;
+          const px = puffX + sph * Math.cos(th) * pr * (cl.sx * 0.45);
+          const py = puffY + cph * pr * (cl.sy * 0.64);
+          const pz = puffZ + sph * Math.sin(th) * pr * (cl.sz * 0.54);
 
-        // 2. Refined Head & Sharp Swallow Beak (1,100 pts; meta.x = birdBase + 0.05)
-        for (let k = 0; k < 1100 && idx < PARTICLE_COUNT; k++) {
-          if (k < 820) {
-            const onRim = k < 660;
-            const th = rnd() * Math.PI * 2;
-            const cph = rnd() * 2 - 1;
-            const sph = Math.sqrt(1 - cph * cph);
-            const r = (onRim ? 0.92 + rnd() * 0.09 : Math.cbrt(rnd()) * 0.80) * 0.195;
-            pushPt(
-              1.02 + sph * Math.cos(th) * r * 1.18,
-              0.18 + cph * r * 0.92,
-              sph * Math.sin(th) * r * 0.88,
-              rimCol[0], rimCol[1], rimCol[2],
-              birdBase + 0.05, 0.95
-            );
-          } else {
-            // Sharp pointed triangular beak
-            const u = rnd();
-            const a = rnd() * Math.PI * 2;
-            const rad = (1 - u) * 0.058 * Math.sqrt(rnd());
-            pushPt(
-              1.18 + u * 0.30,
-              0.17 - u * 0.02 + Math.sin(a) * rad * 0.7,
-              Math.cos(a) * rad,
-              tipCol[0], tipCol[1], tipCol[2],
-              birdBase + 0.05, 1.0
-            );
-          }
-        }
-
-        // 3. Swept Scythe-Shaped Pointed Swallow Wings (9,600 pts = 4,800 per wing; meta.x = birdBase + 1.0/2.0 + span)
-        const FEATHER_RIBS = 14;
-        for (let side = -1; side <= 1; side += 2) {
-          const wingOffset = side > 0 ? 1.0 : 2.0;
-          for (let k = 0; k < 4800 && idx < PARTICLE_COUNT; k++) {
-            const mode = k % 10;
-            let s, chordT;
-            if (mode < 2) {
-              // Razor-bright swept leading edge & sharp curved trailing edge
-              s = Math.pow(rnd(), 0.82);
-              chordT = mode === 0 ? 0.0 : 1.0;
-            } else if (mode < 5) {
-              // 14 curved primary & secondary feather vane ribs
-              const fIdx = k % FEATHER_RIBS;
-              const ribBase = fIdx / (FEATHER_RIBS - 1);
-              chordT = rnd();
-              s = THREE.MathUtils.clamp(ribBase + chordT * 0.075, 0.02, 0.99);
-            } else {
-              // Crisp outer feather plume & silky translucent wing membrane
-              s = Math.pow(rnd(), 0.78);
-              chordT = rnd();
-            }
-            // Swallow scythe geometry: forward sweep at wrist (s~0.34), long needle-pointed sweep back to wingtip (s=1.0)
-            const xLead = s < 0.36
-              ? THREE.MathUtils.lerp(0.62, 0.84, Math.sin((s / 0.36) * Math.PI * 0.5))
-              : THREE.MathUtils.lerp(0.84, -1.28, Math.pow((s - 0.36) / 0.64, 1.32));
-            const chordLen = Math.max(0.05, 0.92 * Math.sin(Math.pow(s, 0.65) * Math.PI * 0.86) + 0.16 * (1 - s));
-            const xTrail = xLead - chordLen * (1.0 - Math.pow(s, 1.45) * 0.65);
-            const lx = THREE.MathUtils.lerp(xLead, xTrail, chordT);
-            const lz = side * (0.14 + s * 2.95);
-            const archY = 0.16 + Math.sin(s * Math.PI * 0.78) * 0.34 - Math.pow(chordT, 1.4) * 0.12 + (rnd() - 0.5) * 0.014;
-
-            const isBright = mode < 5 || chordT < 0.08 || chordT > 0.88 || s > 0.78;
-            const tipMix = THREE.MathUtils.smoothstep(s, 0.55, 1.0);
-            const baseR = THREE.MathUtils.lerp(bodyCol[0], isBright ? rimCol[0] : bodyCol[0], isBright ? 0.85 : 0.25);
-            const baseG = THREE.MathUtils.lerp(bodyCol[1], isBright ? rimCol[1] : bodyCol[1], isBright ? 0.85 : 0.25);
-            const baseB = THREE.MathUtils.lerp(bodyCol[2], isBright ? rimCol[2] : bodyCol[2], isBright ? 0.85 : 0.25);
-            pushPt(
-              lx, archY, lz,
-              THREE.MathUtils.lerp(baseR, tipCol[0], tipMix * 0.55),
-              THREE.MathUtils.lerp(baseG, tipCol[1], tipMix * 0.55),
-              THREE.MathUtils.lerp(baseB, tipCol[2], tipMix * 0.55),
-              birdBase + wingOffset + s * 0.92, s
-            );
-          }
-        }
-
-        // 4. Iconic Deeply Forked V-Shaped Swallow Tail Streamers (2,900 pts; meta.x = birdBase + 0.08)
-        for (let k = 0; k < 2900 && idx < PARTICLE_COUNT; k++) {
-          const prong = (k & 1) ? 1 : -1;
-          const isOuterFork = k % 5 < 4;
-          if (isOuterFork) {
-            const u = Math.pow(rnd(), 0.85);
-            const forkLen = 2.05;
-            const lx = -0.96 - u * forkLen;
-            const lz = prong * (0.06 + Math.pow(u, 1.24) * 0.86) + (rnd() - 0.5) * 0.032 * (1 - u * 0.65);
-            const ly = 0.03 - u * 0.14 + Math.sin(u * Math.PI) * 0.05 + (rnd() - 0.5) * 0.02;
-            const edgeGlow = 0.55 + 0.45 * u;
-            pushPt(
-              lx, ly, lz,
-              THREE.MathUtils.lerp(rimCol[0], tipCol[0], edgeGlow),
-              THREE.MathUtils.lerp(rimCol[1], tipCol[1], edgeGlow),
-              THREE.MathUtils.lerp(rimCol[2], tipCol[2], edgeGlow),
-              birdBase + 0.08, u
-            );
-          } else {
-            // Short central V-notch feather fill
-            const u = rnd() * 0.44;
-            const spanMix = rnd() * 2 - 1;
-            const lx = -0.96 - u * 1.35;
-            const maxZ = 0.06 + Math.pow(u / 0.44, 1.2) * 0.34;
-            pushPt(
-              lx, 0.02 - u * 0.05, spanMix * maxZ,
-              bodyCol[0] * 0.9, bodyCol[1] * 0.9, bodyCol[2] * 0.9,
-              birdBase + 0.08, u
-            );
-          }
-        }
-
-        // 5. Flowing Tail-Tip Stardust & Glowing Feathers Wake (2,000 pts per bird; meta.x = birdBase + 0.12)
-        for (let k = 0; k < 2000 && idx < PARTICLE_COUNT; k++) {
-          const u = rnd();
-          const prong = (k & 1) ? 1 : -1;
-          const lx = -2.35 - u * 4.95;
-          const lz = prong * (0.35 + u * 0.45) + Math.sin(u * 6.5 + birdBase) * 0.42;
-          const ly = -0.08 - u * 0.72 + Math.cos(u * 5.2 + birdBase) * 0.24 + (rnd() - 0.5) * 0.14;
-          const fade = 0.45 + 0.50 * (1 - u);
-          pushPt(
-            lx, ly, lz,
-            tipCol[0] * fade, tipCol[1] * fade, tipCol[2] * fade,
-            birdBase + 0.12, u
-          );
+          // High-contrast sunlit cumulus shader palette: blazing peach-gold tops, deep indigo undersides
+          const topLit = THREE.MathUtils.clamp(cph * 0.58 + 0.50, 0, 1);
+          const sunProximity = Math.exp(-Math.hypot(px - sunCx, py - sunCy) / 8.8);
+          const rimBright = onRim ? 1.05 : 0.62;
+          const warmMix = THREE.MathUtils.clamp(topLit * 0.72 + sunProximity * 0.58, 0, 1);
+          const rCol = THREE.MathUtils.lerp(0.22, 1.00, warmMix) * rimBright;
+          const gCol = THREE.MathUtils.lerp(0.19, 0.74 + sunProximity * 0.18, warmMix) * rimBright;
+          const bCol = THREE.MathUtils.lerp(0.56, 0.70 - sunProximity * 0.22, warmMix) * rimBright;
+          setP(sh, idx, px, py, pz, rCol, gCol, bCol, 2.0 + depthNorm * 0.95, cIdx * 0.7 + pIdx);
         }
       }
 
-      // Bird 0: Ethereal Moonlit Cyan-Silver Swallow (meta.x in [0..3])
-      addSwallow({
-        cx: -2.15, cy: 0.65, cz: 0.40,
-        sc: 1.06,
-        yaw: 0.38, pitch: 0.78, roll: 0.24,
-        bodyCol: [0.24, 0.68, 0.98],
-        rimCol: [0.76, 0.96, 1.00],
-        tipCol: [1.00, 0.98, 0.96],
-        birdBase: 0.0,
-      });
-
-      // Bird 1: Warm Rose-Pink & Champagne-Gold Companion Swallow (meta.x in [3.5..6.5])
-      addSwallow({
-        cx: 1.75, cy: -0.05, cz: -0.35,
-        sc: 1.02,
-        yaw: 0.30, pitch: 0.72, roll: 0.18,
-        bodyCol: [0.98, 0.42, 0.68],
-        rimCol: [1.00, 0.84, 0.92],
-        tipCol: [1.00, 0.90, 0.60],
-        birdBase: 3.5,
-      });
-
-      // 6. Dual Luminous Wake Trails & Drifting Glowing Feathers Behind Both Birds (7,500 pts; meta.x = -1.8)
-      for (let k = 0; k < 7500 && idx < PARTICLE_COUNT; k++, idx++) {
-        const u = rnd();
-        const isWarm = k % 2 === 1;
-        const startX = isWarm ? 0.5 : -3.2;
-        const startY = isWarm ? -0.3 : 0.2;
-        const wx = startX - u * 7.8 + Math.sin(u * 5.0 + k * 0.01) * 0.25;
-        const wy = startY - u * 2.4 + Math.cos(u * 4.5 + (isWarm ? 1.2 : 0.0)) * 0.45 + (rnd() - 0.5) * 0.42;
-        const wz = (isWarm ? -0.4 : 0.5) - u * 1.4 + (rnd() - 0.5) * 0.55;
-        const bri = 0.35 + 0.55 * (1 - u);
-        setP(
-          sh, idx, wx, wy, wz,
-          (isWarm ? 1.0 : 0.46) * bri,
-          (isWarm ? 0.72 : 0.86) * bri,
-          (isWarm ? 0.78 : 1.0) * bri,
-          -1.8, u * 6.28
-        );
-      }
-
-      // 7. Radial Organic Horizon Starlight Nebula & Twilight Mist (remaining 4,500 pts; ZERO rectangular box!)
-      const hCx = 7.6, hCy = 1.8, hCz = -11.5;
+      // 3. Shimmering Dawn Sky Dust & Twilight Stars (remaining 8,000 pts; meta.x = -2.0)
       while (idx < PARTICLE_COUNT) {
-        const ang = rnd() * Math.PI * 2;
-        const phi = Math.acos(rnd() * 2 - 1);
-        const rad = Math.pow(rnd(), 1.35) * 6.4;
-        const warm = idx % 3 !== 0;
-        const coreBoost = Math.max(0.32, 1.0 - rad / 6.8);
+        const x = (rnd() - 0.5) * 24.0;
+        const y = -3.8 + rnd() * 9.5;
+        const z = -14.0 + rnd() * 14.0;
+        const warm = idx % 2 === 0;
         setP(
-          sh, idx,
-          hCx + Math.sin(phi) * Math.cos(ang) * rad * 1.25,
-          hCy + Math.cos(phi) * rad * 0.65,
-          hCz + Math.sin(phi) * Math.sin(ang) * rad * 0.90,
-          (warm ? 1.00 : 0.64) * coreBoost,
-          (warm ? 0.80 : 0.82) * coreBoost,
-          (warm ? 0.68 : 1.00) * coreBoost,
-          -2.4, ang
+          sh, idx, x, y, z,
+          warm ? 0.94 : 0.68,
+          warm ? 0.80 : 0.76,
+          warm ? 0.72 : 1.00,
+          -2.0, rnd() * 6.28
         );
         idx++;
       }
@@ -4077,7 +3932,7 @@
       buildGiantRoseShape(),
       buildHeartShape(),
       buildTwinRibbonsShape(),
-      buildTwinSwallowsShape(),
+      buildSunriseSkyShape(),
     ];
 
     // Pre-create Static BufferAttributes once per shape -> ZERO data copies / zero chapter-change lag!
@@ -4218,6 +4073,35 @@
         vec3 faceYaw(vec3 p, float yaw) {
           float c = cos(yaw), s = sin(yaw);
           return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+        }
+
+        // Dynamic live liquid-silk ribbon spline: Parallel -> Actively Coiling Helix -> Wide Whip Split
+        vec3 evalLiveRibbonPt(float s, float rSign, float t) {
+          float baseX = mix(-5.4, 5.6, s);
+          float baseY = mix(-3.3, 3.4, s) + sin(s * 3.14159265 + sin(t * 1.1) * 0.35) * 0.85;
+          float baseZ = mix(2.0, -2.2, s);
+
+          float helixEnv = sin(clamp((s - 0.28) / 0.46, 0.0, 1.0) * 3.14159265);
+          float splitGrow = smoothstep(0.66, 1.04, s);
+          float parallelSep = 1.48 * (1.0 - smoothstep(0.22, 0.38, s));
+
+          // Active rolling & coiling motion along s and -t so ribbons visibly twist into each other
+          float coilAng = s * 15.0 - t * 5.8 + (rSign < 0.0 ? 3.14159265 : 0.0);
+          float coilR = 0.32 + 0.82 * helixEnv;
+
+          float pOffX = rSign * parallelSep * 0.72;
+          float pOffY = -rSign * parallelSep * 0.42;
+
+          float spOffX = rSign < 0.0 ? -splitGrow * 2.45 : splitGrow * 1.45;
+          float spOffY = rSign < 0.0 ? splitGrow * 1.45 : -splitGrow * 0.65;
+          float spOffZ = rSign * splitGrow * 0.95;
+
+          float waveR = sin(s * 9.0 - t * 4.5 + rSign * 1.2) * 0.16;
+          return vec3(
+            baseX + pOffX + spOffX + cos(coilAng) * coilR * (0.35 + 0.65 * helixEnv),
+            baseY + pOffY + spOffY + sin(coilAng) * coilR * 0.52 + waveR,
+            baseZ + spOffZ + sin(coilAng) * coilR * 0.85
+          );
         }
 
         vec3 applyShapeMotion(vec3 p, vec2 meta, float animType) {
@@ -4655,64 +4539,53 @@
               p.x += sin(uTime * 0.8 + meta.y) * 0.22;
             }
           } else if (animType < 13.5) {
-            // 13: Twin Light Ribbons Soaring, Intertwining Vortex & Symmetric Split
-            if (meta.x >= 0.8 && meta.x < 2.98) {
-              float u = fract(meta.x);
-              float streamWave = sin(u * 11.0 - uTime * 4.8 + meta.y) * 0.16;
-              float twistPulse = cos(u * 8.0 - uTime * 3.8 + meta.y * 0.7) * 0.14;
-              p.y += streamWave;
-              p.z += twistPulse;
-              p.x += sin(u * 9.0 - uTime * 4.2 + meta.y) * 0.09;
-            } else if (meta.x >= 2.98) {
-              // Central golden-white double-helix vortex swirl
-              float spA = uTime * 1.45 + meta.y;
-              float cs = cos(spA), sn = sin(spA);
-              p.xy = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs) + vec2(0.1, 0.08) * 0.0;
-              p.z += sin(uTime * 2.8 + meta.y) * 0.22;
+            // 13: Living Flowing & Coiling Silk Light Ribbons (Computed dynamically!)
+            float headS = mix(0.32, 1.16, clamp(uRibbonPhase * 1.15, 0.0, 1.0));
+            if (meta.x >= 0.8 && meta.x < 2.95) {
+              float rSign = meta.x < 2.0 ? -1.0 : 1.0;
+              float u = clamp(meta.x - (rSign < 0.0 ? 1.0 : 2.0), 0.0, 0.96);
+              float s = headS - u * 0.86;
+              vec3 cPt = evalLiveRibbonPt(s, rSign, uTime);
+              vec3 cNext = evalLiveRibbonPt(s + 0.035, rSign, uTime);
+              vec3 cPrev = evalLiveRibbonPt(s - 0.035, rSign, uTime);
+              vec3 tang = normalize(cNext - cPrev + vec3(0.0001));
+              vec3 sideA = normalize(cross(tang, vec3(0.0, 0.0, 1.0)) + vec3(0.001, 0.0, 0.0));
+              vec3 sideB = normalize(cross(tang, sideA));
+
+              float sheetW = (0.08 + 0.44 * smoothstep(0.0, 0.16, u)) * (1.0 - smoothstep(0.75, 0.98, u) * 0.45);
+              sheetW *= (1.0 + 0.24 * sin(u * 11.0 - uTime * 4.5));
+              float rollA = p.x + u * 6.0 - uTime * 3.8;
+              p = cPt
+                + sideA * (p.y * sheetW * 0.85 + cos(rollA) * sheetW * 0.28)
+                + sideB * (sin(rollA) * sheetW * 0.42 + p.z * 0.25);
+            } else if (meta.x >= 2.95) {
+              float u = clamp(meta.x - 3.0, 0.0, 0.95);
+              float rSign = sin(meta.y * 7.0) >= 0.0 ? 1.0 : -1.0;
+              float s = headS - u * 0.68;
+              vec3 cPt = evalLiveRibbonPt(s, rSign, uTime);
+              float orbA = meta.y + uTime * 3.4 + u * 5.0;
+              float orbR = p.x * (0.45 + 0.55 * sin(u * 3.14159265));
+              p = cPt + vec3(cos(orbA) * orbR, sin(orbA) * orbR * 0.72 + p.y * 0.4, sin(orbA * 1.3) * orbR * 0.6);
             } else {
               // Fast streaming star trails racing downward past cinema chase camera
-              p.y = mod(p.y - uTime * 3.8 + 5.5, 11.0) - 5.5;
-              p.x = mod(p.x - uTime * 2.2 + 8.0, 16.0) - 8.0;
+              p.y = mod(p.y - uTime * 4.2 + 5.5, 11.0) - 5.5;
+              p.x = mod(p.x - uTime * 2.5 + 8.0, 16.0) - 8.0;
             }
           } else {
-            // 14: Twin Luminous Particle Swallows — Wingbeat & Flight Toward Glowing Horizon
-            if (meta.x > -1.0) {
-              float birdIdx = step(3.3, meta.x);
-              float localM = meta.x - birdIdx * 3.5;
-              float flapPhase = uTime * 5.2 + birdIdx * 1.15;
-              float bodyLift = -cos(flapPhase) * 0.18;
-              if (localM >= 1.0) {
-                float span = fract(localM);
-                float flapAng = sin(flapPhase - span * 0.65) * 0.68;
-                p.y += span * sin(flapAng) * 0.82;
-                p.z += sin(flapAng) * span * 0.26 * (localM < 2.0 ? -1.0 : 1.0);
-              } else if (localM > 0.075 && localM < 0.105) {
-                // Forked V tail aerodynamic wave
-                p.y += sin(flapPhase - meta.y * 1.8) * 0.12 * meta.y;
-              } else if (localM >= 0.11) {
-                // Tail wake feathers shimmer backward
-                p.y += sin(uTime * 3.6 - meta.y * 6.0 + birdIdx) * 0.16 * meta.y;
-                p.z += cos(uTime * 3.1 - meta.y * 5.0) * 0.12 * meta.y;
-              }
-              p.y += bodyLift;
-              if (uSwallowFly > 0.001) {
-                float flyE = uSwallowFly * uSwallowFly * (1.8 - 0.8 * uSwallowFly);
-                vec3 birdC = birdIdx < 0.5 ? vec3(-2.15, 0.65, 0.40) : vec3(1.75, -0.05, -0.35);
-                p = birdC + (p - birdC) * mix(1.0, 0.14, flyE);
-                p += vec3(flyE * 9.8, flyE * 2.9 + sin(uTime * 1.8 + birdIdx * 2.1) * 0.18 * (1.0 - flyE), -flyE * 15.8);
-              }
-            } else if (meta.x > -2.0) {
-              // Dual flowing stardust wake behind the swallows
-              float wWave = sin(uTime * 3.4 - meta.y);
-              p.y += wWave * 0.18;
-              p.z += cos(uTime * 2.6 + meta.y) * 0.16;
-              if (uSwallowFly > 0.001) {
-                float flyE = uSwallowFly * uSwallowFly * (1.8 - 0.8 * uSwallowFly);
-                p += vec3(flyE * 7.2, flyE * 2.2, -flyE * 12.0);
-              }
+            // 14: Radiant Sunrise Horizon Sun, God-Rays & Drifting Sea of Sunlit Clouds
+            if (meta.x >= 1.9) {
+              float depthF = clamp(meta.x - 2.0, 0.0, 1.0);
+              float driftX = sin(uTime * 0.42 + meta.y) * (0.28 + (1.0 - depthF) * 0.35);
+              float driftY = cos(uTime * 0.34 + meta.y * 1.3) * 0.09;
+              p.x += driftX;
+              p.y += driftY;
+            } else if (meta.x >= 0.9) {
+              float rU = clamp(meta.x - 1.0, 0.0, 1.0);
+              float pulse = 1.0 + sin(uTime * 2.2 - rU * 4.0 + meta.y) * 0.045;
+              vec3 sunC = vec3(4.6, 1.35, -10.5);
+              p = sunC + (p - sunC) * pulse;
             } else {
-              // Distant twilight-gold horizon stars & glow shimmer softly
-              p.y += sin(uTime * 0.9 + meta.y) * 0.08;
+              p.y += sin(uTime * 0.9 + meta.y) * 0.10;
             }
           }
           return p;
@@ -4902,6 +4775,14 @@
             adjCol = mix(adjCol, vec3(1.0, 0.88, 0.94), crackGlow);
             adjCol *= (1.0 + uHeartBeat * 0.18 + uHeartExplode * 0.25);
           }
+          if (uAnimA > 12.5 && uAnimA < 13.5 && aMetaA.x >= 0.8 && aMetaA.x < 2.95) {
+            float uRib = clamp(aMetaA.x - (aMetaA.x < 2.0 ? 1.0 : 2.0), 0.0, 0.96);
+            float headS = mix(0.32, 1.16, clamp(uRibbonPhase * 1.15, 0.0, 1.0));
+            float sRib = headS - uRib * 0.86;
+            float coilHot = exp(-pow((sRib - 0.50) / 0.18, 2.0));
+            float headHot = exp(-uRib * 7.0);
+            adjCol = mix(adjCol, vec3(1.0, 0.97, 0.86), clamp(coilHot * 0.72 + headHot * 0.85, 0.0, 1.0));
+          }
           if (uPointerStrength > 0.01) {
             vec3 diff = pos - uPointer3D;
             float dist = length(diff);
@@ -4955,7 +4836,14 @@
           float boyFade = (isBoyAlpha > 0.5)
             ? mix(1.0 - smoothstep(0.15, 0.96, uBoyDrift) * 0.86, 1.0, smoothstep(0.0, 0.55, uMorph))
             : 1.0;
-          vAlpha = twinkle * (0.42 + 0.12 * swirlAmt) * (1.0 + uClimaxPulse * 0.16 + uComboGlow * 0.08) * uGlobalOpacity * explodeFade * preCrackDim * sproutAlpha * boyFade;
+          float ribbonFade = 1.0;
+          if (uAnimA > 12.5 && uAnimA < 13.5 && aMetaA.x >= 0.8) {
+            float rU = clamp(aMetaA.x - (aMetaA.x >= 3.0 ? 3.0 : (aMetaA.x >= 2.0 ? 2.0 : 1.0)), 0.0, 0.98);
+            float headS = mix(0.32, 1.16, clamp(uRibbonPhase * 1.15, 0.0, 1.0));
+            float sCur = headS - rU * (aMetaA.x >= 3.0 ? 0.68 : 0.86);
+            ribbonFade = smoothstep(-0.08, 0.08, sCur) * (1.0 - smoothstep(0.68, 0.96, rU) * 0.76);
+          }
+          vAlpha = twinkle * (0.42 + 0.12 * swirlAmt) * (1.0 + uClimaxPulse * 0.16 + uComboGlow * 0.08) * uGlobalOpacity * explodeFade * preCrackDim * sproutAlpha * boyFade * ribbonFade;
 
           vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
           float ptBoost = 1.0 + isDiamond * (0.55 + uMusicEnergy * 0.20 + uComboGlow * 0.25);
@@ -7412,6 +7300,382 @@
       }
     }
 
+    // Hero Camera-Facing 3D Animated Twin Swallows + Sunrise Sun Sprite for Act 2B
+    function createSwallowTextures(bodyCoreHex, bodyMidHex, rimGlowHex, wingTipHex, throatHex) {
+      // 1. Body & forked swallowtail (3/4 diagonal soar heading upper-right)
+      const bc = document.createElement('canvas');
+      bc.width = 256; bc.height = 256;
+      const bg = bc.getContext('2d');
+      bg.clearRect(0, 0, 256, 256);
+      bg.save();
+      const bGrad = bg.createLinearGradient(18, 200, 218, 84);
+      bGrad.addColorStop(0.0, wingTipHex);
+      bGrad.addColorStop(0.42, bodyCoreHex);
+      bGrad.addColorStop(0.78, bodyMidHex);
+      bGrad.addColorStop(1.0, rimGlowHex);
+      bg.shadowColor = rimGlowHex;
+      bg.shadowBlur = 10;
+      bg.fillStyle = bGrad;
+      bg.beginPath();
+      bg.moveTo(216, 84); // sleek pointed beak
+      bg.quadraticCurveTo(192, 82, 168, 92); // forehead & crown
+      bg.bezierCurveTo(142, 102, 118, 120, 92, 138); // arched upper back
+      bg.quadraticCurveTo(56, 154, 16, 166); // outer upper forked tail streamer
+      bg.quadraticCurveTo(46, 154, 64, 158); // tail notch top
+      bg.quadraticCurveTo(46, 188, 50, 228); // long lower forked tail streamer
+      bg.quadraticCurveTo(80, 184, 106, 156); // lower torso
+      bg.bezierCurveTo(136, 140, 168, 122, 188, 102); // sleek chest & throat
+      bg.quadraticCurveTo(204, 94, 216, 84);
+      bg.closePath();
+      bg.fill();
+
+      // Crisp luminous silhouette rim & silky throat breast highlight
+      bg.shadowBlur = 0;
+      bg.strokeStyle = rimGlowHex;
+      bg.lineWidth = 3.0;
+      bg.stroke();
+      const tGrad = bg.createLinearGradient(112, 150, 198, 96);
+      tGrad.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+      tGrad.addColorStop(0.55, throatHex);
+      tGrad.addColorStop(1.0, 'rgba(255,255,255,0.28)');
+      bg.fillStyle = tGrad;
+      bg.beginPath();
+      bg.ellipse(158, 118, 34, 9, -0.52, 0, Math.PI * 2);
+      bg.fill();
+      bg.restore();
+
+      // 2. Upper swept scythe wing (root anchored near bottom-center (128, 228) -> sharp tip (24, 22))
+      const uc = document.createElement('canvas');
+      uc.width = 256; uc.height = 256;
+      const ug = uc.getContext('2d');
+      ug.clearRect(0, 0, 256, 256);
+      ug.save();
+      const uGrad = ug.createLinearGradient(132, 228, 24, 22);
+      uGrad.addColorStop(0.0, bodyMidHex);
+      uGrad.addColorStop(0.45, bodyCoreHex);
+      uGrad.addColorStop(0.84, wingTipHex);
+      uGrad.addColorStop(1.0, rimGlowHex);
+      ug.shadowColor = rimGlowHex;
+      ug.shadowBlur = 10;
+      ug.fillStyle = uGrad;
+      ug.beginPath();
+      ug.moveTo(104, 228); // trailing shoulder root
+      ug.bezierCurveTo(86, 158, 56, 94, 24, 22); // graceful concave trailing edge to scythe tip
+      ug.bezierCurveTo(78, 50, 134, 118, 148, 228); // swept leading edge
+      ug.closePath();
+      ug.fill();
+
+      ug.shadowBlur = 0;
+      ug.strokeStyle = rimGlowHex;
+      ug.lineWidth = 3.0;
+      ug.stroke();
+      ug.strokeStyle = 'rgba(255,255,255,0.45)';
+      ug.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) {
+        const u = i / 5;
+        ug.beginPath();
+        ug.moveTo(112 + u * 28, 214 - u * 16);
+        ug.quadraticCurveTo(72 + u * 16, 128 - u * 18, 30 + u * 26, 30 + u * 34);
+        ug.stroke();
+      }
+      ug.restore();
+
+      // 3. Lower swept scythe wing (root anchored near top-center (128, 28) -> sharp tip (224, 224))
+      const lc = document.createElement('canvas');
+      lc.width = 256; lc.height = 256;
+      const lg = lc.getContext('2d');
+      lg.clearRect(0, 0, 256, 256);
+      lg.save();
+      const lGrad = lg.createLinearGradient(126, 28, 224, 224);
+      lGrad.addColorStop(0.0, bodyMidHex);
+      lGrad.addColorStop(0.45, bodyCoreHex);
+      lGrad.addColorStop(0.84, wingTipHex);
+      lGrad.addColorStop(1.0, rimGlowHex);
+      lg.shadowColor = rimGlowHex;
+      lg.shadowBlur = 10;
+      lg.fillStyle = lGrad;
+      lg.beginPath();
+      lg.moveTo(104, 28); // trailing lower root
+      lg.bezierCurveTo(126, 112, 168, 174, 224, 224); // concave trailing edge to scythe tip
+      lg.bezierCurveTo(192, 142, 166, 76, 148, 28); // swept leading edge
+      lg.closePath();
+      lg.fill();
+
+      lg.shadowBlur = 0;
+      lg.strokeStyle = rimGlowHex;
+      lg.lineWidth = 3.0;
+      lg.stroke();
+      lg.strokeStyle = 'rgba(255,255,255,0.42)';
+      lg.lineWidth = 1.6;
+      for (let i = 0; i < 6; i++) {
+        const u = i / 5;
+        lg.beginPath();
+        lg.moveTo(112 + u * 28, 42 + u * 14);
+        lg.quadraticCurveTo(148 + u * 18, 124 + u * 18, 214 - u * 20, 214 - u * 34);
+        lg.stroke();
+      }
+      lg.restore();
+
+      const bodyTex = new THREE.CanvasTexture(bc); bodyTex.needsUpdate = true;
+      const upperWingTex = new THREE.CanvasTexture(uc); upperWingTex.needsUpdate = true;
+      const lowerWingTex = new THREE.CanvasTexture(lc); lowerWingTex.needsUpdate = true;
+      return { bodyTex, upperWingTex, lowerWingTex };
+    }
+
+    const swallowAuraTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const g = c.getContext('2d');
+      const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      r.addColorStop(0.0, 'rgba(255,255,255,0.85)');
+      r.addColorStop(0.32, 'rgba(255,244,214,0.36)');
+      r.addColorStop(0.70, 'rgba(186,230,253,0.10)');
+      r.addColorStop(1.0, 'rgba(0,0,0,0)');
+      g.fillStyle = r;
+      g.fillRect(0, 0, 128, 128);
+      const t = new THREE.CanvasTexture(c);
+      t.needsUpdate = true;
+      return t;
+    })();
+
+    const sunriseSunTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+      r.addColorStop(0.0, 'rgba(255,252,240,0.98)');
+      r.addColorStop(0.14, 'rgba(254,240,199,0.88)');
+      r.addColorStop(0.36, 'rgba(253,186,116,0.52)');
+      r.addColorStop(0.68, 'rgba(251,113,133,0.18)');
+      r.addColorStop(1.0, 'rgba(0,0,0,0)');
+      g.fillStyle = r;
+      g.fillRect(0, 0, 256, 256);
+      const t = new THREE.CanvasTexture(c);
+      t.needsUpdate = true;
+      return t;
+    })();
+
+    const sunriseSunMat = new THREE.SpriteMaterial({
+      map: sunriseSunTex,
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const sunriseSunSprite = new THREE.Sprite(sunriseSunMat);
+    sunriseSunSprite.scale.set(9.2, 9.2, 1);
+    sunriseSunSprite.visible = false;
+    scene.add(sunriseSunSprite);
+
+    const heroSwallows = [
+      {
+        bodyCore: 'rgba(12,50,116,0.96)',
+        bodyMid: 'rgba(2,132,199,0.95)',
+        rimGlow: 'rgba(224,242,254,0.98)',
+        wingTip: 'rgba(56,189,248,0.92)',
+        throat: 'rgba(224,242,254,0.82)',
+        auraHex: 0x38bdf8,
+        sparkRgb: [0.56, 0.88, 1.0],
+        phase: 0.0
+      },
+      {
+        bodyCore: 'rgba(110,18,60,0.96)',
+        bodyMid: 'rgba(225,29,72,0.95)',
+        rimGlow: 'rgba(254,243,199,0.98)',
+        wingTip: 'rgba(253,164,175,0.94)',
+        throat: 'rgba(255,241,242,0.82)',
+        auraHex: 0xfbbf24,
+        sparkRgb: [1.0, 0.84, 0.62],
+        phase: 1.55
+      }
+    ].map((cfg) => {
+      const tex = createSwallowTextures(cfg.bodyCore, cfg.bodyMid, cfg.rimGlow, cfg.wingTip, cfg.throat);
+      const grp = new THREE.Group();
+      grp.visible = false;
+
+      const innerGrp = new THREE.Group();
+      grp.add(innerGrp);
+
+      const auraMat = new THREE.SpriteMaterial({
+        map: swallowAuraTex,
+        color: cfg.auraHex,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const auraSprite = new THREE.Sprite(auraMat);
+      auraSprite.position.set(0.08, 0.04, -0.08);
+      auraSprite.scale.set(2.9, 2.9, 1);
+      innerGrp.add(auraSprite);
+
+      const upperWingPivot = new THREE.Group();
+      upperWingPivot.position.set(0.12, 0.14, -0.02);
+      const wingMatU = new THREE.MeshBasicMaterial({
+        map: tex.upperWingTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const uWingMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.95), wingMatU);
+      uWingMesh.position.set(0, 0.86, 0);
+      upperWingPivot.add(uWingMesh);
+      innerGrp.add(upperWingPivot);
+
+      const bodyMat = new THREE.MeshBasicMaterial({
+        map: tex.bodyTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const bodyMesh = new THREE.Mesh(new THREE.PlaneGeometry(2.25, 1.85), bodyMat);
+      innerGrp.add(bodyMesh);
+
+      const lowerWingPivot = new THREE.Group();
+      lowerWingPivot.position.set(0.14, -0.04, 0.02);
+      const wingMatL = new THREE.MeshBasicMaterial({
+        map: tex.lowerWingTex,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const lWingMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.95), wingMatL);
+      lWingMesh.position.set(0, -0.84, 0);
+      lowerWingPivot.add(lWingMesh);
+      innerGrp.add(lowerWingPivot);
+
+      scene.add(grp);
+      return {
+        grp, innerGrp, bodyMat, wingMatU, wingMatL, auraMat,
+        upperWingPivot, lowerWingPivot, auraSprite,
+        sparkRgb: cfg.sparkRgb, phase: cfg.phase,
+        curOp: 0
+      };
+    });
+
+    function evalSwallowFlightLocal(idx, u, elapsedSec, outPos, outVel) {
+      // Phase A (u = 0..0.38): glide together side-by-side over sunlit clouds;
+      // Phase B (u = 0.38..1.0): fly away side-by-side toward sunrise horizon sun (4.6, 1.35, -10.5)
+      const away = THREE.MathUtils.smoothstep(u, 0.38, 1.0);
+      const sep = 1.0 - 0.56 * away;
+      const arch = Math.sin(u * Math.PI);
+      const weave = Math.sin(u * Math.PI * 2.2 + idx * 1.15) * 0.38 * (1.0 - away * 0.55);
+
+      const p0x = idx === 0 ? -2.15 : 0.25;
+      const p0y = idx === 0 ? 0.52 : -0.18;
+      const p0z = idx === 0 ? 4.35 : 3.75;
+
+      const p1x = idx === 0 ? 4.10 : 4.85;
+      const p1y = idx === 0 ? 1.48 : 1.18;
+      const p1z = idx === 0 ? -9.15 : -9.60;
+
+      const bx = THREE.MathUtils.lerp(p0x, p1x, Math.pow(u, 1.06)) + (idx === 0 ? -0.32 : 0.32) * sep + weave * 0.40;
+      const by = THREE.MathUtils.lerp(p0y, p1y, u) + arch * 0.64 + Math.sin(elapsedSec * 2.4 + idx * 1.4) * 0.12 * (1.0 - 0.65 * away);
+      const bz = THREE.MathUtils.lerp(p0z, p1z, Math.pow(u, 1.04)) + (idx === 0 ? 0.22 : -0.22) * sep;
+      outPos.set(bx, by, bz);
+
+      const du = 0.025;
+      const u2 = Math.min(1.02, u + du);
+      const away2 = THREE.MathUtils.smoothstep(u2, 0.38, 1.0);
+      const sep2 = 1.0 - 0.56 * away2;
+      const arch2 = Math.sin(u2 * Math.PI);
+      const weave2 = Math.sin(u2 * Math.PI * 2.2 + idx * 1.15) * 0.38 * (1.0 - away2 * 0.55);
+      const nx = THREE.MathUtils.lerp(p0x, p1x, Math.pow(u2, 1.06)) + (idx === 0 ? -0.32 : 0.32) * sep2 + weave2 * 0.40;
+      const ny = THREE.MathUtils.lerp(p0y, p1y, u2) + arch2 * 0.64;
+      const nz = THREE.MathUtils.lerp(p0z, p1z, Math.pow(u2, 1.04)) + (idx === 0 ? 0.22 : -0.22) * sep2;
+      outVel.set(nx - bx, ny - by, nz - bz).normalize();
+    }
+
+    const _swPos = new THREE.Vector3();
+    const _swVel = new THREE.Vector3();
+
+    function stepHeroSwallows(dt, elapsedSec, acceptT, active, worldYaw, suppressSparks) {
+      let targetOp = 0;
+      if (active && acceptT >= 19.6 && acceptT < 36.2) {
+        const fadeIn = THREE.MathUtils.smoothstep(acceptT, 19.8, 22.0);
+        const fadeOut = 1.0 - THREE.MathUtils.smoothstep(acceptT, 33.0, 35.6);
+        targetOp = fadeIn * fadeOut;
+      }
+
+      const u = THREE.MathUtils.clamp((acceptT - 20.6) / 13.4, 0, 1);
+      const away = THREE.MathUtils.smoothstep(u, 0.38, 1.0);
+      const cY = Math.cos(worldYaw), sY = Math.sin(worldYaw);
+
+      // Radiant sunrise sun glow sprite placed at horizon sun (4.6, 1.35, -10.5)
+      if (heroSwallows[0]) {
+        const sunOp = heroSwallows[0].curOp;
+        if (sunOp > 0.01) {
+          sunriseSunSprite.visible = true;
+          sunriseSunSprite.position.set(4.6 * cY - 10.5 * sY, 1.35, -4.6 * sY - 10.5 * cY);
+          const sunPulse = 1.0 + 0.06 * Math.sin(elapsedSec * 1.8);
+          sunriseSunSprite.scale.set(9.2 * sunPulse, 9.2 * sunPulse, 1);
+          sunriseSunMat.opacity = sunOp * 0.82;
+        } else {
+          sunriseSunSprite.visible = false;
+          sunriseSunMat.opacity = 0;
+        }
+      }
+
+      for (let i = 0; i < heroSwallows.length; i++) {
+        const b = heroSwallows[i];
+        b.curOp += (targetOp - b.curOp) * Math.min(1, dt * 6.0);
+        if (b.curOp < 0.01) {
+          b.grp.visible = false;
+          continue;
+        }
+        b.grp.visible = true;
+
+        evalSwallowFlightLocal(i, u, elapsedSec, _swPos, _swVel);
+        const wx = _swPos.x * cY + _swPos.z * sY;
+        const wz = -_swPos.x * sY + _swPos.z * cY;
+        b.grp.position.set(wx, _swPos.y, wz);
+        b.grp.lookAt(camera.position);
+
+        // Gentle expressive pitch/bank oscillation in screen plane while keeping silhouettes crisp
+        b.innerGrp.rotation.z = (i === 0 ? 0.04 : -0.05) + 0.06 * Math.sin(elapsedSec * 1.5 + b.phase);
+
+        const sc = (1.16 - 0.76 * away) * (0.85 + 0.15 * b.curOp);
+        b.grp.scale.setScalar(sc);
+
+        // Animated twin-wingbeat kinematics
+        const wingClock = elapsedSec * 7.6 + b.phase;
+        const flap = Math.sin(wingClock);
+        const foreshorten = 0.84 + 0.18 * Math.cos(wingClock);
+        b.upperWingPivot.rotation.z = flap * 0.34 - 0.08;
+        b.upperWingPivot.scale.y = foreshorten;
+        b.lowerWingPivot.rotation.z = -flap * 0.34 + 0.08;
+        b.lowerWingPivot.scale.y = foreshorten;
+
+        const alphaCore = b.curOp * (0.98 - 0.15 * away);
+        b.bodyMat.opacity = alphaCore;
+        b.wingMatU.opacity = alphaCore;
+        b.wingMatL.opacity = alphaCore;
+        b.auraMat.opacity = b.curOp * (0.38 + 0.22 * away);
+        b.auraSprite.scale.setScalar(2.6 + 0.8 * away);
+
+        const vx = _swVel.x * cY + _swVel.z * sY;
+        const vz = -_swVel.x * sY + _swVel.z * cY;
+        if (!suppressSparks && b.curOp > 0.35 && Math.random() < (isMobile ? 0.36 : 0.58)) {
+          const tailDist = 1.25 * sc;
+          const tx = wx - vx * tailDist + (Math.random() - 0.5) * 0.22 * sc;
+          const ty = _swPos.y - _swVel.y * tailDist + (Math.random() - 0.5) * 0.18 * sc;
+          const tz = wz - vz * tailDist + (Math.random() - 0.5) * 0.22 * sc;
+          spawnSpark(
+            tx, ty, tz,
+            -vx * 0.45 + (Math.random() - 0.5) * 0.16,
+            0.05 + (Math.random() - 0.5) * 0.14,
+            -vz * 0.45 + (Math.random() - 0.5) * 0.16,
+            b.sparkRgb[0], b.sparkRgb[1], b.sparkRgb[2],
+            1.15 - 0.35 * away
+          );
+        }
+      }
+    }
+
     // Restored a6defd3 Chapter Tap Sprites + Upgraded Blooming Sacred Lotus Tap!
     const _fxRight = new THREE.Vector3();
     const _fxUp = new THREE.Vector3();
@@ -9232,6 +9496,18 @@
       if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
       if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
       micState = (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) ? 'denied' : 'idle';
+      try {
+        if ('audioSession' in navigator) {
+          navigator.audioSession.type = 'playback';
+          setTimeout(() => {
+            try {
+              if (!micActive && 'audioSession' in navigator && expMode === 'prologue') {
+                navigator.audioSession.type = 'auto';
+              }
+            } catch (_) {}
+          }, 80);
+        }
+      } catch (_) {}
     }
 
     async function armMicrophoneAndAudio() {
@@ -9423,6 +9699,7 @@
         flowerChoiceBar.classList.remove('visible');
         flowerChoiceBar.setAttribute('aria-hidden', 'true');
       }
+      try { if ('audioSession' in navigator) navigator.audioSession.type = 'playback'; } catch (_) {}
       try { bgmRose.pause(); bgmRose.currentTime = 0; } catch (_) {}
       try { bgmReject.pause(); bgmReject.currentTime = 0; } catch (_) {}
       try { bgm.currentTime = 0; } catch (_) {}
@@ -9574,6 +9851,7 @@
       roseLanternAcc = 0;
       disarmMicrophone();
       activeShapeIdx = 9;
+      try { if ('audioSession' in navigator) navigator.audioSession.type = 'playback'; } catch (_) {}
       try { bgm.pause(); bgm.currentTime = 0; } catch (_) {}
       try { bgmReject.pause(); bgmReject.currentTime = 0; } catch (_) {}
       try {
@@ -9605,6 +9883,7 @@
       heartCueCrack1Done = false;
       heartCueCrack2Done = false;
       activeShapeIdx = 9;
+      try { if ('audioSession' in navigator) navigator.audioSession.type = 'playback'; } catch (_) {}
       try { bgm.pause(); bgm.currentTime = 0; } catch (_) {}
       try { bgmRose.pause(); bgmRose.currentTime = 0; } catch (_) {}
       try {
@@ -10163,7 +10442,7 @@
       { a: new THREE.Color(0x14040c), b: new THREE.Color(0x2f0b1c), c: new THREE.Color(0x45122b), mw: 0.42, aura: new THREE.Color(0x3b0818), water: 0.0 }, // 11 Giant Rose
       { a: new THREE.Color(0x050614), b: new THREE.Color(0x180a1f), c: new THREE.Color(0x2b0d20), mw: 0.35, aura: new THREE.Color(0xe11d48), water: 0.0 }, // 12 Heart
       { a: new THREE.Color(0x030718), b: new THREE.Color(0x11153a), c: new THREE.Color(0x271342), mw: 0.95, aura: new THREE.Color(0x38bdf8), water: 0.0 }, // 13 Twin Cosmos Ribbons
-      { a: new THREE.Color(0x040718), b: new THREE.Color(0x18143c), c: new THREE.Color(0x341838), mw: 0.78, aura: new THREE.Color(0xf472b6), water: 0.0 }, // 14 Twin Swallows Horizon
+      { a: new THREE.Color(0x090b22), b: new THREE.Color(0x22163d), c: new THREE.Color(0x54223d), mw: 0.25, aura: new THREE.Color(0x4c2a6b), water: 0.0 }, // 14 Twin Swallows Sunrise Sky
     ];
 
     const ENERGY_KEYS = [
@@ -10200,7 +10479,7 @@
       { pitch:  0.06, dist: 11.4, lookY:  0.22 }, // 11 Giant Detailed 3D Crystal Rose & Arch
       { pitch:  0.02, dist: 11.8, lookY:  0.34 }, // 12 Enlarged Crystal Breaking Heart
       { pitch: -0.22, dist: 12.6, lookY:  0.35 }, // 13 Twin Cosmos Ribbons (Dynamic Low-Angle Sky Pan)
-      { pitch:  0.05, dist: 13.4, lookY:  0.24 }, // 14 Twin Luminous Swallows Flying to Horizon
+      { pitch:  0.14, dist: 12.2, lookY:  0.12 }, // 14 Twin Luminous Swallows Flying to Horizon
     ];
 
     function getContinuousCameraPose(songT, elapsed, shFrom, shTo, morphT, mode) {
@@ -10855,12 +11134,12 @@
         if (aT < 13.0) {
           yawRate = 0.014 * Math.cos(elapsed * 0.25);
         } else if (aT < 19.5) {
-          // Rapid cinema chase pan along soaring Twin Cosmos Ribbons
+          // Rapid cinema sweep arc around coiling Twin Cosmos Ribbons, returning toward sunrise horizon
           const panU = THREE.MathUtils.clamp((aT - 13.0) / 6.5, 0, 1);
-          yawRate = 0.48 * Math.sin(panU * Math.PI);
+          yawRate = 0.72 * Math.sin(panU * Math.PI * 2.0);
         } else if (aT < 26.5) {
-          // Smooth follow pan beside Twin Swallows, braking gracefully to zero at 26.5s
-          yawRate = 0.22 * (1.0 - THREE.MathUtils.smoothstep(aT, 23.8, 26.5));
+          // Gentle follow glide alongside Twin Swallows, braking gracefully to zero at 26.5s
+          yawRate = 0.055 * (1.0 - THREE.MathUtils.smoothstep(aT, 23.8, 26.5));
         } else if (aT < 33.5) {
           // Camera holds STILL while Twin Swallows fly away toward glowing horizon!
           yawRate = 0.0;
@@ -10932,6 +11211,7 @@
         bflyTargetOp = 0.85;
       }
       stepAmbientButterflies(dt, elapsed, bflyTargetCount, bflyTargetOp, camYaw);
+      stepHeroSwallows(dt, elapsed, roseAcceptElapsed, expMode === 'rose_accept', facingYawA, isStaticTestSnapshot);
 
       updateMeteor(expMode === 'main' ? songT : -1, elapsed, camYaw);
       if (prologueActive && !started) {
@@ -10997,8 +11277,28 @@
         roseModeUnlocked = true;
         if (testMode === 'accept_1') roseAcceptElapsed = 8.2;
         else if (testMode === 'accept_2a') roseAcceptElapsed = 16.4;
-        else if (testMode === 'accept_2b') roseAcceptElapsed = 23.0;
-        else if (testMode === 'accept_2b_far') roseAcceptElapsed = 30.2;
+        else if (testMode === 'accept_2b' || testMode === 'accept_2b_far') {
+          roseAcceptElapsed = testMode === 'accept_2b' ? 23.0 : 30.2;
+          // Pre-warm swallow flight state + curved wake sparks behind both forked tails
+          stepHeroSwallows(1.0, 2.5, roseAcceptElapsed, true, 0, true);
+          const uBase = THREE.MathUtils.clamp((roseAcceptElapsed - 20.6) / 13.4, 0, 1);
+          const _wP = new THREE.Vector3(), _wV = new THREE.Vector3();
+          for (let bIdx = 0; bIdx < 2; bIdx++) {
+            const rgb = heroSwallows[bIdx].sparkRgb;
+            for (let k = 1; k <= 18; k++) {
+              const uk = Math.max(0, uBase - k * 0.0085);
+              evalSwallowFlightLocal(bIdx, uk, 2.5 - k * 0.06, _wP, _wV);
+              const age = k / 18;
+              spawnSpark(
+                _wP.x - _wV.x * 1.0 + (Math.random() - 0.5) * 0.14 * (1 + age),
+                _wP.y - _wV.y * 1.0 + (Math.random() - 0.5) * 0.12 * (1 + age),
+                _wP.z - _wV.z * 1.0 + (Math.random() - 0.5) * 0.14 * (1 + age),
+                -_wV.x * 0.2, 0.02, -_wV.z * 0.2,
+                rgb[0], rgb[1], rgb[2], 1.1 * (1.0 - age * 0.65)
+              );
+            }
+          }
+        }
         else if (testMode === 'rose_bud') roseAcceptElapsed = 37.0;
         else roseAcceptElapsed = 46.8;
         if (testMode === 'accept_3' || testMode === 'rose') {
