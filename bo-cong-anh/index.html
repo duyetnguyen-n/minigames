@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb8';
+      const APP_VER = '20261211-cb9';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -7426,15 +7426,34 @@
     function attachGyro() {
       if (gyroAttached) return;
       gyroAttached = true;
-      window.addEventListener('orientationchange', () => { gyroHasPrev = false; }, { passive: true });
+      let lastGyroOrientDeg = null;
+      let inferredLandOrient = 90;
+      window.addEventListener('orientationchange', () => {
+        gyroHasPrev = false;
+        lastGyroOrientDeg = null;
+      }, { passive: true });
       const d2r = Math.PI / 180;
       window.addEventListener('deviceorientation', (e) => {
         if (e.alpha === null && e.beta === null && e.gamma === null) return;
         const alpha = (e.alpha || 0) * d2r;
         const beta = (e.beta || 0) * d2r;
         const gamma = (e.gamma || 0) * d2r;
-        const orientDeg = (screen.orientation && typeof screen.orientation.angle === 'number')
-          ? screen.orientation.angle : (typeof window.orientation === 'number' ? window.orientation : 0);
+
+        const vpLand = window.innerWidth > window.innerHeight;
+        let orientDeg = 0;
+        if (typeof window.orientation === 'number' && (window.orientation !== 0 || !vpLand)) {
+          orientDeg = window.orientation;
+        } else if (screen.orientation && typeof screen.orientation.angle === 'number' && (screen.orientation.angle !== 0 || !vpLand)) {
+          orientDeg = screen.orientation.angle;
+        } else if (vpLand) {
+          if ((e.gamma || 0) > 20) inferredLandOrient = -90;
+          else if ((e.gamma || 0) < -20) inferredLandOrient = 90;
+          orientDeg = inferredLandOrient;
+        }
+        if (orientDeg !== lastGyroOrientDeg) {
+          lastGyroOrientDeg = orientDeg;
+          gyroHasPrev = false;
+        }
 
         _gyroEuler.set(beta, alpha, -gamma, 'YXZ');
         _gyroQ.setFromEuler(_gyroEuler);
