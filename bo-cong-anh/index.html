@@ -1134,6 +1134,30 @@
       sh.meta[i2] = m0; sh.meta[i2 + 1] = m1;
     }
 
+    // Volume-uniform (cbrt) 3D spherical ambient starlight/dust filler so remaining particles scatter evenly edge-to-edge
+    function fillEvenAmbientParticles(sh, idx, rnd, colFn, metaX = -2.0, minR = 6.2, maxR = 23.5, yScale = 0.72) {
+      const minR3 = minR * minR * minR;
+      const spanR3 = maxR * maxR * maxR - minR3;
+      while (idx < PARTICLE_COUNT) {
+        const cosPh = 2 * rnd() - 1;
+        const sinPh = Math.sqrt(Math.max(0, 1 - cosPh * cosPh));
+        const th = rnd() * Math.PI * 2;
+        const rad = Math.cbrt(rnd() * spanR3 + minR3);
+        const depthFade = 0.44 + 0.42 * (1.0 - (rad - minR) / Math.max(0.01, maxR - minR));
+        const c = colFn(idx, rnd);
+        setP(
+          sh, idx,
+          sinPh * Math.cos(th) * rad,
+          cosPh * rad * yScale,
+          sinPh * Math.sin(th) * rad,
+          c[0] * depthFade, c[1] * depthFade, c[2] * depthFade,
+          metaX, rnd() * 6.28
+        );
+        idx++;
+      }
+      return idx;
+    }
+
     // SHAPE 0: Royal Crystal Dandelion + Moonlit Meadow Mist Ring (48,000 pts)
     function buildDandelionShape() {
       const sh = createEmptyShape();
@@ -1238,12 +1262,12 @@
         setP(sh, idx, Math.cos(a) * rad, -4.95 + Math.sin(a * 3.0) * 0.08 + (rnd() - 0.5) * 0.25, Math.sin(a) * rad,
           0.32, 0.84, 0.68, 0, a);
       }
-      while (idx < PARTICLE_COUNT) {
-        const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 3.8 + Math.pow(rnd(), 0.72) * 7.2, warm = rnd() < 0.34;
+      for (let k = 0; k < 2500 && idx < PARTICLE_COUNT; k++, idx++) {
+        const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 3.8 + Math.pow(rnd(), 0.72) * 5.2, warm = rnd() < 0.34;
         setP(sh, idx, Math.sin(ph) * Math.cos(th) * rad, Math.cos(ph) * rad * 0.65 + 0.6, Math.sin(ph) * Math.sin(th) * rad,
           warm ? 1.0 : 0.55, warm ? 0.85 : 0.84, warm ? 0.45 : 1.0, 0.9, rnd());
-        idx++;
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (_, r) => r() < 0.36 ? [1.0, 0.86, 0.48] : [0.58, 0.84, 1.0], 0.9, 6.4, 23.5, 0.72);
       return sh;
     }
 
@@ -1386,11 +1410,20 @@
         }
       }
 
-      while (idx < PARTICLE_COUNT) {
-        const a = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 2.6 + Math.pow(rnd(), 0.7) * 6.6, swirl = a + rad * 0.25, warm = rnd() < 0.35;
+      for (let k = 0; k < 2400 && idx < PARTICLE_COUNT; k++, idx++) {
+        const a = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 2.6 + Math.pow(rnd(), 0.7) * 4.8, swirl = a + rad * 0.25, warm = rnd() < 0.35;
         setP(sh, idx, Math.sin(ph) * Math.cos(swirl) * rad * 1.18, Math.cos(ph) * rad * 0.62 + 0.15, Math.sin(ph) * Math.sin(swirl) * rad * 0.85,
           warm ? 1.0 : 0.96, warm ? 0.84 : 0.56, warm ? 0.44 : 0.88, 0, -2.0);
-        idx++;
+      }
+      {
+        const minR3 = 6.0 * 6.0 * 6.0, spanR3 = 23.5 * 23.5 * 23.5 - minR3;
+        while (idx < PARTICLE_COUNT) {
+          const cosPh = 2 * rnd() - 1, sinPh = Math.sqrt(Math.max(0, 1 - cosPh * cosPh)), th = rnd() * Math.PI * 2;
+          const rad = Math.cbrt(rnd() * spanR3 + minR3), df = 0.44 + 0.42 * (1.0 - (rad - 6.0) / 17.5), warm = rnd() < 0.35;
+          setP(sh, idx, sinPh * Math.cos(th) * rad, cosPh * rad * 0.72, sinPh * Math.sin(th) * rad,
+            (warm ? 1.0 : 0.96) * df, (warm ? 0.84 : 0.58) * df, (warm ? 0.46 : 0.88) * df, 0, -2.0);
+          idx++;
+        }
       }
       return sh;
     }
@@ -1455,11 +1488,11 @@
         const a = rnd() * Math.PI * 2, rad = 2.8 + Math.pow(rnd(), 0.7) * 5.8;
         setP(sh, idx, Math.cos(a) * rad, -3.85 + Math.sin(a * 4.0) * 0.15, Math.sin(a) * rad, 0.24, 0.78, 1.0, -2.0, a);
       }
-      while (idx < PARTICLE_COUNT) {
-        const a = rnd() * Math.PI * 2, rad = 1.4 + Math.pow(rnd(), 0.68) * 7.8, y = -4.2 + rnd() * 8.4, isGold = rnd() < 0.25;
+      for (let k = 0; k < 2400 && idx < PARTICLE_COUNT; k++, idx++) {
+        const a = rnd() * Math.PI * 2, rad = 1.4 + Math.pow(rnd(), 0.68) * 5.8, y = -4.0 + rnd() * 8.0, isGold = rnd() < 0.25;
         setP(sh, idx, Math.cos(a) * rad, y, Math.sin(a) * rad, isGold ? 1.0 : 0.28, isGold ? 0.88 : 0.86, isGold ? 0.48 : 1.0, -2.0, rnd() * 6.28);
-        idx++;
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (_, r) => r() < 0.25 ? [1.0, 0.88, 0.50] : [0.28, 0.86, 1.0], -2.0, 6.2, 23.5, 0.74);
       return sh;
     }
 
@@ -1586,12 +1619,7 @@
         setP(sh, idx, tmp.x, tmp.y, tmp.z, lotusTint[0], lotusTint[1], lotusTint[2], -0.25, a);
       }
 
-      while (idx < PARTICLE_COUNT) {
-        const a = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1), rad = 1.8 + Math.pow(rnd(), 0.65) * 6.4, isGold = rnd() < 0.55;
-        setP(sh, idx, Math.sin(ph) * Math.cos(a) * rad, Math.cos(ph) * rad * 0.65 + 1.05, Math.sin(ph) * Math.sin(a) * rad,
-          isGold ? 1.0 : 0.98, isGold ? 0.90 : 0.78, isGold ? 0.46 : 0.96, 0.5, a);
-        idx++;
-      }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (_, r) => r() < 0.55 ? [1.0, 0.90, 0.48] : [0.98, 0.76, 0.94], -0.4, 5.4, 23.0, 0.70);
       return sh;
     }
 
@@ -1704,12 +1732,12 @@
           setP(sh, idx, ox + r * sr * Math.cos(phi), oy + r * u, oz + r * sr * Math.sin(phi), 1.0, 0.92, 0.72, -1.5, o * 0.7);
         }
       }
-      while (idx < PARTICLE_COUNT) {
+      for (let k = 0; k < 3200 && idx < PARTICLE_COUNT; k++, idx++) {
         const t = rnd(), x = -9.6 + t * 19.2 + (rnd() - 0.5) * 1.6, y = 0.8 + Math.sin(t * Math.PI * 2.0) * 2.2 + (rnd() - 0.5) * 2.6, z = -2.2 + Math.cos(t * Math.PI * 1.6) * 2.8 + (rnd() - 0.5) * 2.0;
         const isRose = rnd() < 0.52;
         setP(sh, idx, x, y, z, isRose ? 0.98 : 0.45, isRose ? 0.56 : 0.62, isRose ? 0.86 : 1.0, -1.5, rnd() * 6.28);
-        idx++;
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (_, r) => r() < 0.52 ? [0.98, 0.56, 0.86] : [0.46, 0.68, 1.0], -1.5, 6.8, 23.5, 0.72);
       return sh;
     }
 
@@ -1887,17 +1915,11 @@
           setP(sh, idx, sx + bx, sy + by, sz, c[0], c[1], c[2], -1.0, th);
         }
       }
-      while (idx < PARTICLE_COUNT) {
-        const th = rnd() * Math.PI * 2;
-        const ph = Math.acos(2 * rnd() - 1);
-        const r = 8.2 + rnd() * 9.5;
-        const pick = idx % 4;
-        const rC = pick === 0 ? 1.0 : (pick === 1 ? 0.68 : (pick === 2 ? 0.98 : 0.86));
-        const gC = pick === 0 ? 0.92 : (pick === 1 ? 0.88 : (pick === 2 ? 0.68 : 0.84));
-        const bC = pick === 0 ? 0.68 : 1.0;
-        setP(sh, idx, r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.68, r * Math.sin(ph) * Math.sin(th), rC, gC, bC, -1.0, th);
-        idx++;
-      }
+      idx = fillEvenAmbientParticles(
+        sh, idx, rnd,
+        (i) => { const p = i % 4; return p === 0 ? [1.0, 0.92, 0.68] : (p === 1 ? [0.68, 0.88, 1.0] : (p === 2 ? [0.98, 0.68, 1.0] : [0.86, 0.84, 1.0])); },
+        -1.0, 7.8, 25.0, 0.74
+      );
       return sh;
     }
 
@@ -2168,19 +2190,20 @@
         setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, -1.0 - tailU, rib * 0.9);
       }
 
-      // 4. Natural Slipstream Fire Embers Drifting Behind Wings & Tail (remaining pts; meta.x = -3.0)
-      while (idx < PARTICLE_COUNT) {
+      // 4. Natural Slipstream Fire Embers Drifting Behind Wings & Tail (exact 1,800 pts from bf6feab; meta.x = -3.0)
+      for (let k = 0; k < 1800 && idx < PARTICLE_COUNT; k++, idx++) {
         const x = (rnd() * 2 - 1) * 6.8;
         const y = -2.8 + rnd() * 5.2;
         const z = -6.5 + rnd() * 6.8;
         const isCrimson = rnd() < 0.36;
         setP(sh, idx, x, y, z, 1.0, isCrimson ? 0.20 : 0.76, isCrimson ? 0.24 : 0.16, -3.0, rnd() * 6.28);
-        idx++;
       }
+      // Spread extra particles evenly across full-screen deep background sky so Phoenix silhouette stays 100% pure
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (_, r) => r() < 0.36 ? [0.92, 0.24, 0.22] : [0.98, 0.72, 0.24], -3.0, 7.6, 24.5, 0.72);
       return sh;
     }
 
-    // SHAPE 7: Forest Spirit Great Stag + 2 Mini Spirit Fawns + Forest Wisps + Aurora Borealis (58k-66k pts)
+    // SHAPE 7: Forest Spirit Great Stag (28.2k) + 12 Forest Wisps + Towering Aurora Curtains + Mirror Lake + Snow (58k-66k pts)
     function buildStagAuroraShape() {
       const sh = createEmptyShape();
       const rnd = makeSeededRand(7778);
@@ -2188,10 +2211,10 @@
       const eul = new THREE.Euler(0.06, 0.34, 0.0);
       const tmp = new THREE.Vector3();
 
-      // 1. Regal Anatomical Spirit Stag (25,160 pts; meta.x = 0..1)
-      // 1A. Muscular Torso, Flowing Crystal Mane Ruff, Illuminated Spirit Rib Veins & Tufted Tail (8,400 pts)
-      for (let k = 0; k < 8400 && idx < PARTICLE_COUNT; k++, idx++) {
-        if (k < 5600) {
+      // 1. Regal Anatomical Spirit Stag (28,200 pts; meta.x = 0..1)
+      // 1A. Muscular Torso, Flowing Crystal Mane Ruff, Illuminated Spirit Rib Veins & Tufted Tail (9,400 pts)
+      for (let k = 0; k < 9400 && idx < PARTICLE_COUNT; k++, idx++) {
+        if (k < 6300) {
           // Tapered deep chest -> arched withers -> sculpted muscular haunches
           const u = rnd(); // 0 = broad chest -> 1 = rump
           const ang = rnd() * Math.PI * 2;
@@ -2213,8 +2236,8 @@
             isGoldVein ? 0.94 : (isDorsalRim ? 0.98 : 0.88),
             isGoldVein ? 0.56 : 1.0,
             0.26, u);
-        } else if (k < 7750) {
-          // Lush Silky Flowing Crystalline Chest & Throat Mane Locks (2,150 pts)
+        } else if (k < 8700) {
+          // Lush Silky Flowing Crystalline Chest & Throat Mane Locks (2,400 pts)
           const lock = k % 14;
           const u = Math.pow(rnd(), 0.85);
           const a = rnd() * Math.PI * 2;
@@ -2228,20 +2251,20 @@
           setP(sh, idx, tmp.x, tmp.y, tmp.z,
             isTip ? 0.94 : 0.68, isTip ? 0.98 : 0.95, 1.0, 0.38, lock * 0.5);
         } else {
-          // Delicate Luminous Tufted Tail (650 pts)
+          // Delicate Luminous Tufted Tail (700 pts)
           const u = rnd();
           const lx = 1.40 + u * 0.42;
           const ly = -0.18 + Math.sin(u * Math.PI) * 0.14 - u * 0.28 + (rnd() - 0.5) * 0.12;
           const lz = (rnd() - 0.5) * 0.16 * (1.0 - u * 0.4);
           tmp.set(lx, ly, lz).applyEuler(eul);
-          setP(sh, idx, tmp.x, tmp.y, tmp.z, 0.88, 0.98, 1.0, 0.35, u);
+          setP(sh, idx, tmp.x, tmp.y, tmp.z, 0.88, 0.98, 1.0, 0.32, u);
         }
       }
 
-      // 1B. Chiseled Head, Tapered Snout, Alert Ears, Eyes & Floating Crescent-Moon Crest (4,200 pts)
-      for (let k = 0; k < 4200 && idx < PARTICLE_COUNT; k++, idx++) {
+      // 1B. Chiseled Head, Tapered Snout, Alert Ears, Eyes & Floating Crescent-Moon Crest (4,600 pts)
+      for (let k = 0; k < 4600 && idx < PARTICLE_COUNT; k++, idx++) {
         let lx = 0, ly = 0, lz = 0, rCol = 0.64, gCol = 0.95, bCol = 1.0;
-        const frac = k / 4200;
+        const frac = k / 4600;
         if (frac < 0.48) {
           // Regal arched muscular neck (-1.10, -0.05) -> (-1.66, +1.18)
           const u = rnd(), rad = (0.46 - u * 0.18) * Math.sqrt(0.45 + 0.55 * rnd()), a = rnd() * Math.PI * 2;
@@ -2269,7 +2292,7 @@
           lx = -1.86 + Math.cos(a) * rr; ly = 1.22 + Math.sin(a) * rr; lz = side * 0.22;
           rCol = 1.0; gCol = 0.96; bCol = 0.64;
         } else {
-          // Floating Golden Crescent-Moon + Star Sigil Between Antlers (380 pts)
+          // Floating Golden Crescent-Moon + Star Sigil Between Antlers (410 pts)
           const isStar = frac > 0.965;
           if (!isStar) {
             const ang = -Math.PI * 0.35 + rnd() * Math.PI * 1.45;
@@ -2289,12 +2312,12 @@
         setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, 0.35, frac);
       }
 
-      // 1C. Four Articulated Graceful Walking Legs + Shimmering Hooves (3,960 pts; distinct leg tags 0.21..0.24)
+      // 1C. Four Articulated Graceful Walking Legs — all resting level at y=-1.98 for fluid 4-beat forward stride (4,400 pts)
       const LEGS = [
-        { hip: [-0.90, -0.48,  0.24], knee: [-1.14, -1.16,  0.24], hoof: [-1.24, -1.94,  0.24], pts: 990, tag: 0.21 }, // Front-left
-        { hip: [-0.84, -0.52, -0.24], knee: [-0.86, -1.24, -0.24], hoof: [-0.82, -1.98, -0.24], pts: 990, tag: 0.22 }, // Front-right
-        { hip: [ 1.06, -0.42,  0.24], knee: [ 1.28, -1.16,  0.24], hoof: [ 1.12, -1.98,  0.24], pts: 990, tag: 0.23 }, // Hind-left
-        { hip: [ 1.04, -0.44, -0.24], knee: [ 1.36, -1.18, -0.24], hoof: [ 1.38, -1.98, -0.24], pts: 990, tag: 0.24 }, // Hind-right
+        { hip: [-0.90, -0.48,  0.24], knee: [-1.06, -1.20,  0.24], hoof: [-1.02, -1.98,  0.24], pts: 1100, tag: 0.21 }, // Front-left
+        { hip: [-0.84, -0.52, -0.24], knee: [-0.86, -1.24, -0.24], hoof: [-0.82, -1.98, -0.24], pts: 1100, tag: 0.22 }, // Front-right
+        { hip: [ 1.06, -0.42,  0.24], knee: [ 1.28, -1.16,  0.24], hoof: [ 1.12, -1.98,  0.24], pts: 1100, tag: 0.23 }, // Hind-left
+        { hip: [ 1.04, -0.44, -0.24], knee: [ 1.36, -1.18, -0.24], hoof: [ 1.38, -1.98, -0.24], pts: 1100, tag: 0.24 }, // Hind-right
       ];
       LEGS.forEach((leg) => {
         for (let k = 0; k < leg.pts && idx < PARTICLE_COUNT; k++, idx++) {
@@ -2311,11 +2334,11 @@
         }
       });
 
-      // 1D. Colossal Cathedral 12-Point Starlight Antlers + 14 Glowing Crystal Blossoms + Hanging Stardust Drapes (8,600 pts)
-      for (let k = 0; k < 8600 && idx < PARTICLE_COUNT; k++, idx++) {
+      // 1D. Colossal Cathedral 12-Point Starlight Antlers + 14 Glowing Crystal Blossoms + Hanging Stardust Drapes (9,800 pts)
+      for (let k = 0; k < 9800 && idx < PARTICLE_COUNT; k++, idx++) {
         const side = k % 2 === 0 ? 1 : -1;
         let ax = 0, ay = 0, az = 0, rCol = 0.72, gCol = 0.98, bCol = 1.0, tagU = 0.5;
-        if (k < 5900) {
+        if (k < 6800) {
           // Sweeping main beam + 6 sculpted royal tines per side
           const beamU = rnd();
           const tinePick = k % 14;
@@ -2341,9 +2364,9 @@
           tagU = beamU;
           if (isTip) { rCol = 1.0; gCol = 0.92; bCol = 0.54; }
           ax += (rnd() - 0.5) * 0.05; ay += (rnd() - 0.5) * 0.05; az += (rnd() - 0.5) * 0.05;
-        } else if (k < 7500) {
-          // 14 Luminous Crystal Star-Blossoms Perched on Antler Tips (1,600 pts)
-          const blIdx = (k - 5900) % 7;
+        } else if (k < 8600) {
+          // 14 Luminous Crystal Star-Blossoms Perched on Antler Tips (1,800 pts)
+          const blIdx = (k - 6800) % 7;
           const bU = 0.26 + blIdx * 0.11;
           const cx = -1.62 + Math.sin(bU * Math.PI * 0.88) * 1.38 - bU * 0.22 + (blIdx % 2 === 0 ? -0.32 : 0.26);
           const cy = 1.38 + Math.pow(bU, 0.84) * 2.55 + 0.58 + (blIdx % 3) * 0.18;
@@ -2358,8 +2381,8 @@
           rCol = isSakura ? 1.0 : 0.74; gCol = isSakura ? 0.76 : 0.98; bCol = isSakura ? 0.92 : 1.0;
           tagU = 0.85;
         } else {
-          // 12 Graceful Drooping Stardust Vine Drapes Hanging from Antler Rack (1,100 pts)
-          const dIdx = (k - 7500) % 6;
+          // 12 Graceful Drooping Stardust Vine Drapes Hanging from Antler Rack (1,200 pts)
+          const dIdx = (k - 8600) % 6;
           const dU = 0.28 + dIdx * 0.12;
           const ox = -1.62 + Math.sin(dU * Math.PI * 0.88) * 1.38 - dU * 0.22;
           const oy = 1.38 + Math.pow(dU, 0.84) * 2.55;
@@ -2375,118 +2398,18 @@
         setP(sh, idx, tmp.x, tmp.y, tmp.z, rCol, gCol, bCol, 0.65, tagU);
       }
 
-      // 1E. Two Adorable Mini Spirit Fawns Accompanying the Forest God (5,600 pts; meta.x = 0.42)
-      function addMiniFawn(ox, oy, oz, sc, yawOff, colMain, colAccent, fawnTag) {
-        const cy = Math.cos(yawOff), sy = Math.sin(yawOff);
-        function emitFawnPt(lx, ly, lz, r, g, b, uTag) {
-          if (idx >= PARTICLE_COUNT) return;
-          const rx = (lx * cy + lz * sy) * sc + ox;
-          const ry = ly * sc + oy;
-          const rz = (-lx * sy + lz * cy) * sc + oz;
-          tmp.set(rx, ry, rz).applyEuler(eul);
-          setP(sh, idx, tmp.x, tmp.y, tmp.z, r, g, b, 0.42, fawnTag + uTag);
-          idx++;
-        }
-        // Dainty rounded fawn torso (1,050 pts)
-        for (let k = 0; k < 1050 && idx < PARTICLE_COUNT; k++) {
-          const u = rnd(), ang = rnd() * Math.PI * 2;
-          const ry = (0.48 + Math.sin(u * Math.PI) * 0.26) * (1.0 - u * 0.14);
-          const rz = ry * 0.78;
-          const shell = 0.72 + 0.28 * rnd();
-          const isDap = Math.sin(u * 16.0 + ang * 3.0) > 0.66;
-          emitFawnPt(
-            -1.02 + u * 2.18,
-            -0.30 + Math.sin(u * Math.PI) * 0.18 + Math.sin(ang) * ry * shell,
-            Math.cos(ang) * rz * shell,
-            isDap ? colAccent[0] : colMain[0],
-            isDap ? colAccent[1] : colMain[1],
-            isDap ? colAccent[2] : colMain[2],
-            u * 0.3
-          );
-        }
-        // Slender neck + cute rounded head + golden eyes + big ears + tiny bud antlers (850 pts)
-        for (let k = 0; k < 850 && idx < PARTICLE_COUNT; k++) {
-          const f = k / 850;
-          let lx = 0, ly = 0, lz = 0, r = colMain[0], g = colMain[1], b = colMain[2];
-          if (f < 0.36) {
-            const u = rnd(), rad = (0.36 - u * 0.12) * Math.sqrt(0.45 + 0.55 * rnd()), a = rnd() * Math.PI * 2;
-            lx = -0.92 - u * 0.44 + Math.cos(a) * rad * 0.65;
-            ly = -0.04 + u * 1.06 + Math.sin(a) * rad * 0.36;
-            lz = Math.sin(a) * rad * 0.68;
-          } else if (f < 0.70) {
-            const u = rnd(), rad = 0.32 * (1.0 - u * 0.55) * Math.sqrt(0.45 + 0.55 * rnd()), a = rnd() * Math.PI * 2;
-            lx = -1.26 - u * 0.66;
-            ly = 1.04 - u * 0.16 + Math.sin(a) * rad * 0.88;
-            lz = Math.cos(a) * rad * 0.74;
-          } else if (f < 0.84) {
-            const side = k % 2 === 0 ? 1 : -1, u = rnd(), halfW = Math.sin(u * Math.PI) * 0.18;
-            lx = -1.20 + u * 0.24 + (rnd() - 0.5) * halfW;
-            ly = 1.24 + u * 0.52;
-            lz = side * (0.20 + u * 0.32);
-            r = colAccent[0]; g = colAccent[1]; b = colAccent[2];
-          } else if (f < 0.90) {
-            const side = k % 2 === 0 ? 1 : -1, a = rnd() * Math.PI * 2, rr = rnd() * 0.065;
-            lx = -1.50 + Math.cos(a) * rr; ly = 1.12 + Math.sin(a) * rr; lz = side * 0.22;
-            r = 1.0; g = 0.96; b = 0.62;
-          } else {
-            // Tiny glowing twin spirit bud-antlers
-            const side = k % 2 === 0 ? 1 : -1, u = rnd();
-            const isFork = k % 3 === 0;
-            lx = -1.28 + u * (isFork ? -0.18 : 0.22);
-            ly = 1.32 + u * (isFork ? 0.56 : 0.78);
-            lz = side * (0.14 + u * 0.26);
-            r = colAccent[0]; g = colAccent[1]; b = colAccent[2];
-          }
-          emitFawnPt(lx, ly, lz, r, g, b, 0.4 + f * 0.3);
-        }
-        // Four dainty legs meeting the mirror lake cleanly (680 pts)
-        const fLegs = [
-          { hip: [-0.74, -0.44,  0.22], knee: [-0.90, -1.12,  0.22], hoof: [-0.98, -1.96,  0.22] },
-          { hip: [-0.68, -0.46, -0.22], knee: [-0.70, -1.18, -0.22], hoof: [-0.66, -1.98, -0.22] },
-          { hip: [ 0.84, -0.40,  0.22], knee: [ 1.02, -1.14,  0.22], hoof: [ 0.90, -1.98,  0.22] },
-          { hip: [ 0.82, -0.42, -0.22], knee: [ 1.08, -1.16, -0.22], hoof: [ 1.12, -1.98, -0.22] },
-        ];
-        fLegs.forEach((leg) => {
-          for (let k = 0; k < 170 && idx < PARTICLE_COUNT; k++) {
-            const t = rnd(), isUpper = t < 0.48, st = isUpper ? t / 0.48 : (t - 0.48) / 0.52;
-            const p0 = isUpper ? leg.hip : leg.knee, p1 = isUpper ? leg.knee : leg.hoof;
-            const thick = (1 - t * 0.5) * 0.14 * Math.sqrt(rnd()), a = rnd() * Math.PI * 2;
-            const isHoof = t > 0.86;
-            emitFawnPt(
-              THREE.MathUtils.lerp(p0[0], p1[0], st) + Math.cos(a) * thick,
-              THREE.MathUtils.lerp(p0[1], p1[1], st),
-              THREE.MathUtils.lerp(p0[2], p1[2], st) + Math.sin(a) * thick,
-              isHoof ? 1.0 : colMain[0], isHoof ? 0.94 : colMain[1], isHoof ? 0.60 : colMain[2],
-              0.7 + t * 0.2
-            );
-          }
-        });
-        // Cute uplifted pearl-puff tail (220 pts)
-        for (let k = 0; k < 220 && idx < PARTICLE_COUNT; k++) {
-          const u = rnd();
-          emitFawnPt(
-            1.14 + u * 0.28,
-            -0.14 + Math.sin(u * Math.PI) * 0.26,
-            (rnd() - 0.5) * 0.16,
-            1.0, 0.98, 0.96, 0.95
-          );
-        }
-      }
-      addMiniFawn(2.10, -1.04, 1.50, 0.48,  0.24, [0.54, 0.98, 0.94], [1.0, 0.94, 0.64], 0.0);
-      addMiniFawn(-2.45, -1.20, 1.45, 0.40, -0.28, [0.72, 0.94, 1.0], [1.0, 0.80, 0.94], 1.2);
-
-      // 1F. 12 Floating Luminous Forest Spirit Wisps Hovering Around Antlers & Fawns (1,440 pts; meta.x = 0.76)
+      // 1E. 12 Floating Luminous Forest Spirit Wisps Orbiting Softly Around Stag & Kodama (1,200 pts; meta.x = 0.76)
       for (let w = 0; w < 12 && idx < PARTICLE_COUNT; w++) {
         const ang = (w / 12) * Math.PI * 2 + 0.35;
-        const rad = 1.9 + (w % 3) * 0.95;
+        const rad = 2.4 + (w % 3) * 1.15;
         const wx = Math.cos(ang) * rad;
-        const wy = -0.6 + (w % 4) * 0.95;
+        const wy = -0.5 + (w % 4) * 1.05;
         const wz = Math.sin(ang) * rad * 0.72;
         const isWarm = w % 2 === 0;
-        for (let k = 0; k < 120 && idx < PARTICLE_COUNT; k++, idx++) {
-          const rr = Math.pow(rnd(), 1.6) * 0.22;
+        for (let k = 0; k < 100 && idx < PARTICLE_COUNT; k++, idx++) {
+          const rr = Math.pow(rnd(), 1.6) * 0.20;
           const th = rnd() * Math.PI * 2, ph = Math.acos(2 * rnd() - 1);
-          const isCore = rr < 0.08;
+          const isCore = rr < 0.07;
           setP(sh, idx,
             wx + Math.sin(ph) * Math.cos(th) * rr,
             wy + Math.cos(ph) * rr,
@@ -2499,10 +2422,10 @@
         }
       }
 
-      // 2. Three Towering Waving Aurora Borealis Curtains (13,500 pts; meta.x = -2.0 - curtainH)
+      // 2. Three Towering Waving Aurora Borealis Curtains (14,700 pts; meta.x = -2.0 - curtainH)
       for (let cIdx = 0; cIdx < 3; cIdx++) {
         const baseZ = -2.6 - cIdx * 1.45, curvePhase = cIdx * 1.7;
-        for (let k = 0; k < 4500 && idx < PARTICLE_COUNT; k++, idx++) {
+        for (let k = 0; k < 4900 && idx < PARTICLE_COUNT; k++, idx++) {
           const u = 0.04 + (rnd() * 0.6 + rnd() * 0.4) * 0.92;
           const endTaper = Math.sin(u * Math.PI);
           const h = Math.pow(rnd(), 0.85);
@@ -2530,20 +2453,16 @@
         }
       }
 
-      // 3. Mirror Ice Lake, Concentric Hoof Ripples & Falling Diamond Snow (8,200 lake + remaining snow; meta.x = -3.5)
-      for (let k = 0; k < 8200 && idx < PARTICLE_COUNT; k++, idx++) {
-        const isRing = k < 2400, ang = rnd() * Math.PI * 2;
+      // 3. Mirror Ice Lake, Concentric Hoof Ripples & Full-Screen Falling Diamond Snow (8,500 lake + remaining snow; meta.x = -3.5)
+      for (let k = 0; k < 8500 && idx < PARTICLE_COUNT; k++, idx++) {
+        const isRing = k < 2800, ang = rnd() * Math.PI * 2;
         const rad = isRing ? ([1.5, 2.7, 4.0][k % 3] + (rnd() - 0.5) * 0.22) : (Math.pow(rnd(), 0.58) * 10.5);
         const x = Math.cos(ang) * rad * 1.15, z = Math.sin(ang) * rad * 0.72;
         const tint = (rnd() < 0.45) ? [0.28, 0.96, 0.82] : [0.58, 0.76, 1.0];
         setP(sh, idx, x, -2.02 + Math.sin(x * 0.9 + z * 0.7) * 0.03, z,
           isRing ? 0.68 : tint[0], isRing ? 1.0 : tint[1], 1.0, -3.5, rad);
       }
-      while (idx < PARTICLE_COUNT) {
-        const a = rnd() * Math.PI * 2, rad = 1.2 + Math.pow(rnd(), 0.65) * 8.4, y = -2.2 + rnd() * 6.8;
-        setP(sh, idx, Math.cos(a) * rad, y, Math.sin(a) * rad, 0.88, 0.96, 1.0, -3.5, rnd() * 6.28);
-        idx++;
-      }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, () => [0.88, 0.96, 1.0], -3.5, 5.6, 23.5, 0.74);
       return sh;
     }
 
@@ -2648,8 +2567,8 @@
         setP(sh, idx, mx + px, my + py, mz + (rnd() - 0.5) * 0.14, 1.0, 0.94, 0.68, 0.0, 0.0);
       }
 
-      // 5. Shimmering Mirror Lake Reflecting Golden Lanterns & Sakura Petals (remaining 9,000 pts; meta.x = -3.0)
-      while (idx < PARTICLE_COUNT) {
+      // 5. Shimmering Mirror Lake Reflecting Golden Lanterns & Sakura Petals (9,000 lake pts + full-screen stars; meta.x = -3.0)
+      for (let k = 0; k < 9000 && idx < PARTICLE_COUNT; k++, idx++) {
         const ang = rnd() * Math.PI * 2, rad = Math.pow(rnd(), 0.56) * 10.6;
         const x = Math.cos(ang) * rad * 1.15, z = Math.sin(ang) * rad * 0.72;
         const underCanopy = Math.hypot(x - cx, z) < 4.5;
@@ -2659,8 +2578,12 @@
         else if (warmRef) { rCol = 1.0; gCol = 0.78; bCol = 0.38; }
         else { rCol = 0.28; gCol = 0.58; bCol = 0.96; }
         setP(sh, idx, x, -2.05 + Math.sin(x * 0.9 + z * 0.8) * 0.035, z, rCol, gCol, bCol, -3.0, rad);
-        idx++;
       }
+      idx = fillEvenAmbientParticles(
+        sh, idx, rnd,
+        (i) => i % 3 === 0 ? [1.0, 0.82, 0.44] : (i % 3 === 1 ? [1.0, 0.62, 0.86] : [0.56, 0.78, 1.0]),
+        -3.0, 6.5, 23.5, 0.72
+      );
       return sh;
     }
 
@@ -3166,19 +3089,14 @@
         }
       }
 
-      // 7. Drifting Hilltop Fireflies & Rose/Sakura Wind Petals (remaining ~2,700 pts; meta.x = -2.0)
-      while (idx < PARTICLE_COUNT) {
+      // 7. Drifting Hilltop Fireflies & Full-Screen Rose/Sakura Wind Petals (meta.x = -2.0)
+      for (let k = 0; k < 2600 && idx < PARTICLE_COUNT; k++, idx++) {
         const isFirefly = idx % 3 === 0;
-        const x = (rnd() - 0.5) * 16.5;
-        const y = -1.3 + rnd() * 5.2;
-        const z = -4.2 + rnd() * 7.2;
-        if (isFirefly) {
-          setP(sh, idx, x, y, z, 0.78, 0.68, 0.36, -2.0, rnd() * 6.28);
-        } else {
-          setP(sh, idx, x, y, z, 0.78, 0.34, 0.56, -2.0, rnd() * 6.28);
-        }
-        idx++;
+        const x = (rnd() - 0.5) * 16.5, y = -1.3 + rnd() * 5.2, z = -4.2 + rnd() * 7.2;
+        if (isFirefly) setP(sh, idx, x, y, z, 0.78, 0.68, 0.36, -2.0, rnd() * 6.28);
+        else setP(sh, idx, x, y, z, 0.78, 0.34, 0.56, -2.0, rnd() * 6.28);
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (i) => i % 3 === 0 ? [0.95, 0.84, 0.46] : [0.92, 0.48, 0.70], -2.0, 6.4, 23.5, 0.72);
       return sh;
     }
 
@@ -3517,19 +3435,14 @@
         }
       }
 
-      // 4. Drifting Luminous Petals, Canopy Fallen Mist & Warm Golden Fireflies (remaining ~2,400..10,400 pts; meta.x = -2.0)
-      while (idx < PARTICLE_COUNT) {
+      // 4. Drifting Luminous Petals, Canopy Mist & Full-Screen Golden Fireflies (meta.x = -2.0)
+      for (let k = 0; k < 2800 && idx < PARTICLE_COUNT; k++, idx++) {
         const isFirefly = idx % 2 === 0;
-        const x = (rnd() - 0.5) * 19.0;
-        const y = -1.4 + rnd() * 6.6;
-        const z = -6.5 + rnd() * 11.5;
-        if (isFirefly) {
-          setP(sh, idx, x, y, z, 1.0, 0.88, 0.46, -2.0, rnd() * 6.28);
-        } else {
-          setP(sh, idx, x, y, z, 0.98, 0.56, 0.80, -2.0, rnd() * 6.28);
-        }
-        idx++;
+        const x = (rnd() - 0.5) * 18.0, y = -1.4 + rnd() * 6.4, z = -6.0 + rnd() * 10.5;
+        if (isFirefly) setP(sh, idx, x, y, z, 1.0, 0.88, 0.46, -2.0, rnd() * 6.28);
+        else setP(sh, idx, x, y, z, 0.98, 0.56, 0.80, -2.0, rnd() * 6.28);
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (i) => i % 2 === 0 ? [1.0, 0.88, 0.48] : [0.98, 0.58, 0.82], -2.0, 6.4, 23.5, 0.72);
       return sh;
     }
 
@@ -3786,8 +3699,8 @@
         }
       }
 
-      // 6. Orbiting Rose-Gold & Ruby Stardust Halo (remaining ~4,600 pts; meta.x = -2.0)
-      while (idx < PARTICLE_COUNT) {
+      // 6. Orbiting Rose-Gold & Ruby Stardust Halo + Full-Screen Scatter (meta.x = -2.0)
+      for (let k = 0; k < 3600 && idx < PARTICLE_COUNT; k++, idx++) {
         const th = rnd() * Math.PI * 2;
         const r = 2.6 + rnd() * 4.5;
         const y = -3.4 + rnd() * 7.8;
@@ -3800,8 +3713,8 @@
           isGold ? 0.42 : 0.36 + rnd() * 0.14,
           -2.0, th
         );
-        idx++;
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (i) => i % 3 === 0 ? [0.98, 0.78, 0.42] : [0.92, 0.34, 0.56], -2.0, 6.2, 23.5, 0.72);
       return sh;
     }
 
@@ -3959,8 +3872,8 @@
         );
       }
 
-      // 5. Orbital Crimson, Rose-Gold & Silver Stardust Halo Around Enlarged Heart (remaining ~6,500 pts; meta.x = -2.0)
-      while (idx < PARTICLE_COUNT) {
+      // 5. Orbital Crimson, Rose-Gold & Silver Stardust Halo + Full-Screen Scatter (meta.x = -2.0)
+      for (let k = 0; k < 4500 && idx < PARTICLE_COUNT; k++, idx++) {
         const ang = rnd() * Math.PI * 2;
         const r = 3.4 + rnd() * 4.8;
         const y = -3.4 + rnd() * 7.8;
@@ -3973,8 +3886,8 @@
           pPick === 0 ? 0.92 : (pPick === 1 ? 0.48 : 0.38),
           -2.0, ang
         );
-        idx++;
       }
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (i) => i % 3 === 0 ? [0.78, 0.84, 1.0] : (i % 3 === 1 ? [0.98, 0.76, 0.44] : [0.90, 0.30, 0.46]), -2.0, 6.4, 23.5, 0.72);
       return sh;
     }
 
@@ -4024,23 +3937,8 @@
         );
       }
 
-      // 4. Calm Wide-Sphere Twilight Starfield Behind Silk Ribbons (remaining pts; meta.x = -2.0)
-      while (idx < PARTICLE_COUNT) {
-        const ang = rnd() * Math.PI * 2;
-        const r = 5.5 + Math.pow(rnd(), 0.72) * 16.5;
-        const y = -8.5 + rnd() * 17.0;
-        const warm = idx % 3 === 0;
-        const dim = 0.42 + rnd() * 0.45;
-        setP(
-          sh, idx,
-          Math.cos(ang) * r, y, -3.5 + Math.sin(ang) * r * 0.85,
-          (warm ? 1.0 : 0.62) * dim,
-          (warm ? 0.84 : 0.88) * dim,
-          (warm ? 0.72 : 1.0) * dim,
-          -2.0, rnd() * 6.28
-        );
-        idx++;
-      }
+      // 4. Calm Full-Screen Twilight Starfield Behind Silk Ribbons (remaining pts; meta.x = -2.0)
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (i) => i % 3 === 0 ? [1.0, 0.92, 0.76] : [0.64, 0.84, 1.0], -2.0, 6.2, 24.5, 0.74);
       return sh;
     }
 
@@ -4272,21 +4170,8 @@
         }
       }
 
-      // 4. Dreamy Upper Twilight Stars & Mist (remaining pts; meta.x = -2.0)
-      while (idx < PARTICLE_COUNT) {
-        const x = (rnd() - 0.5) * 24.0;
-        const y = -0.5 + rnd() * 7.8;
-        const z = -13.5 + rnd() * 12.5;
-        const pick = idx % 3;
-        setP(
-          sh, idx, x, y, z,
-          pick === 0 ? 1.0 : 0.68,
-          pick === 1 ? 0.88 : 0.78,
-          1.0,
-          -2.0, rnd() * 6.28
-        );
-        idx++;
-      }
+      // 5. Full-Screen Dreamy Twilight Stars & Mist (remaining pts; meta.x = -2.0)
+      idx = fillEvenAmbientParticles(sh, idx, rnd, (i) => i % 3 === 0 ? [1.0, 0.92, 0.76] : [0.68, 0.84, 1.0], -2.0, 6.2, 24.0, 0.72);
       return sh;
     }
 
@@ -4665,28 +4550,47 @@
               p.x += sin(uTime * 1.35 + meta.y) * 0.24;
             }
           } else if (animType < 7.5) {
-            // 7: Forest Spirit Great Stag Walking Stride + Mini Fawns + Forest Wisps + Aurora Curtains
+            // 7: Forest Spirit Great Stag True Forward 4-Beat Lateral-Sequence Walk + Forest Wisps + Aurora Curtains
             if (meta.x >= 0.205 && meta.x <= 0.245) {
-              // Diagonal noble gait: front-left (0.21) + hind-right (0.24) vs front-right (0.22) + hind-left (0.23)
-              float legPhase = (meta.x < 0.215 || meta.x > 0.235) ? 0.0 : 3.14159265;
-              float cycleS = uTime * 1.35 + legPhase;
-              float lift = pow(max(0.0, sin(cycleS)), 1.35) * meta.y;
-              float stride = -cos(cycleS) * 0.28 * meta.y;
-              p.y += lift * 0.42;
-              p.x += stride * 0.92;
-              p.z += stride * 0.30;
-            } else if (meta.x > 0.40 && meta.x < 0.50) {
-              // Playful mini spirit fawns gently trotting & bobbing beside the Stag
-              p.y += abs(sin(uTime * 2.1 + meta.y * 1.4)) * 0.085;
-              p.x += sin(uTime * 1.05 + meta.y) * 0.04;
+              // Hind-Right (0.24): 0, Front-Right (0.22): pi/2, Hind-Left (0.23): pi, Front-Left (0.21): 3pi/2
+              float legPhase = (meta.x > 0.235) ? 0.0 : ((meta.x < 0.225 && meta.x > 0.215) ? 1.5707963 : ((meta.x > 0.225) ? 3.14159265 : 4.71238898));
+              float cycleS = uTime * 1.45 + legPhase;
+              float upperW = smoothstep(0.0, 0.55, meta.y);
+              float lowerW = smoothstep(0.36, 1.0, meta.y);
+              float liftBell = pow(max(0.0, sin(cycleS)), 1.35);
+              // +cos(cycleS): during swing (0->pi, lifted) sweeps forward (-X), during stance (pi->2pi, planted) pushes backward (+X)
+              float swingBack = cos(cycleS) * 0.34 * upperW;
+              float kneeArc = sin(clamp(meta.y * 2.0, 0.0, 1.0) * 3.14159265) * liftBell * (-0.11);
+              float hoofTuck = liftBell * smoothstep(0.45, 1.0, meta.y) * 0.14 * max(0.0, cos(cycleS));
+              float dxL = swingBack + kneeArc + hoofTuck;
+              float dyL = liftBell * (0.24 * upperW + 0.24 * lowerW);
+              p.x += dxL * 0.9428;
+              p.z += -dxL * 0.3335;
+              p.y += dyL;
+            } else if (meta.x > 0.25 && meta.x < 0.28) {
+              // Torso subtle rhythmic spine wave & lateral weight shift
+              p.y += sin(uTime * 2.90 - meta.y * 1.4) * 0.052;
+              p.z += sin(uTime * 1.45 - meta.y * 1.8) * 0.042;
+            } else if (meta.x > 0.30 && meta.x < 0.33) {
+              // Tufted tail gentle swish
+              p.y += sin(uTime * 2.90 - 1.4) * 0.05;
+              p.z += sin(uTime * 2.1 + meta.y * 2.4) * 0.065 * meta.y;
+            } else if (meta.x > 0.36 && meta.x < 0.40) {
+              // Flowing silky chest mane breeze
+              p.y += sin(uTime * 2.90 - 0.3) * 0.048;
+              p.x += 0.04 + sin(uTime * 2.3 + meta.y) * 0.045;
+              p.z += cos(uTime * 1.9 + meta.y) * 0.045;
             } else if (meta.x > 0.72 && meta.x < 0.85) {
-              // Floating forest spirit wisps orbiting around antlers & fawns
+              // Floating forest spirit wisps orbiting around antlers & Kodama
               p.x += sin(uTime * 1.35 + meta.y) * 0.34;
               p.y += cos(uTime * 1.75 + meta.y * 1.3) * 0.22;
               p.z += cos(uTime * 1.15 + meta.y) * 0.28;
             } else if (meta.x >= -1.0) {
-              // Great Stag noble stride cadence & crystal shimmer
-              p.y += sin(uTime * 2.70) * 0.045 + sin(uTime * 1.4 + meta.y * 2.0) * 0.025;
+              // Lifelike 2x deer walking head-nod, neck glide & cathedral antlers sway
+              float nod = sin(uTime * 2.90 - 0.55);
+              p.y += nod * 0.060;
+              p.x += -cos(uTime * 2.90 - 0.55) * 0.042 * 0.9428;
+              p.z += cos(uTime * 2.90 - 0.55) * 0.042 * 0.3335 + sin(uTime * 1.45) * 0.038;
             } else if (meta.x > -3.1) {
               // Towering undulating Aurora Borealis curtains!
               float h = clamp(-meta.x - 2.0, 0.0, 1.0);
@@ -4695,10 +4599,12 @@
               p.x += cos(uTime * 0.85 + meta.y) * 0.28 * h;
               p.y += sin(uTime * 1.5 + meta.y * 1.8) * 0.18 * h;
             } else {
-              // Lake shimmer & gentle diamond snow drift
+              // Lake traveling surface shimmer + gentle full-screen falling diamond snow
               if (p.y > -1.9) {
                 p.y = mod(p.y - uTime * 0.35 + 2.2, 6.8) - 2.2;
                 p.x += sin(uTime * 0.9 + meta.y) * 0.25;
+              } else {
+                p.y += sin(p.x * 1.4 - p.z * 0.5 - uTime * 2.2) * 0.028;
               }
             }
           } else if (animType < 8.5) {
@@ -6899,19 +6805,13 @@
       }
     }
 
-    let lastPhoenixFlapIdx = -999;
-
     function stepPhoenixAmbientFx(dt, simTime, songT, yaw) {
       const env = THREE.MathUtils.smoothstep(songT, 87.05, 87.6) * (1.0 - THREE.MathUtils.smoothstep(songT, 97.6, 100.2));
-      if (env <= 0.005) {
-        lastPhoenixFlapIdx = -999;
-        return;
-      }
+      if (env <= 0.005) return;
 
       const cycle = simTime * 1.42;
       const beatSin = Math.sin(cycle);
       const beat = beatSin - 0.24 * Math.sin(2.0 * cycle);
-      const downstrokeDrive = Math.max(0, -Math.cos(cycle));
       const ambCols = [
         [1.0, 0.92, 0.52],
         [1.0, 0.54, 0.14],
@@ -6920,8 +6820,8 @@
       ];
 
       // Layer 1 (Wing-tip & tail ember slipstreams) + Layer 2 (3D rising peripheral thermal storm)
-      const rate = (isMobile ? 68 : 112) * env * (0.85 + downstrokeDrive * 1.65);
-      phoenixAmbientEmberAcc = Math.min(22, phoenixAmbientEmberAcc + dt * rate);
+      const rate = (isMobile ? 74 : 122) * env;
+      phoenixAmbientEmberAcc = Math.min(18, phoenixAmbientEmberAcc + dt * rate);
       while (phoenixAmbientEmberAcc >= 1) {
         phoenixAmbientEmberAcc -= 1;
         const c = ambCols[(Math.random() * ambCols.length) | 0];
@@ -7004,59 +6904,48 @@
         });
       }
 
-      // Layer 4: Twin-wing fiery shockwave burst synced cleanly to EVERY Phoenix wingbeat
-      const flapIdx = Math.floor((cycle - 1.35) / (Math.PI * 2));
-      if (flapIdx !== lastPhoenixFlapIdx && env > 0.35) {
-        lastPhoenixFlapIdx = flapIdx;
-        const pulseCount = isMobile ? 34 : 52;
+      // Layer 4: Downstroke-synchronized wingbeat wind-spark gusts
+      if (prevPhoenixBeat > 0.15 && beatSin <= 0.15) {
+        const pulseCount = isMobile ? 14 : 22;
         for (let i = 0; i < pulseCount; i++) {
           const side = i % 2 === 0 ? 1 : -1;
-          const span = 1.6 + Math.random() * 4.4;
+          const span = 2.0 + Math.random() * 4.2;
           const wp = phoenixLocalToWorld(
             side * span,
-            0.78 + span * 0.20 + beat * 0.55 + (Math.random() - 0.5) * 0.35,
-            (Math.random() - 0.5) * 0.7,
+            0.8 + span * 0.22 + beat * 0.65,
+            (Math.random() - 0.5) * 0.6,
             yaw
           );
           const wv = phoenixLocalToWorld(
-            side * (2.6 + Math.random() * 2.2),
-            -1.2 + Math.random() * 1.6,
-            -0.8 - Math.random() * 1.4,
+            side * (1.8 + Math.random() * 2.2),
+            -0.3 + Math.random() * 1.2,
+            -1.0 - Math.random() * 1.5,
             yaw
           );
           const c = ambCols[i % ambCols.length];
           spawnSpark(
             wp.x, wp.y, wp.z, wv.x, wv.y, wv.z,
             c[0], c[1], c[2],
-            1.25 + Math.random() * 0.65,
-            0.68,
-            0.28,
+            1.15 + Math.random() * 0.55,
+            0.62,
+            0.25,
             0, 0.2, 0,
             0.35
           );
         }
-        const wingFeathers = isMobile ? 6 : 10;
-        const wingFPalette = [0xfef08a, 0xfb923c, 0xf97316, 0xf43f5e];
-        for (let f = 0; f < wingFeathers; f++) {
-          const side = f % 2 === 0 ? 1 : -1;
-          const span = 3.2 + Math.random() * 2.6;
-          const wp = phoenixLocalToWorld(side * span, 0.92 + span * 0.18 + beat * 0.5, (Math.random() - 0.5) * 0.5, yaw);
-          const wv = phoenixLocalToWorld(side * (2.2 + Math.random() * 1.2), 0.35 + Math.random() * 0.55, -1.0 - Math.random() * 0.7, yaw);
+        for (let f = 0; f < 2; f++) {
+          const side = f === 0 ? 1 : -1;
+          const span = 3.6 + Math.random() * 2.2;
+          const wp = phoenixLocalToWorld(side * span, 1.0 + span * 0.2, 0.2, yaw);
+          const wv = phoenixLocalToWorld(side * 2.1, 0.55, -1.1, yaw);
           _phoenixTmpVec.set(wp.x, wp.y, wp.z);
-          spawnSceneSprite(featherTex, wingFPalette[f % wingFPalette.length], _phoenixTmpVec, {
+          spawnSceneSprite(featherTex, f === 0 ? 0xfde047 : 0xf97316, _phoenixTmpVec, {
             kind: 'feather',
-            life: 2.3 + Math.random() * 0.6,
+            life: 2.4 + Math.random() * 0.6,
             sx: 0.56, sy: 0.90,
             vx: wv.x, vy: wv.y, vz: wv.z,
-            rotSpeed: (Math.random() - 0.5) * 3.4,
+            rotSpeed: (Math.random() - 0.5) * 3.0,
           });
-        }
-        if (rippleAmp < 0.35) {
-          const wpChest = phoenixLocalToWorld(0, 0.55, 0.2, yaw);
-          pUniforms.uRippleOrigin.value.set(wpChest.x, wpChest.y, wpChest.z);
-          pUniforms.uRippleColor.value.setHex(0xfb923c);
-          rippleRadius = 0.25;
-          rippleAmp = Math.max(rippleAmp, 0.58 * env);
         }
       }
       prevPhoenixBeat = beatSin;
@@ -7067,12 +6956,12 @@
     const _stagTmp = new THREE.Vector3();
 
     function stepStagForestSpiritFx(dt, simTime, yaw) {
-      const stepIdx = Math.floor((simTime * 1.35) / Math.PI);
+      const stepIdx = Math.floor((simTime * 1.45 - Math.PI * 0.5) / Math.PI);
       if (stepIdx === lastStagStepIdx) return;
       lastStagStepIdx = stepIdx;
 
-      if (stepIdx % 2 === 0) _stagTmp.set(-1.24, -1.98, 0.24);
-      else _stagTmp.set(-0.82, -1.98, -0.24);
+      if (stepIdx % 2 === 0) _stagTmp.set(-1.16, -1.98, -0.24);
+      else _stagTmp.set(-1.36, -1.98, 0.24);
       _stagTmp.applyEuler(_stagEul);
 
       const cy = Math.cos(yaw), sy = Math.sin(yaw);
@@ -7082,13 +6971,13 @@
       spawnLakeRipple(wx, wz);
       setTimeout(() => {
         if (started && expMode === 'main' && activeShapeIdx === 7) spawnLakeRipple(wx, wz);
-      }, 210);
+      }, 220);
 
-      if (rippleAmp < 0.35) {
+      if (rippleAmp < 0.16) {
         pUniforms.uRippleOrigin.value.set(wx, -2.02, wz);
         pUniforms.uRippleColor.value.setHex(0x34d399);
         rippleRadius = 0.12;
-        rippleAmp = Math.max(rippleAmp, 0.68);
+        rippleAmp = Math.max(rippleAmp, 0.24);
       }
 
       const spCount = isMobile ? 12 : 18;
@@ -7112,6 +7001,13 @@
           vx: Math.cos(a) * 0.75, vy: 0.42 + Math.random() * 0.35, vz: Math.sin(a) * 0.75,
           rotSpeed: (Math.random() - 0.5) * 2.2,
         });
+      }
+      const kdLen = kodamaSpirits.length;
+      if (kdLen > 0) {
+        for (let k = 0; k < 4; k++) {
+          const pick = (((stepIdx * 3 + k) % kdLen) + kdLen) % kdLen;
+          kodamaSpirits[pick].perk = 1.0;
+        }
       }
     }
 
@@ -7959,6 +7855,221 @@
         baseS: 0.34 + meadowFFRnd() * 0.28,
         curOp: 0
       });
+    }
+
+    // Studio Ghibli Kodama Forest Spirits Accompanying the Great Spirit Stag (Scene 7)
+    function createKodamaTex(variant) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const g = c.getContext('2d');
+      const tintCool = variant === 3 ? '#d8fff4' : (variant === 1 ? '#e2f2ff' : '#ecfff8');
+      const midTone  = variant === 3 ? '#9cd4ca' : (variant === 1 ? '#9cb6cc' : '#a8c9cc');
+
+      // Soft ghostly translucent body & skinny little limbs
+      g.save();
+      g.translate(128, 174);
+      g.rotate(variant === 1 ? -0.05 : 0.04);
+
+      const bodyGrad = g.createRadialGradient(-10, -8, 4, 0, 4, 52);
+      bodyGrad.addColorStop(0.0, '#ffffff');
+      bodyGrad.addColorStop(0.45, tintCool);
+      bodyGrad.addColorStop(0.84, midTone);
+      bodyGrad.addColorStop(1.0, 'rgba(130, 178, 176, 0.28)');
+
+      g.fillStyle = bodyGrad;
+      g.shadowColor = 'rgba(167, 243, 208, 0.65)';
+      g.shadowBlur = 12;
+
+      // Left tiny dangling arm
+      g.beginPath();
+      g.ellipse(-25, 2, 7.5, 21, 0.38, 0, Math.PI * 2);
+      g.fill();
+      // Right tiny dangling arm
+      g.beginPath();
+      g.ellipse(25, 2, 7.5, 21, -0.38, 0, Math.PI * 2);
+      g.fill();
+      // Left skinny leg
+      g.beginPath();
+      g.ellipse(-10, 42, 7.5, 20, 0.08, 0, Math.PI * 2);
+      g.fill();
+      // Right skinny leg
+      g.beginPath();
+      g.ellipse(10, 42, 7.5, 20, -0.08, 0, Math.PI * 2);
+      g.fill();
+      // Plump pear torso
+      g.beginPath();
+      g.moveTo(0, -24);
+      g.bezierCurveTo(24, -22, 27, 20, 15, 34);
+      g.quadraticCurveTo(0, 39, -15, 34);
+      g.bezierCurveTo(-27, 20, -24, -22, 0, -24);
+      g.closePath();
+      g.fill();
+      g.restore();
+
+      // Oversized Expressive Tilted Kodama Head + Iconic Hollow Eyes & 'o' Mouth
+      g.save();
+      g.translate(128, 92);
+      const tilt = variant === 0 ? -0.14 : (variant === 1 ? 0.24 : (variant === 2 ? 0.11 : -0.20));
+      g.rotate(tilt);
+
+      const hRx = variant === 1 ? 37 : (variant === 2 ? 51 : 46);
+      const hRy = variant === 1 ? 56 : (variant === 2 ? 45 : 49);
+      const headGrad = g.createRadialGradient(-hRx * 0.25, -hRy * 0.28, 6, 0, 0, hRy * 1.15);
+      headGrad.addColorStop(0.0, '#ffffff');
+      headGrad.addColorStop(0.55, tintCool);
+      headGrad.addColorStop(0.88, midTone);
+      headGrad.addColorStop(1.0, 'rgba(135, 185, 185, 0.36)');
+
+      g.fillStyle = headGrad;
+      g.shadowColor = 'rgba(167, 243, 208, 0.72)';
+      g.shadowBlur = 14;
+      g.beginPath();
+      if (variant === 1) {
+        // Tall elongated bean-shaped Kodama head (like upper-right in reference!)
+        g.moveTo(0, -hRy);
+        g.bezierCurveTo(hRx * 1.05, -hRy * 0.85, hRx * 0.96, hRy * 0.45, hRx * 0.62, hRy * 0.88);
+        g.quadraticCurveTo(0, hRy * 1.04, -hRx * 0.68, hRy * 0.84);
+        g.bezierCurveTo(-hRx * 1.05, hRy * 0.35, -hRx * 0.95, -hRy * 0.88, 0, -hRy);
+      } else {
+        // Classic soft organic Ghibli pear-round head
+        g.moveTo(0, -hRy);
+        g.bezierCurveTo(hRx * 1.08, -hRy * 0.92, hRx * 1.12, hRy * 0.48, hRx * 0.68, hRy * 0.88);
+        g.quadraticCurveTo(0, hRy * 1.05, -hRx * 0.68, hRy * 0.88);
+        g.bezierCurveTo(-hRx * 1.12, hRy * 0.48, -hRx * 1.08, -hRy * 0.92, 0, -hRy);
+      }
+      g.closePath();
+      g.fill();
+
+      // Subtle inner rim highlight
+      g.shadowBlur = 0;
+      g.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      g.lineWidth = 2.0;
+      g.stroke();
+
+      // Razor-crisp dark hollow eyes & surprised little 'o' mouth
+      function drawHollow(cx, cy, rx, ry, rot) {
+        g.save();
+        g.translate(cx, cy);
+        g.rotate(rot);
+        g.fillStyle = 'rgba(11, 20, 34, 0.95)';
+        g.beginPath();
+        g.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = 'rgba(125, 165, 175, 0.45)';
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.restore();
+      }
+      if (variant === 0) {
+        drawHollow(-16, -6, 8.2, 9.8, -0.08);
+        drawHollow(15, -3, 10.8, 12.2, 0.08);
+        drawHollow(-1, 21, 7.6, 9.2, 0.05);
+      } else if (variant === 1) {
+        drawHollow(-12, -16, 7.5, 9.5, 0.10);
+        drawHollow(12, -10, 8.8, 10.6, -0.06);
+        drawHollow(-2, 18, 7.0, 9.6, 0.0);
+      } else if (variant === 2) {
+        drawHollow(-16, -4, 9.5, 10.5, 0.05);
+        drawHollow(16, -5, 8.8, 9.8, -0.06);
+        drawHollow(0, 20, 6.4, 7.8, 0.0);
+      } else {
+        drawHollow(-15, -5, 9.2, 11.0, -0.10);
+        drawHollow(14, -7, 7.8, 8.8, 0.08);
+        drawHollow(1, 20, 8.0, 9.6, -0.04);
+      }
+      g.restore();
+
+      const t = new THREE.CanvasTexture(c);
+      t.needsUpdate = true;
+      return t;
+    }
+
+    const kodamaTextures = [0, 1, 2, 3].map((v) => createKodamaTex(v));
+    const KODAMA_SLOTS = [
+      // Left shore cluster peering curiously at the Forest Spirit Stag
+      { x: -4.2, y: -1.48, z:  1.9, s: 0.72, v: 0 },
+      { x: -5.4, y: -1.36, z:  0.8, s: 0.86, v: 1 },
+      { x: -6.3, y: -1.46, z: -0.9, s: 0.64, v: 2 },
+      { x: -3.5, y: -1.56, z: -2.2, s: 0.56, v: 3 },
+      // Right shore cluster gathered gently along mirror shoreline
+      { x:  3.8, y: -1.42, z:  2.0, s: 0.84, v: 1 },
+      { x:  4.9, y: -1.50, z:  1.0, s: 0.70, v: 0 },
+      { x:  5.8, y: -1.46, z: -0.7, s: 0.66, v: 3 },
+      { x:  3.4, y: -1.58, z: -2.5, s: 0.58, v: 2 },
+      // Soft foreground & mid-shore companions keeping center unobstructed
+      { x: -2.8, y: -1.60, z:  3.2, s: 0.54, v: 2 },
+      { x:  2.7, y: -1.58, z:  3.1, s: 0.58, v: 0 },
+      { x: -7.1, y: -1.38, z:  2.1, s: 0.68, v: 3 },
+      { x:  6.9, y: -1.40, z:  1.8, s: 0.72, v: 2 },
+      { x: -4.8, y: -1.44, z: -3.4, s: 0.60, v: 1 },
+      { x:  4.7, y: -1.48, z: -3.2, s: 0.62, v: 0 },
+      { x: -6.2, y: -1.52, z:  3.2, s: 0.52, v: 0 },
+      { x:  6.2, y: -1.52, z:  2.9, s: 0.54, v: 1 },
+    ];
+    const KODAMA_COUNT = isMobile ? 12 : KODAMA_SLOTS.length;
+    const kodamaRnd = makeSeededRand(7878);
+    const kodamaSpirits = [];
+    for (let i = 0; i < KODAMA_COUNT; i++) {
+      const slot = KODAMA_SLOTS[i];
+      const haloMat = new THREE.SpriteMaterial({
+        map: fireflyGlowTex, color: 0xa7f3d0,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const bodyMat = new THREE.SpriteMaterial({
+        map: kodamaTextures[slot.v], color: 0xffffff,
+        transparent: true, opacity: 0, blending: THREE.NormalBlending, depthWrite: false
+      });
+      const halo = new THREE.Sprite(haloMat);
+      const body = new THREE.Sprite(bodyMat);
+      halo.renderOrder = 2;
+      body.renderOrder = 3;
+      halo.visible = false; body.visible = false;
+      scene.add(halo); scene.add(body);
+      kodamaSpirits.push({
+        halo, body, haloMat, bodyMat,
+        bx: slot.x, by: slot.y, bz: slot.z,
+        baseS: slot.s,
+        phase: kodamaRnd() * Math.PI * 2,
+        rattlePeriod: 4.5 + kodamaRnd() * 4.0,
+        rattleOffset: kodamaRnd() * 6.0,
+        curOp: 0,
+        perk: 0,
+      });
+    }
+
+    function stepKodamaSpirits(dt, elapsedSec, active, useYaw) {
+      const cy = Math.cos(useYaw), sy = Math.sin(useYaw);
+      const goalOp = active ? 1.0 : 0.0;
+      for (let i = 0; i < kodamaSpirits.length; i++) {
+        const k = kodamaSpirits[i];
+        k.curOp += (goalOp - k.curOp) * Math.min(1, dt * (active ? 3.2 : 5.0));
+        k.perk = Math.max(0, k.perk - dt * 1.8);
+        if (k.curOp <= 0.01) {
+          k.halo.visible = false; k.body.visible = false;
+          k.haloMat.opacity = 0; k.bodyMat.opacity = 0;
+          continue;
+        }
+        k.halo.visible = true; k.body.visible = true;
+        const wx = k.bx * cy + k.bz * sy;
+        const wz = -k.bx * sy + k.bz * cy;
+        const bob = Math.sin(elapsedSec * 1.85 + k.phase) * 0.055 + Math.sin(k.perk * Math.PI) * 0.14;
+
+        // Authentic Studio Ghibli Kodama curious tilt & periodic rattling wiggle
+        const cyc = (elapsedSec + k.rattleOffset) % k.rattlePeriod;
+        const rattleEnv = cyc < 1.35 ? Math.sin((cyc / 1.35) * Math.PI) : 0.0;
+        const curiousTilt = Math.sin(elapsedSec * 0.55 + k.phase) * 0.12;
+        const rattleSpin = rattleEnv * (0.24 * Math.sin(cyc * 5.0) + Math.sin(elapsedSec * 26.0 + i) * 0.085);
+
+        k.body.position.set(wx, k.by + bob, wz);
+        k.halo.position.set(wx, k.by + bob + 0.06, wz);
+        const pulse = 0.94 + 0.08 * Math.sin(elapsedSec * 2.4 + k.phase);
+        const sc = k.baseS * (0.85 + 0.15 * k.curOp) * pulse;
+        k.body.scale.set(sc, sc, 1);
+        k.halo.scale.set(sc * 1.85, sc * 1.95, 1);
+        k.bodyMat.rotation = curiousTilt + rattleSpin;
+        k.bodyMat.opacity = 0.90 * k.curOp;
+        k.haloMat.opacity = (0.14 + 0.10 * rattleEnv + 0.12 * k.perk) * k.curOp;
+      }
     }
 
     function evalLiveRibbonPtJs(s, rSign, t, out) {
@@ -11777,6 +11888,7 @@
       if (expMode === 'main' && activeShapeIdx === 6 && songT >= 87.05 && songT < 100.2) {
         stepPhoenixAmbientFx(dt, simTime, songT, facingYawA);
       }
+      stepKodamaSpirits(dt, simTime, expMode === 'main' && activeShapeIdx === 7, facingYawA);
       if (expMode === 'main' && activeShapeIdx === 7) {
         stepStagForestSpiritFx(dt, simTime, facingYawA);
       } else {
@@ -11818,6 +11930,10 @@
         prologueActive = false;
         const seekMap = { forest: 8500, lotus: 50000, galaxy: 74500, phoenix: 91500, stag: 107000 };
         cycleStartPerfMs = nowMs - (seekMap[testMode] || 8500);
+        if (testMode === 'stag') {
+          kodamaSpirits.forEach((k) => { k.curOp = 1; });
+          spawnLakeRipple(-1.16, -0.24);
+        }
         if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
       } else if (testMode === 'offer' || testMode === 'choice') {
         started = true;
