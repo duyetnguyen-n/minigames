@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb3';
+      const APP_VER = '20261211-cb5';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -798,6 +798,7 @@
 
     btnSkipRotate.addEventListener('click', () => {
       skipRotate = true;
+      requestGyroPermissionSync();
       syncGateOrientation();
     });
 
@@ -7142,6 +7143,8 @@
     let targetGyroYaw = 0, targetGyroPitch = 0;
     let smoothGyroYaw = 0, smoothGyroPitch = 0;
     let dragYaw = 0, dragPitch = 0;
+    let dragYawVel = 0, dragPitchVel = 0;
+    let gyroPermRequested = false;
 
     // Velocity-Integrated C1 Continuous Camera State (ZERO jumps on chapter changes!)
     let autoOrbitYaw = 0;
@@ -7234,6 +7237,7 @@
     function attachGyro() {
       if (gyroAttached) return;
       gyroAttached = true;
+      window.addEventListener('orientationchange', () => { gyroHasPrev = false; }, { passive: true });
       const d2r = Math.PI / 180;
       window.addEventListener('deviceorientation', (e) => {
         if (e.alpha === null && e.beta === null && e.gamma === null) return;
@@ -7260,15 +7264,39 @@
         _deltaGyroQ.copy(_prevGyroQ).invert().multiply(_gyroQ);
         const stepAngle = 2 * Math.acos(THREE.MathUtils.clamp(_deltaGyroQ.w, -1, 1));
         _prevGyroQ.copy(_gyroQ);
-        if (stepAngle > 0.28) return; // Discard gimbal-lock / orientation flip spikes
+        if (stepAngle > 0.35) return; // Discard gimbal-lock / orientation flip spikes
 
         const rawYaw = 2 * _deltaGyroQ.y;
         const rawPitch = 2 * _deltaGyroQ.x;
-        const dYaw = Math.abs(rawYaw) < 0.004 ? 0 : rawYaw;
-        const dPitch = Math.abs(rawPitch) < 0.004 ? 0 : rawPitch;
-        targetGyroYaw = THREE.MathUtils.clamp(targetGyroYaw + dYaw * 0.20, -0.32, 0.32);
-        targetGyroPitch = THREE.MathUtils.clamp(targetGyroPitch + dPitch * 0.18, -0.20, 0.20);
+        const dYaw = Math.abs(rawYaw) < 0.0022 ? 0 : rawYaw;
+        const dPitch = Math.abs(rawPitch) < 0.0022 ? 0 : rawPitch;
+        targetGyroYaw = THREE.MathUtils.clamp(targetGyroYaw + dYaw * 0.95, -1.35, 1.35);
+        targetGyroPitch = THREE.MathUtils.clamp(targetGyroPitch + dPitch * 0.85, -0.78, 0.78);
       }, { passive: true });
+    }
+
+    function requestGyroPermissionSync() {
+      if (gyroAttached) return;
+      try {
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          if (gyroPermRequested) return;
+          gyroPermRequested = true;
+          DeviceOrientationEvent.requestPermission().then((r) => {
+            if (r === 'granted') attachGyro();
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          }).catch(() => {
+            gyroPermRequested = false;
+            if (started && bgm.paused) bgm.play().catch(() => {});
+          });
+        } else {
+          attachGyro();
+        }
+      } catch (_) {
+        attachGyro();
+      }
+    }
+    if (typeof DeviceOrientationEvent === 'undefined' || typeof DeviceOrientationEvent.requestPermission !== 'function') {
+      attachGyro();
     }
 
     let audioCtx = null;
@@ -8087,18 +8115,7 @@
       }
 
       // 2. Request BOTH iOS orientation AND shake/accelerometer permissions after bgm.play()
-      try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          DeviceOrientationEvent.requestPermission().then((r) => {
-            if (r === 'granted') attachGyro();
-            if (started && bgm.paused) bgm.play().catch(() => {});
-          }).catch(() => {
-            if (started && bgm.paused) bgm.play().catch(() => {});
-          });
-        } else {
-          attachGyro();
-        }
-      } catch (e) { attachGyro(); }
+      requestGyroPermissionSync();
 
       try {
         if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -8155,6 +8172,7 @@
 
     async function armMicrophoneAndAudio() {
       unlockAllHtmlAudioSync();
+      requestGyroPermissionSync();
       if (micState === 'listening' || micState === 'requesting') return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         micState = 'denied';
@@ -8522,6 +8540,8 @@
 
       updateHitPoint(e.clientX, e.clientY);
       pointerDown = true;
+      dragYawVel = 0;
+      dragPitchVel = 0;
       ribbonStrokeActive = started;
       lastRibbonPt = null;
       prevPX = e.clientX; prevPY = e.clientY;
@@ -8531,6 +8551,7 @@
       downMaxDisp = 0;
       holdCharge = 0; holdHalfHaptic = false; holdFullHaptic = false;
       pointerStrength = 0.85;
+      requestGyroPermissionSync();
       ensureAudio();
     });
 
@@ -8568,11 +8589,16 @@
         downMaxDisp = Math.max(downMaxDisp, Math.hypot(e.clientX - downStartX, e.clientY - downStartY));
       }
 
-      // Calm horizontal + vertical 360° camera orbit without accidentally triggering prologue blow!
-      const isIntentionalDrag = pointerDown && (downMaxDisp > 8 || ((performance.now() - downTimeMs) < 180 && spd > 2.0));
-      if (isIntentionalDrag && spd > 0.4) {
-        dragYaw -= (dx / Math.max(420, w)) * 0.80;
-        dragPitch = Math.max(-1.10, Math.min(1.10, dragPitch - (dy / Math.max(420, h)) * 0.65));
+      // Effortless horizontal + vertical 360° camera orbit with smooth glide inertia
+      const isIntentionalDrag = pointerDown && (downMaxDisp > 3 || ((performance.now() - downTimeMs) < 180 && spd > 1.5));
+      if (isIntentionalDrag && spd > 0.3) {
+        const orbitSpan = Math.max(260, Math.min(w, h));
+        const stepYaw = -(dx / orbitSpan) * 2.45;
+        const stepPitch = -(dy / orbitSpan) * 1.85;
+        dragYaw += stepYaw;
+        dragPitch = Math.max(-1.15, Math.min(1.15, dragPitch + stepPitch));
+        dragYawVel = THREE.MathUtils.clamp(dragYawVel * 0.5 + (stepYaw / 0.016) * 0.5, -7.5, 7.5);
+        dragPitchVel = THREE.MathUtils.clamp(dragPitchVel * 0.5 + (stepPitch / 0.016) * 0.5, -5.0, 5.0);
         pointerStrength = Math.max(pointerStrength, 0.72);
         if (started) comboEnergy = Math.min(1, comboEnergy + 0.035);
         spawnTrailSparks(hitPoint, isMobile ? 2 : 3);
@@ -8585,6 +8611,9 @@
             addRibbonPoint(hitPoint, false);
           }
         }
+      } else if (pointerDown && spd < 0.3) {
+        dragYawVel *= 0.65;
+        dragPitchVel *= 0.65;
       } else if (e.pointerType === 'mouse' && spd > 2) {
         pointerStrength = Math.max(pointerStrength, 0.48);
       }
@@ -9042,6 +9071,18 @@
         userZoomOffset += (0 - userZoomOffset) * Math.min(1, dt * 3.4);
         if (Math.abs(userZoomOffset) < 0.004) userZoomOffset = 0;
       }
+      if (!pointerDown && activePointers.size === 0) {
+        if (Math.abs(dragYawVel) > 0.005 || Math.abs(dragPitchVel) > 0.005) {
+          dragYaw += dragYawVel * dt;
+          dragPitch = Math.max(-1.15, Math.min(1.15, dragPitch + dragPitchVel * dt));
+          const glideDamp = Math.pow(0.055, dt);
+          dragYawVel *= glideDamp;
+          dragPitchVel *= glideDamp;
+        } else {
+          dragYawVel = 0;
+          dragPitchVel = 0;
+        }
+      }
       // Keep vertical dragPitch steady in prologue & rose_accept; gently settle in main after 3.5s idle
       if (expMode === 'main' && !pointerDown && activePointers.size === 0 && dragPitch !== 0 && (now - lastDragReleaseMs) > 3500) {
         dragPitch *= Math.pow(0.88, dt);
@@ -9475,10 +9516,10 @@
       autoOrbitYaw += yawRate * dt;
 
       if (gyroActive) {
-        targetGyroYaw *= Math.pow(0.92, dt);
-        targetGyroPitch *= Math.pow(0.90, dt);
-        smoothGyroYaw += (targetGyroYaw - smoothGyroYaw) * Math.min(1, dt * 4.5);
-        smoothGyroPitch += (targetGyroPitch - smoothGyroPitch) * Math.min(1, dt * 4.5);
+        targetGyroYaw *= Math.pow(0.985, dt);
+        targetGyroPitch *= Math.pow(0.985, dt);
+        smoothGyroYaw += (targetGyroYaw - smoothGyroYaw) * Math.min(1, dt * 7.5);
+        smoothGyroPitch += (targetGyroPitch - smoothGyroPitch) * Math.min(1, dt * 7.5);
       }
 
       const targetPose = getContinuousCameraPose(songT, elapsed, shFrom, shTo, morphT, expMode);
@@ -9488,9 +9529,10 @@
 
       const hatchGyroDamp = ((expMode === 'main' && ((songT >= 84.6 && songT < 88.4) || songT >= 131.0)) || expMode === 'choice') ? 0.35 : 1.0;
       const desiredYaw = startYawRad + (gyroActive ? smoothGyroYaw * hatchGyroDamp : 0) + dragYaw + autoOrbitYaw;
-      const desiredPitch = Math.max(-1.12, Math.min(1.12, autoOrbitPitch + (gyroActive ? smoothGyroPitch : 0) + dragPitch));
-      camYaw += shortestAngleDiff(desiredYaw, camYaw) * Math.min(1, dt * 5.2);
-      camPitch += (desiredPitch - camPitch) * Math.min(1, dt * 5.2);
+      const desiredPitch = Math.max(-1.18, Math.min(1.18, autoOrbitPitch + (gyroActive ? smoothGyroPitch : 0) + dragPitch));
+      const camTrackRate = Math.min(1, dt * (pointerDown ? 14.0 : 8.5));
+      camYaw += shortestAngleDiff(desiredYaw, camYaw) * camTrackRate;
+      camPitch += (desiredPitch - camPitch) * camTrackRate;
       camDist = Math.max(5.5, Math.min(23.5, autoCamDist + userZoomOffset));
       camLookY = autoLookY;
 
