@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb10';
+      const APP_VER = '20261211-cb11';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -137,6 +137,7 @@
       -webkit-backdrop-filter: blur(10px);
       text-align: center;
       pointer-events: none;
+      touch-action: manipulation;
       cursor: pointer;
       font-family: 'Be Vietnam Pro', system-ui, sans-serif;
       font-weight: 500;
@@ -246,6 +247,7 @@
       font-size: 13.5px;
       font-weight: 600;
       letter-spacing: 0.02em;
+      touch-action: manipulation;
       cursor: pointer;
       transition: transform 0.16s ease, box-shadow 0.25s ease;
     }
@@ -722,8 +724,13 @@
     let roseBlowReady = false;
     let micState = 'idle'; // 'idle' | 'requesting' | 'listening' | 'denied'
     let micStream = null;
+    let micSource = null;
     let micAnalyser = null;
+    let micMuteGain = null;
     let micFreqData = null;
+    let micTimeData = null;
+    let micRequestStartMs = 0;
+    let lastMicResumeTryMs = 0;
     let micNoiseFloor = 18;
     let micBlowCharge = 0;
     let micBlowRaw = 0;
@@ -755,6 +762,8 @@
         msg = roseModeUnlocked
           ? '🌬️ Thổi nhẹ vào mic để cánh hồng bay mở khu rừng 🌹 (vuốt xoay 360°)'
           : '🌬️ Thổi nhẹ vào mic để mở khu rừng hoa ✨ (vuốt xoay 360°)';
+      } else if (micState === 'requesting') {
+        msg = '🎙️ Đang xin quyền Mic... (bấm Cho phép)';
       } else if (micState === 'denied') {
         msg = roseModeUnlocked
           ? '🌬️ Không có mic · Chạm vào đây để thổi hoa hồng 🌹'
@@ -8554,49 +8563,103 @@
         try { micStream.getTracks().forEach((tr) => tr.stop()); } catch (_) {}
         micStream = null;
       }
+      if (micSource) {
+        try { micSource.disconnect(); } catch (_) {}
+        micSource = null;
+      }
       if (micAnalyser) {
         try { micAnalyser.disconnect(); } catch (_) {}
         micAnalyser = null;
       }
+      if (micMuteGain) {
+        try { micMuteGain.disconnect(); } catch (_) {}
+        micMuteGain = null;
+      }
       micFreqData = null;
+      micTimeData = null;
       micBlowCharge = 0;
       micBlowRaw = 0;
+      micRequestStartMs = 0;
       if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
-      if (micState !== 'denied') micState = 'idle';
+      micState = (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) ? 'denied' : 'idle';
     }
 
     async function armMicrophoneAndAudio() {
-      unlockAllHtmlAudioSync();
-      requestGyroPermissionSync();
-      if (micState === 'listening' || micState === 'requesting') return;
+      if (micState === 'listening') {
+        if (audioCtx && audioCtx.state !== 'running') {
+          audioCtx.resume().catch(() => {});
+        }
+        return;
+      }
+      if (micState === 'requesting' && (performance.now() - micRequestStartMs) < 8000) return;
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         micState = 'denied';
         updateProloguePromptUI();
         return;
       }
-      micState = 'requesting';
+
+      // Unlock AudioContext + HTMLAudio elements synchronously inside tap gesture
+      // without triggering competing iOS DeviceOrientation permission sheets.
       try {
-        micStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-        });
         if (!audioCtx) {
           const AC = window.AudioContext || window.webkitAudioContext;
           if (AC) audioCtx = new AC();
         }
-        if (audioCtx && audioCtx.state === 'suspended') {
+        if (audioCtx && audioCtx.state !== 'running') {
           audioCtx.resume().catch(() => {});
         }
-        const src = audioCtx.createMediaStreamSource(micStream);
+      } catch (_) {}
+      unlockAllHtmlAudioSync();
+
+      micState = 'requesting';
+      micRequestStartMs = performance.now();
+      updateProloguePromptUI();
+      try {
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+          });
+        } catch (err) {
+          const name = err && err.name ? err.name : '';
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') throw err;
+          micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        }
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state !== 'running') {
+          await audioCtx.resume().catch(() => {});
+        }
+        if (micSource) {
+          try { micSource.disconnect(); } catch (_) {}
+        }
+        if (micAnalyser) {
+          try { micAnalyser.disconnect(); } catch (_) {}
+        }
+        if (micMuteGain) {
+          try { micMuteGain.disconnect(); } catch (_) {}
+        }
+        micSource = audioCtx.createMediaStreamSource(micStream);
         micAnalyser = audioCtx.createAnalyser();
         micAnalyser.fftSize = 512;
-        micAnalyser.smoothingTimeConstant = 0.65;
-        src.connect(micAnalyser);
+        micAnalyser.smoothingTimeConstant = 0.62;
+        micMuteGain = audioCtx.createGain();
+        micMuteGain.gain.value = 0.0;
+        micSource.connect(micAnalyser);
+        micAnalyser.connect(micMuteGain);
+        micMuteGain.connect(audioCtx.destination);
+
         micFreqData = new Uint8Array(micAnalyser.frequencyBinCount);
-        micNoiseFloor = 18;
+        micTimeData = new Uint8Array(micAnalyser.fftSize);
+        micNoiseFloor = 16;
         micBlowCharge = 0;
         micBlowRaw = 0;
+        micRequestStartMs = 0;
         micState = 'listening';
       } catch (_) {
+        disarmMicrophone();
         micState = 'denied';
       }
       updateProloguePromptUI();
@@ -8611,31 +8674,58 @@
         }
         return;
       }
+      const tracks = micStream ? micStream.getAudioTracks() : [];
+      if (!tracks.length || tracks[0].readyState === 'ended') {
+        disarmMicrophone();
+        updateProloguePromptUI();
+        return;
+      }
+      if (audioCtx && audioCtx.state !== 'running') {
+        const nowMs = performance.now();
+        if (nowMs - lastMicResumeTryMs > 900) {
+          lastMicResumeTryMs = nowMs;
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
       micAnalyser.getByteFrequencyData(micFreqData);
       let lowSum = 0;
-      for (let b = 2; b <= 18; b++) lowSum += micFreqData[b];
-      const lowAvg = lowSum / 17;
+      for (let b = 1; b <= 18; b++) lowSum += micFreqData[b];
+      const lowAvg = lowSum / 18;
 
       let highSum = 0;
       for (let b = 40; b <= 95; b++) highSum += micFreqData[b];
       const highAvg = highSum / 56;
 
-      // Reject sudden high-frequency tonal noise; adapt ambient floor slowly when calm
-      if (lowAvg < micNoiseFloor * 1.35) {
-        micNoiseFloor = THREE.MathUtils.lerp(micNoiseFloor, Math.max(12, lowAvg), Math.min(1, dt * 1.2));
+      let timeLevel = 0;
+      if (micTimeData) {
+        micAnalyser.getByteTimeDomainData(micTimeData);
+        let sumSq = 0;
+        for (let i = 0; i < micTimeData.length; i++) {
+          const s = (micTimeData[i] - 128) / 128;
+          sumSq += s * s;
+        }
+        const rms = Math.sqrt(sumSq / micTimeData.length);
+        timeLevel = rms * 240;
       }
-      const shrillPenalty = (highAvg > lowAvg * 0.95 && lowAvg < 55) ? 0.35 : 1.0;
-      const threshold = Math.max(24, micNoiseFloor * 1.52);
-      const rawBreath = THREE.MathUtils.clamp(((lowAvg - threshold) / 36) * shrillPenalty, 0, 1);
+      const breathSignal = Math.max(lowAvg, timeLevel * 0.85);
+
+      // Reject sudden high-frequency tonal noise; adapt ambient floor slowly when calm
+      if (breathSignal < micNoiseFloor * 1.35) {
+        micNoiseFloor = THREE.MathUtils.lerp(micNoiseFloor, Math.max(10, breathSignal), Math.min(1, dt * 1.2));
+      }
+      const shrillPenalty = (highAvg > lowAvg * 1.05 && lowAvg < 52) ? 0.35 : 1.0;
+      const threshold = Math.max(20, micNoiseFloor * 1.48);
+      const rawBreath = THREE.MathUtils.clamp(((breathSignal - threshold) / 34) * shrillPenalty, 0, 1);
 
       micBlowRaw += (rawBreath - micBlowRaw) * Math.min(1, dt * 10.0);
       if (micBlowRaw > 0.04) {
         swipeBlow = Math.max(swipeBlow, micBlowRaw * 0.92);
       }
-      if (rawBreath > 0.18) {
-        micBlowCharge = Math.min(1.0, micBlowCharge + dt * (0.92 + micBlowRaw * 1.55));
+      if (rawBreath > 0.14) {
+        micBlowCharge = Math.min(1.0, micBlowCharge + dt * (1.05 + micBlowRaw * 1.65));
       } else {
-        micBlowCharge = Math.max(0, micBlowCharge - dt * 0.62);
+        micBlowCharge = Math.max(0, micBlowCharge - dt * 0.58);
       }
       if (blowMeterFillEl) {
         blowMeterFillEl.style.width = `${Math.round(micBlowCharge * 100)}%`;
@@ -8884,8 +8974,12 @@
         e.stopPropagation();
         const readyToBlow = (prologueActive && !started) || (expMode === 'rose_accept' && roseBlowReady);
         if (!readyToBlow) return;
-        if (micState === 'idle') {
+        if (micState === 'idle' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 8000)) {
           armMicrophoneAndAudio();
+        } else if (micState === 'listening') {
+          if (audioCtx && audioCtx.state !== 'running') {
+            audioCtx.resume().catch(() => {});
+          }
         } else if (micState === 'denied') {
           triggerPrologueAwaken(1);
         }
