@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb12';
+      const APP_VER = '20261211-cb13';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -183,8 +183,9 @@
     #blow-meter-head {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
       font-size: 11.5px;
       line-height: 1.2;
       color: rgba(254, 249, 195, 0.92);
@@ -192,14 +193,6 @@
     }
     #prologue-prompt.rose-theme #blow-meter-head {
       color: rgba(255, 228, 230, 0.95);
-    }
-    #blow-meter-pct {
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      color: #fde047;
-    }
-    #prologue-prompt.rose-theme #blow-meter-pct {
-      color: #fda4af;
     }
     #blow-meter-track {
       position: relative;
@@ -709,7 +702,6 @@
       <div id="blow-meter-wrap">
         <div id="blow-meter-head">
           <span id="blow-meter-label">💨 Thổi đầy thanh để hoa bay ✨</span>
-          <span id="blow-meter-pct">0%</span>
         </div>
         <div id="blow-meter-track">
           <div id="blow-meter-live"></div>
@@ -763,7 +755,6 @@
     const prologuePromptTextEl = document.getElementById('prologue-prompt-text');
     const blowMeterWrapEl = document.getElementById('blow-meter-wrap');
     const blowMeterLabelEl = document.getElementById('blow-meter-label');
-    const blowMeterPctEl = document.getElementById('blow-meter-pct');
     const blowMeterLiveEl = document.getElementById('blow-meter-live');
     const blowMeterFillEl = document.getElementById('blow-meter-fill');
     const flowerChoiceBar = document.getElementById('flower-choice-bar');
@@ -791,6 +782,7 @@
     let roseAcceptElapsed = 0;
     let roseBlowReady = false;
     let micState = 'idle'; // 'idle' | 'requesting' | 'listening' | 'denied'
+    let htmlAudioUnlocked = false;
     let micStream = null;
     let micAudioCtx = null;
     let micSource = null;
@@ -8610,6 +8602,8 @@
 
     function unlockAllHtmlAudioSync() {
       ensureAudio();
+      if (htmlAudioUnlocked) return Promise.resolve();
+      const tasks = [];
       [bgm, bgmRose, bgmReject].forEach((el) => {
         if (!el || !el.paused) return;
         const prevMuted = el.muted;
@@ -8617,7 +8611,8 @@
           el.muted = true;
           const p = el.play();
           if (p && typeof p.then === 'function') {
-            p.then(() => {
+            tasks.push(p.then(() => {
+              htmlAudioUnlocked = true;
               try {
                 if (expMode === 'prologue' || (el === bgm && expMode !== 'main') || (el === bgmRose && expMode !== 'rose_accept') || (el === bgmReject && expMode !== 'heart_reject')) {
                   el.pause();
@@ -8625,12 +8620,17 @@
                 }
                 el.muted = prevMuted;
               } catch (_) {}
-            }).catch(() => { try { el.muted = prevMuted; } catch (_) {} });
+            }).catch(() => { try { el.muted = prevMuted; } catch (_) {} }));
           }
         } catch (_) {
           try { el.muted = prevMuted; } catch (_) {}
         }
       });
+      if (!tasks.length) return Promise.resolve();
+      return Promise.race([
+        Promise.allSettled(tasks),
+        new Promise((resolve) => setTimeout(resolve, 280)),
+      ]);
     }
 
     function requestMicStreamWithTimeout(constraints, timeoutMs = 12000) {
@@ -8715,7 +8715,6 @@
       micListeningSinceMs = 0;
       if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
       if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
-      if (blowMeterPctEl) blowMeterPctEl.textContent = '0%';
       micState = (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) ? 'denied' : 'idle';
     }
 
@@ -8744,12 +8743,10 @@
         return;
       }
 
-      // Synchronously inside tap gesture: route iOS audio session, unlock HTMLAudio,
-      // and pre-create a dedicated micAudioCtx WITHOUT ever awaiting resume().
-      if (navigator.audioSession) {
-        try { navigator.audioSession.type = 'play-and-record'; } catch (_) {}
-      }
-      unlockAllHtmlAudioSync();
+      // Synchronously inside tap gesture: unlock HTMLAudio first (short 280ms cap so
+      // .pause() never collides with iOS getUserMedia() on repeat visits), and create
+      // dedicated micAudioCtx without ever awaiting resume().
+      const unlockWait = unlockAllHtmlAudioSync();
       try {
         if (micAudioCtx) {
           try { micAudioCtx.close().catch(() => {}); } catch (_) {}
@@ -8766,6 +8763,10 @@
       micRequestStartMs = performance.now();
       updateProloguePromptUI();
       try {
+        await unlockWait;
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+        }
         try {
           micStream = await requestMicStreamWithTimeout({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
@@ -8785,7 +8786,7 @@
         }
         wireMicGraphToStream(micAudioCtx, micStream);
 
-        micNoiseFloor = 16;
+        micNoiseFloor = 24;
         micBlowCharge = 0;
         micBlowRaw = 0;
         micRequestStartMs = 0;
@@ -8806,36 +8807,48 @@
           micBlowCharge = Math.max(0, micBlowCharge - dt * 1.4);
           const pct = Math.round(micBlowCharge * 100);
           if (blowMeterFillEl) blowMeterFillEl.style.width = `${pct}%`;
-          if (blowMeterPctEl) blowMeterPctEl.textContent = `${pct}%`;
         }
         if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
         return;
       }
+      const nowMs = performance.now();
+      const listenAgeMs = nowMs - micListeningSinceMs;
       const tracks = micStream ? micStream.getAudioTracks() : [];
-      if (!tracks.length || tracks[0].readyState === 'ended') {
+      if (listenAgeMs > 600 && (!tracks.length || tracks[0].readyState === 'ended')) {
         disarmMicrophone();
         updateProloguePromptUI();
         return;
       }
       if (micAudioCtx && micAudioCtx.state !== 'running') {
-        const nowMs = performance.now();
         if (nowMs - lastMicResumeTryMs > 900) {
           lastMicResumeTryMs = nowMs;
           micAudioCtx.resume().catch(() => {});
         }
-        if ((nowMs - micListeningSinceMs) > 1200 && blowMeterLabelEl) {
+        if (listenAgeMs > 1200 && blowMeterLabelEl) {
           blowMeterLabelEl.textContent = '🎙️ Chạm nhẹ vào thanh này để đánh thức Mic';
         }
       }
 
+      // Discard initial 250ms iPhone mic activation pop so permitting never auto-triggers
+      if (listenAgeMs < 250) {
+        micBlowCharge = 0;
+        micBlowRaw = 0;
+        if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+        if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
+        if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
+          blowMeterLabelEl.textContent = '🎙️ Đang chuẩn bị mic...';
+        }
+        return;
+      }
+
       micAnalyser.getByteFrequencyData(micFreqData);
       let lowSum = 0;
-      for (let b = 1; b <= 18; b++) lowSum += micFreqData[b];
-      const lowAvg = lowSum / 18;
+      for (let b = 1; b <= 14; b++) lowSum += micFreqData[b];
+      const lowAvg = lowSum / 14;
 
       let highSum = 0;
-      for (let b = 40; b <= 95; b++) highSum += micFreqData[b];
-      const highAvg = highSum / 56;
+      for (let b = 36; b <= 95; b++) highSum += micFreqData[b];
+      const highAvg = highSum / 60;
 
       let timeLevel = 0;
       if (micTimeData) {
@@ -8846,32 +8859,45 @@
           sumSq += s * s;
         }
         const rms = Math.sqrt(sumSq / micTimeData.length);
-        timeLevel = rms * 240;
+        timeLevel = rms * 185;
       }
-      const breathSignal = Math.max(lowAvg, timeLevel * 0.85);
-      const liveMeterPct = Math.round(THREE.MathUtils.clamp((breathSignal - Math.max(8, micNoiseFloor * 0.9)) / 36, 0, 1) * 100);
+      const breathSignal = Math.max(lowAvg, timeLevel * 0.72);
+
+      // Measure ambient baseline cleanly during 250..850ms before gating any blow input
+      if (listenAgeMs < 850) {
+        micNoiseFloor = THREE.MathUtils.lerp(micNoiseFloor, Math.max(20, breathSignal), Math.min(1, dt * 6.5));
+        micBlowCharge = 0;
+        micBlowRaw = 0;
+        if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
+        if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
+        if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
+          blowMeterLabelEl.textContent = '🎙️ Đang chuẩn bị mic...';
+        }
+        return;
+      }
+
+      // Adapt ambient floor slowly when calm; reject shrill ambient voices/clatter
+      if (breathSignal < micNoiseFloor * 1.45) {
+        micNoiseFloor = THREE.MathUtils.lerp(micNoiseFloor, Math.max(18, breathSignal), Math.min(1, dt * 1.2));
+      }
+      const shrillPenalty = (highAvg > lowAvg * 0.90 && lowAvg < 65) ? 0.25 : 1.0;
+      const liveMeterPct = Math.round(THREE.MathUtils.clamp(((breathSignal - Math.max(16, micNoiseFloor * 1.25)) / 42) * shrillPenalty, 0, 1) * 100);
       if (blowMeterLiveEl) blowMeterLiveEl.style.width = `${liveMeterPct}%`;
 
-      // Reject sudden high-frequency tonal noise; adapt ambient floor slowly when calm
-      if (breathSignal < micNoiseFloor * 1.35) {
-        micNoiseFloor = THREE.MathUtils.lerp(micNoiseFloor, Math.max(10, breathSignal), Math.min(1, dt * 1.2));
-      }
-      const shrillPenalty = (highAvg > lowAvg * 1.05 && lowAvg < 52) ? 0.35 : 1.0;
-      const threshold = Math.max(20, micNoiseFloor * 1.48);
-      const rawBreath = THREE.MathUtils.clamp(((breathSignal - threshold) / 34) * shrillPenalty, 0, 1);
+      const threshold = Math.max(32, micNoiseFloor * 1.85);
+      const rawBreath = THREE.MathUtils.clamp(((breathSignal - threshold) / 42) * shrillPenalty, 0, 1);
 
       micBlowRaw += (rawBreath - micBlowRaw) * Math.min(1, dt * 10.0);
       if (micBlowRaw > 0.04) {
         swipeBlow = Math.max(swipeBlow, micBlowRaw * 0.92);
       }
-      if (rawBreath > 0.14) {
-        micBlowCharge = Math.min(1.0, micBlowCharge + dt * (1.05 + micBlowRaw * 1.65));
+      if (rawBreath > 0.22) {
+        micBlowCharge = Math.min(1.0, micBlowCharge + dt * (0.72 + micBlowRaw * 1.10));
       } else {
-        micBlowCharge = Math.max(0, micBlowCharge - dt * 0.58);
+        micBlowCharge = Math.max(0, micBlowCharge - dt * 0.65);
       }
       const pct = Math.round(micBlowCharge * 100);
       if (blowMeterFillEl) blowMeterFillEl.style.width = `${pct}%`;
-      if (blowMeterPctEl) blowMeterPctEl.textContent = `${pct}%`;
       if (blowMeterLabelEl && (!micAudioCtx || micAudioCtx.state === 'running')) {
         if (pct >= 80) blowMeterLabelEl.textContent = '🔥 Sắp đủ gió — Bay ngay thôi! ✨';
         else if (pct >= 25) blowMeterLabelEl.textContent = '💨 Đang thổi tốt — Thêm chút nữa!';
@@ -8882,10 +8908,16 @@
         micBlowRaw = 0;
         if (blowMeterFillEl) blowMeterFillEl.style.width = '0%';
         if (blowMeterLiveEl) blowMeterLiveEl.style.width = '0%';
-        if (blowMeterPctEl) blowMeterPctEl.textContent = '0%';
         triggerPrologueAwaken(1);
       }
     }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && micState !== 'idle' && (expMode === 'prologue' || expMode === 'rose_accept')) {
+        disarmMicrophone();
+        updateProloguePromptUI();
+      }
+    });
 
     function triggerPrologueAwaken(dir = 1) {
       if (expMode !== 'prologue' && !(expMode === 'rose_accept' && roseBlowReady)) return;
@@ -10314,7 +10346,6 @@
         if (prologuePromptEl) prologuePromptEl.classList.add('visible');
         if (blowMeterLiveEl) blowMeterLiveEl.style.width = '82%';
         if (blowMeterFillEl) blowMeterFillEl.style.width = '64%';
-        if (blowMeterPctEl) blowMeterPctEl.textContent = '64%';
         if (blowMeterLabelEl) blowMeterLabelEl.textContent = '💨 Đang thổi tốt — Thêm chút nữa!';
       } else if (testMode === 'forest' || testMode === 'galaxy') {
         expMode = 'main';
