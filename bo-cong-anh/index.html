@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb26';
+      const APP_VER = '20261211-cb27';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -4325,7 +4325,7 @@
       uClimaxPulse: { value: 0 },
       uBlow: { value: 0 },
       uGlobalOpacity: { value: 1 },
-      uWindDir: { value: new THREE.Vector3(1, 0.35, 0) },
+      uWindDir: { value: new THREE.Vector3(0, 0.15, -0.35) },
       uPointer3D: { value: new THREE.Vector3(0, 0, 0) },
       uPointerStrength: { value: 0 },
       uHoldCharge: { value: 0 },
@@ -4450,7 +4450,8 @@
               float azB = aSeed.y + aSeed.z * 6.2831853;
               float cpB = aSeed.w * 2.0 - 1.0;
               float spB = sqrt(max(0.0, 1.0 - cpB * cpB));
-              vec3 radBurst = vec3(spB * cos(azB) * 7.8 + uWindDir.x * 5.6, cpB * 4.8 + 0.85, spB * sin(azB) * 4.5 - 1.4);
+              float uRadB = pow(fract(aSeed.z * 5.17 + aSeed.w * 2.93), 0.38);
+              vec3 radBurst = vec3(spB * cos(azB) * 11.5, cpB * 6.8 + 0.35, spB * sin(azB) * 6.2) * uRadB;
               vec3 seedCurl = curlField(vec3(meta.y * 9.0, seedRand * 6.0, 0.0), uTime * 0.85);
               p += radBurst * peel + seedCurl * peel * 1.15;
             }
@@ -4889,7 +4890,8 @@
                 float azR = aSeed.y + aSeed.z * 6.2831853;
                 float cpR = aSeed.w * 2.0 - 1.0;
                 float spR = sqrt(max(0.0, 1.0 - cpR * cpR));
-                vec3 radRose = vec3(spR * cos(azR) * 8.2 + uWindDir.x * 5.6, cpR * 5.0 + 0.85, spR * sin(azR) * 4.5 - 1.4);
+                float uRadR = pow(fract(aSeed.z * 5.17 + aSeed.w * 2.93), 0.38);
+                vec3 radRose = vec3(spR * cos(azR) * 11.8, cpR * 7.0 + 0.35, spR * sin(azR) * 6.2) * uRadR;
                 vec3 petalCurl = curlField(vec3(meta.y * 8.0, pRand * 5.0, 0.0), uTime * 0.9);
                 p += radRose * peel + petalCurl * peel * 1.2;
               }
@@ -5083,7 +5085,7 @@
             float sinO = sqrt(max(0.0, 1.0 - cosO * cosO));
             float rO = pow(fract(aSeed.z * 5.17 + aSeed.w * 2.93), 0.38);
             vec3 evenDirO = vec3(sinO * cos(azO), cosO, sinO * sin(azO));
-            vec3 scatterPos = vec3(evenDirO.x * 15.2 + uWindDir.x * 4.8, evenDirO.y * 9.0 + 0.45, evenDirO.z * 8.5 - 1.2) * rO;
+            vec3 scatterPos = vec3(evenDirO.x * 16.0, evenDirO.y * 9.5 + 0.25, evenDirO.z * 8.8 - 1.0) * rO;
             scatterPos += curlField(scatterPos * 0.32, uTime * 0.95) * (0.65 + 0.45 * scatterT);
 
             // Subtle orb-forming stardust pull while the 2 protagonist orbs gather at 2.8..4.5s (uMorph ~0.19..0.32)
@@ -8039,6 +8041,10 @@
     let storyEdgeHitDone = false;
     let storyNearMiss1Done = false;
     let storyNearMiss2Done = false;
+    let storySpotHopDone = false;
+    let storyCallCyanDone = false;
+    let storyCallRoseDone = false;
+    let storyMeetBurstDone = false;
     let storyFireIgniteDone = false;
     let storyReunionBurstDone = false;
     let storyBoop1Done = false;
@@ -8527,23 +8533,19 @@
     const _storyFireHalo = new THREE.Color(0xff7b1c);
     const _storyFireOuter = new THREE.Color(0xfbbf24);
 
-    // Search waypoints (idx 0 = Cyan Anh, idx 1 = Rose Em) in normalized viewport space [-1..+1]:
-    // Counter-phase swaps + brief curious pauses convey missing each other across every act!
+    // Strictly Non-Crossing Clockwise Perimeter Search (13.4s -> 72.5s):
+    // Both orbs travel along opposite sides of the outer loop & pause at corners the other just left — NEVER crossing!
     const STORY_SEARCH_KEYS_0 = [
-      [13.4, -0.35, -0.78], [16.8, -0.58, 0.36], [18.2, -0.56, 0.38],
-      [21.6, 0.56, 0.52],  [23.0, 0.54, 0.50],  [26.5, 0.08, -0.45],
-      [30.5, -0.62, 0.18], [34.2, -0.52, -0.48], [38.0, 0.58, -0.32],
-      [41.5, 0.52, 0.45],  [45.5, -0.64, 0.52], [49.0, -0.55, 0.46],
-      [52.6, -0.14, 0.48], [55.8, -0.66, -0.22], [60.5, 0.54, 0.35],
-      [64.5, 0.42, -0.38], [68.8, -0.52, -0.15], [73.0, -0.68, 0.56]
+      [13.4, -0.38, -0.78], [17.2, -0.72, 0.10], [21.0, -0.66, 0.62], [22.4, -0.66, 0.62],
+      [27.5,  0.05,  0.68], [33.5,  0.68, 0.58], [35.0,  0.68, 0.58], [41.0,  0.72, -0.48],
+      [46.5,  0.10, -0.66], [52.5, -0.68, -0.48], [54.0, -0.68, -0.48], [60.0, -0.74, 0.48],
+      [66.0, -0.25,  0.66], [70.5, -0.62, 0.22], [72.5, -0.62, 0.18]
     ];
     const STORY_SEARCH_KEYS_1 = [
-      [13.4, 0.35, -0.78], [16.8, 0.58, -0.24], [18.2, 0.56, -0.22],
-      [21.6, -0.54, -0.44], [23.0, -0.52, -0.42], [26.5, -0.10, 0.52],
-      [30.5, 0.64, -0.15], [34.2, 0.54, 0.48],  [38.0, -0.58, 0.34],
-      [41.5, -0.50, -0.42], [45.5, 0.64, -0.46], [49.0, 0.55, 0.44],
-      [52.6, 0.14, 0.48],  [55.8, 0.66, -0.20], [60.5, -0.54, 0.38],
-      [64.5, -0.40, -0.35], [68.8, 0.52, -0.15], [73.0, 0.68, 0.56]
+      [13.4,  0.38, -0.78], [17.2,  0.70, -0.52], [21.0,  0.68, -0.58], [22.4,  0.68, -0.58],
+      [27.5, -0.05, -0.66], [33.5, -0.68, -0.54], [35.0, -0.68, -0.54], [41.0, -0.72, 0.48],
+      [46.5, -0.10,  0.66], [52.5,  0.68,  0.48], [54.0,  0.68,  0.48], [60.0,  0.74, -0.42],
+      [66.0,  0.42, -0.55], [70.5,  0.62,  0.12], [72.5,  0.62,  0.18]
     ];
 
     function sampleSearchKey(keys, t) {
@@ -8626,27 +8628,51 @@
         const curX = sign * THREE.MathUtils.lerp(edgeX * 0.88, halfW * 0.35, THREE.MathUtils.smoothstep(rU, 0, 1));
         return out.set(curX, botY + bounce1, 0.3);
       }
-      // 13.4 -> 73.0s: Expressive full-screen "Missing Each Other" search (pauses & counter-phase swaps!)
-      if (songT < 73.0) {
+      // 13.4 -> 72.5s: Strictly Non-Crossing Perimeter Search (opposite corners & curious pauses!)
+      if (songT < 72.5) {
         const keys = idx === 0 ? STORY_SEARCH_KEYS_0 : STORY_SEARCH_KEYS_1;
         const [nx, ny] = sampleSearchKey(keys, songT);
-        const wobX = Math.sin(elapsedSec * 1.45 + ph) * 0.22;
-        const wobY = Math.cos(elapsedSec * 1.75 + ph) * 0.18;
-        return out.set(nx * Math.max(2.6, halfW * 0.84) + wobX, ny * Math.max(1.6, halfH * 0.78) + wobY, Math.sin(elapsedSec * 0.8 + ph) * 0.7);
+        const wobX = Math.sin(elapsedSec * 1.45 + ph) * 0.18;
+        const wobY = Math.cos(elapsedSec * 1.75 + ph) * 0.16;
+        return out.set(nx * Math.max(2.6, halfW * 0.84) + wobX, ny * Math.max(1.6, halfH * 0.78) + wobY, Math.sin(elapsedSec * 0.8 + ph) * 0.55);
       }
-      // 73.0 -> 82.8s: SPOT EACH OTHER across Galaxy -> Streak together -> Slow-to-Blazing-Fast FIRE SPIN -> Fuse into Egg!
+      // 72.5 -> 82.8s: 4-BEAT SPOTTING -> CALLING OUT -> DASHING TOGETHER -> FIRE SPIN -> FUSE INTO EGG!
       if (songT < 82.8) {
-        if (songT < 75.8) {
-          const u = THREE.MathUtils.smoothstep(songT, 73.0, 75.8);
-          const startX = sign * 0.68 * Math.max(2.6, halfW * 0.84);
-          const startY = 0.56 * Math.max(1.6, halfH * 0.78);
-          const goalX = sign * 1.38;
-          const goalY = 0.22 + Math.sin(elapsedSec * 2.2 + ph) * 0.08;
-          return out.set(THREE.MathUtils.lerp(startX, goalX, u), THREE.MathUtils.lerp(startY, goalY, u), THREE.MathUtils.lerp(0.2, 0.8, u));
+        const sideX = sign * (0.58 * Math.max(2.6, halfW * 0.84));
+        const baseY = 0.18 * Math.max(1.6, halfH * 0.78);
+        if (songT < 73.6) {
+          // Beat 1 (72.5 -> 73.6s): Sudden stop + startled hop ("Ơ?!")
+          const hopU = THREE.MathUtils.clamp((songT - 72.75) / 0.60, 0, 1);
+          const hopY = Math.sin(hopU * Math.PI) * 0.52;
+          const shiver = hopU > 0.05 && hopU < 0.95 ? Math.sin(elapsedSec * 44.0 + idx) * 0.05 : 0;
+          return out.set(sideX + shiver, baseY + hopY, 0.45);
         }
-        const u = THREE.MathUtils.clamp((songT - 75.8) / 6.2, 0, 1);
+        if (songT < 75.1) {
+          // Beat 2 (73.6 -> 75.1s): Cyan calls out (73.6s) -> Rose calls back (74.2s) with spark rings & recognition beam!
+          const callT = idx === 0 ? 73.6 : 74.2;
+          const cU = THREE.MathUtils.clamp((songT - callT) / 0.55, 0, 1);
+          const cHop = Math.sin(cU * Math.PI) * 0.42;
+          const driftIn = THREE.MathUtils.smoothstep(songT, 74.15, 75.1) * 0.25;
+          return out.set(sideX - sign * driftIn, baseY + cHop, 0.52);
+        }
+        if (songT < 76.6) {
+          // Beat 3 (75.1 -> 76.6s): Tiny anticipation lean -> joyful dash straight together!
+          const startX = sideX - sign * 0.25;
+          if (songT < 75.45) {
+            const pU = THREE.MathUtils.smoothstep(songT, 75.1, 75.45);
+            return out.set(startX + sign * pU * 0.22, baseY - pU * 0.10, 0.55);
+          }
+          const dU = THREE.MathUtils.smoothstep(songT, 75.45, 76.6);
+          return out.set(
+            THREE.MathUtils.lerp(startX + sign * 0.22, sign * 1.25, dU),
+            THREE.MathUtils.lerp(baseY - 0.10, 0.22, dU),
+            THREE.MathUtils.lerp(0.55, 0.72, dU)
+          );
+        }
+        // Beat 4 (76.6 -> 82.8s): Slow -> blazing fast FIRE SPIN -> fuse completely into Phoenix Egg!
+        const u = THREE.MathUtils.clamp((songT - 76.6) / 5.4, 0, 1);
         const ang = (idx === 0 ? Math.PI : 0.0) + u * 2.0 + Math.pow(u, 2.2) * 26.0;
-        const r = THREE.MathUtils.lerp(1.38, 0.16, THREE.MathUtils.smoothstep(u, 0.25, 1.0));
+        const r = THREE.MathUtils.lerp(1.25, 0.14, THREE.MathUtils.smoothstep(u, 0.22, 1.0));
         return out.set(Math.cos(ang) * r, 0.18 + Math.sin(ang) * r * 0.72, 0.65 + Math.sin(ang) * 0.35);
       }
       // 82.8 -> 98.4s: Merged inside the Phoenix Egg & soaring Imperial Phoenix!
@@ -8722,6 +8748,52 @@
           pUniforms.uRippleOrigin.value.set(0, 1.2, 0.8);
           pUniforms.uRippleColor.value.setHex(0xfda4af);
           rippleRadius = 0.08; rippleAmp = 1.25;
+        }
+        if (!storySpotHopDone && songT >= 72.75 && songT < 73.8) {
+          storySpotHopDone = true;
+          for (let i = 0; i < 2; i++) {
+            const p = storyWisps[i].curPos;
+            const c = storyWisps[i].baseSparkRgb;
+            for (let s = 0; s < 10; s++) {
+              spawnSpark(p.x, p.y, p.z, (Math.random() - 0.5) * 1.8, 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 1.2, c[0], c[1], c[2], 0.85);
+            }
+          }
+        }
+        if (!storyCallCyanDone && songT >= 73.6 && songT < 74.6) {
+          storyCallCyanDone = true;
+          const p0 = storyWisps[0].curPos;
+          pUniforms.uRippleOrigin.value.copy(p0);
+          pUniforms.uRippleColor.value.setHex(0x38bdf8);
+          rippleRadius = 0.08; rippleAmp = 1.45;
+          for (let s = 0; s < 28; s++) {
+            const a = (s / 28) * Math.PI * 2;
+            const vx = _storyCamRight.x * Math.cos(a) * 2.6 + _storyCamUp.x * Math.sin(a) * 2.6;
+            const vy = _storyCamRight.y * Math.cos(a) * 2.6 + _storyCamUp.y * Math.sin(a) * 2.6;
+            const vz = _storyCamRight.z * Math.cos(a) * 2.6 + _storyCamUp.z * Math.sin(a) * 2.6;
+            spawnSpark(p0.x, p0.y, p0.z, vx, vy, vz, 0.45, 0.92, 1.0, 0.95);
+          }
+        }
+        if (!storyCallRoseDone && songT >= 74.2 && songT < 75.4) {
+          storyCallRoseDone = true;
+          const p1 = storyWisps[1].curPos;
+          pUniforms.uRippleOrigin.value.copy(p1);
+          pUniforms.uRippleColor.value.setHex(0xf472b6);
+          rippleRadius = 0.08; rippleAmp = 1.45;
+          for (let s = 0; s < 28; s++) {
+            const a = (s / 28) * Math.PI * 2;
+            const vx = _storyCamRight.x * Math.cos(a) * 2.6 + _storyCamUp.x * Math.sin(a) * 2.6;
+            const vy = _storyCamRight.y * Math.cos(a) * 2.6 + _storyCamUp.y * Math.sin(a) * 2.6;
+            const vz = _storyCamRight.z * Math.cos(a) * 2.6 + _storyCamUp.z * Math.sin(a) * 2.6;
+            spawnSpark(p1.x, p1.y, p1.z, vx, vy, vz, 1.0, 0.56, 0.82, 0.95);
+          }
+        }
+        if (!storyMeetBurstDone && songT >= 76.55 && songT < 77.6) {
+          storyMeetBurstDone = true;
+          const mid = _storyPos.copy(storyWisps[0].curPos).add(storyWisps[1].curPos).multiplyScalar(0.5);
+          for (let s = 0; s < 32; s++) {
+            const g = s % 2 === 0;
+            spawnSpark(mid.x, mid.y, mid.z, (Math.random() - 0.5) * 3.4, (Math.random() - 0.5) * 3.0, (Math.random() - 0.5) * 2.4, g ? 1.0 : 0.55, g ? 0.86 : 0.94, g ? 0.52 : 1.0, 1.05);
+          }
         }
         if (!storyFireIgniteDone && songT >= 81.2 && songT < 82.8) {
           storyFireIgniteDone = true;
@@ -8812,7 +8884,10 @@
         w.halo.position.copy(w.curPos);
         w.outerHalo.position.copy(w.curPos);
 
-        const sizeRamp = (1.0 + fireAmt * 0.72) * (1.0 + handoffU * 0.25);
+        const spotFlare = (songT >= 72.7 && songT < 75.2)
+          ? 1.0 + 0.45 * Math.max(Math.exp(-Math.pow((songT - (i === 0 ? 73.75 : 74.35)) / 0.25, 2)), Math.exp(-Math.pow((songT - 72.95) / 0.22, 2)))
+          : 1.0;
+        const sizeRamp = (1.0 + fireAmt * 0.72) * (1.0 + handoffU * 0.25) * spotFlare;
         const pulse = (0.92 + 0.14 * Math.sin(elapsedSec * 5.2 + w.phase)) * sizeRamp;
         w.core.scale.setScalar(0.58 * pulse * w.curOp);
         w.halo.scale.setScalar(1.62 * pulse * w.curOp);
@@ -8849,15 +8924,41 @@
         }
       }
 
-      // Stretching luminescent Bond Thread between orbs during separation struggle (6.8 -> 10.05s)
-      if (active && songT >= 6.8 && songT < 10.05 && storyWisps[0].curOp > 0.25 && storyWisps[1].curOp > 0.25) {
+      // Hard minimum separation guard during 13.4..72.5s so search wisps NEVER cross through each other
+      if (active && songT >= 13.4 && songT < 72.5 && storyWisps[0].curOp > 0.2 && storyWisps[1].curOp > 0.2) {
+        const dVec = _storyPos.copy(storyWisps[0].curPos).sub(storyWisps[1].curPos);
+        const dist = dVec.length();
+        const minSep = 2.8;
+        if (dist > 0.001 && dist < minSep) {
+          dVec.multiplyScalar((minSep - dist) * 0.5 / dist);
+          storyWisps[0].curPos.add(dVec);
+          storyWisps[1].curPos.sub(dVec);
+          storyWisps[0].core.position.copy(storyWisps[0].curPos);
+          storyWisps[0].halo.position.copy(storyWisps[0].curPos);
+          storyWisps[0].outerHalo.position.copy(storyWisps[0].curPos);
+          storyWisps[1].core.position.copy(storyWisps[1].curPos);
+          storyWisps[1].halo.position.copy(storyWisps[1].curPos);
+          storyWisps[1].outerHalo.position.copy(storyWisps[1].curPos);
+        }
+      }
+
+      // Luminescent Bond Thread (6.8..10.05s) OR Golden Recognition Beam when they spot each other (74.15..76.5s)!
+      const isStruggleBond = active && songT >= 6.8 && songT < 10.05;
+      const isSpotBeam = active && songT >= 74.15 && songT < 76.5;
+      if ((isStruggleBond || isSpotBeam) && storyWisps[0].curOp > 0.25 && storyWisps[1].curOp > 0.25) {
         const pArr = storyBondGeo.attributes.position.array;
         const p0 = storyWisps[0].curPos, p1 = storyWisps[1].curPos;
         pArr[0] = p0.x; pArr[1] = p0.y; pArr[2] = p0.z;
         pArr[3] = p1.x; pArr[4] = p1.y; pArr[5] = p1.z;
         storyBondGeo.attributes.position.needsUpdate = true;
         storyBondLine.visible = true;
-        storyBondMat.opacity = 0.78 * THREE.MathUtils.smoothstep(songT, 6.8, 7.2) * (1.0 - THREE.MathUtils.smoothstep(songT, 9.85, 10.05));
+        if (isSpotBeam) {
+          storyBondMat.color.setHex(0xfff1a8);
+          storyBondMat.opacity = 0.88 * THREE.MathUtils.smoothstep(songT, 74.15, 74.45) * (1.0 - THREE.MathUtils.smoothstep(songT, 76.2, 76.5));
+        } else {
+          storyBondMat.color.setHex(0xfde68a);
+          storyBondMat.opacity = 0.78 * THREE.MathUtils.smoothstep(songT, 6.8, 7.2) * (1.0 - THREE.MathUtils.smoothstep(songT, 9.85, 10.05));
+        }
       } else {
         storyBondLine.visible = false;
         storyBondMat.opacity = 0;
@@ -9237,7 +9338,7 @@
     wishTrailGeo.setAttribute('position', new THREE.BufferAttribute(wishTrailPos, 3));
     wishTrailGeo.setAttribute('color', new THREE.BufferAttribute(wishTrailCol, 3));
     const wishTrailMat = new THREE.PointsMaterial({
-      size: 0.50, map: meteorTex, vertexColors: true,
+      size: 0.26, map: meteorTex, vertexColors: true,
       blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0,
     });
     scene.add(new THREE.Points(wishTrailGeo, wishTrailMat));
@@ -9246,7 +9347,7 @@
     const wishProjVec = new THREE.Vector3();
     let wishActive = false;
     let wishStartElapsed = 0;
-    let wishNextSpawnSec = 3.2;
+    let wishNextSpawnSec = 20.0;
     let wishDir = 1;
     let wishBaseElev = 0.6;
     let wishCaught = 0;
@@ -9378,13 +9479,14 @@
       triggerHaptic([20, 25, 40]);
     }
 
-    function stepWishAndShower(dt, elapsedSec, currentYaw, camLook) {
+    function stepWishAndShower(dt, elapsedSec, currentYaw, camLook, songT = 0) {
       if (!started) return;
-      if (!wishActive && meteorShowerTimer <= 0 && elapsedSec >= wishNextSpawnSec) {
+      const wishWindowOk = expMode === 'main' && !godModeUnlocked && songT >= 17.5 && !(songT >= 72.0 && songT < 99.0) && songT < 130.0;
+      if (!wishActive && wishWindowOk && meteorShowerTimer <= 0 && elapsedSec >= wishNextSpawnSec) {
         wishActive = true;
         wishStartElapsed = elapsedSec;
         wishDir = Math.random() < 0.5 ? 1 : -1;
-        wishBaseElev = -0.7 + Math.random() * 1.8;
+        wishBaseElev = 1.65 + Math.random() * 1.15;
       }
 
       if (wishActive) {
@@ -9396,30 +9498,30 @@
           wishTrailMat.opacity = 0;
           wishHead.position.y = 9999;
           wishFlare.position.y = 9999;
-          wishNextSpawnSec = elapsedSec + 10.5;
+          wishNextSpawnSec = elapsedSec + 19.5;
         } else {
           const rightX = Math.cos(currentYaw), rightZ = -Math.sin(currentYaw);
           const camDirX = Math.sin(currentYaw), camDirZ = Math.cos(currentYaw);
           const env = Math.sin(u * Math.PI);
           const lat = (-6.2 + u * 12.4) * wishDir;
           const elev = camLook + wishBaseElev + Math.sin(u * Math.PI) * 1.35;
-          wishWorldPos.set(camDirX * 2.2 + rightX * lat, elev, camDirZ * 2.2 + rightZ * lat);
+          wishWorldPos.set(camDirX * -1.4 + rightX * lat, elev, camDirZ * -1.4 + rightZ * lat);
           wishHead.position.copy(wishWorldPos);
-          wishHead.scale.setScalar(1.85 + Math.sin(elapsedSec * 7.5) * 0.28);
-          wishHeadMat.opacity = env * 0.98;
+          wishHead.scale.setScalar(0.88 + Math.sin(elapsedSec * 7.5) * 0.10);
+          wishHeadMat.opacity = env * 0.62;
           wishFlare.position.copy(wishWorldPos);
-          wishFlare.scale.setScalar(1.25 + Math.cos(elapsedSec * 9.0) * 0.20);
+          wishFlare.scale.setScalar(0.62 + Math.cos(elapsedSec * 9.0) * 0.08);
           wishFlareMat.rotation = elapsedSec * 2.2;
-          wishFlareMat.opacity = env * 0.82;
+          wishFlareMat.opacity = env * 0.42;
 
           for (let i = 0; i < WISH_TRAIL_N; i++) {
             const k = i / (WISH_TRAIL_N - 1);
             const tu = Math.max(0, u - k * 0.14);
             const tLat = (-6.2 + tu * 12.4) * wishDir;
             const tElev = camLook + wishBaseElev + Math.sin(tu * Math.PI) * 1.35;
-            wishTrailPos[i * 3]     = camDirX * 2.2 + rightX * tLat;
+            wishTrailPos[i * 3]     = camDirX * -1.4 + rightX * tLat;
             wishTrailPos[i * 3 + 1] = tElev;
-            wishTrailPos[i * 3 + 2] = camDirZ * 2.2 + rightZ * tLat;
+            wishTrailPos[i * 3 + 2] = camDirZ * -1.4 + rightZ * tLat;
             const fade = Math.pow(1 - k, 1.35);
             // Prismatic white-gold -> sakura-pink -> cyan diamond stardust tail
             const rC = k < 0.45 ? 1.0 : THREE.MathUtils.lerp(1.0, 0.38, (k - 0.45) / 0.55);
@@ -9431,9 +9533,9 @@
           }
           wishTrailGeo.attributes.position.needsUpdate = true;
           wishTrailGeo.attributes.color.needsUpdate = true;
-          wishTrailMat.opacity = env * 0.94;
+          wishTrailMat.opacity = env * 0.50;
 
-          if (Math.random() < (isMobile ? 0.55 : 0.85)) {
+          if (Math.random() < (isMobile ? 0.18 : 0.28)) {
             const spCol = Math.random() < 0.5 ? [1.0, 0.94, 0.65] : [0.98, 0.68, 0.88];
             spawnSpark(
               wishWorldPos.x + (Math.random() - 0.5) * 0.22,
@@ -9533,7 +9635,7 @@
       wishTrailMat.opacity = 0;
       wishHead.position.y = 9999;
       wishFlare.position.y = 9999;
-      wishNextSpawnSec = elapsedSec + 10.5;
+      wishNextSpawnSec = elapsedSec + 19.5;
 
       wishCaught = Math.min(5, wishCaught + 1);
       syncWishHud();
@@ -9609,7 +9711,7 @@
     let lastTapMs = 0, lastTapX = 0, lastTapY = 0;
     let holdCharge = 0, holdHalfHaptic = false, holdFullHaptic = false;
     let rippleRadius = 0, rippleAmp = 0;
-    let pointerStrength = 0, swipeBlow = 0, swipeDir = 1, autoBlow = 0;
+    let pointerStrength = 0, swipeBlow = 0, swipeDir = 0, autoBlow = 0;
 
     const activePointers = new Map();
     let prevPinchDist = 0;
@@ -11039,6 +11141,10 @@
       storyEdgeHitDone = false;
       storyNearMiss1Done = false;
       storyNearMiss2Done = false;
+      storySpotHopDone = false;
+      storyCallCyanDone = false;
+      storyCallRoseDone = false;
+      storyMeetBurstDone = false;
       storyFireIgniteDone = false;
       storyReunionBurstDone = false;
       storyBoop1Done = false;
@@ -11046,12 +11152,12 @@
       storyBoop3Done = false;
       storyArriveBurstDone = false;
       for (let i = 0; i < storyWisps.length; i++) storyWisps[i].histInited = false;
-      wishNextSpawnSec = startedPerfMs * 0.001 + 3.2;
+      wishNextSpawnSec = startedPerfMs * 0.001 + 20.0;
 
       startBgmAndSensors(false);
       playPrologueWindAwaken();
 
-      swipeDir = THREE.MathUtils.clamp(typeof dir === 'number' ? dir : 0, -1, 1);
+      swipeDir = 0;
       swipeBlow = 1.0;
       blowPeakHold = 1.0;
       comboEnergy = 0.72;
@@ -11063,58 +11169,58 @@
       rippleAmp = 1.65;
 
       if (fromRose) {
-        const pCount = isMobile ? 34 : 48;
+        const pCount = isMobile ? 36 : 52;
         const rCols = [0xf43f5e, 0xfb7185, 0xfda4af, 0xfde68a];
         for (let i = 0; i < pCount; i++) {
-          const a = (i / pCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-          const rSpd = 2.6 + Math.random() * 2.4;
+          const a = (i / pCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+          const rSpd = 3.2 + Math.random() * 2.6;
           spawnSceneSprite(petalTex, rCols[i % rCols.length], flowerCenter, {
             kind: 'petal',
             life: 3.4 + Math.random() * 0.9,
             sx: 0.58 + Math.random() * 0.28,
             sy: 0.58 + Math.random() * 0.28,
-            vx: swipeDir * (1.8 + Math.random() * 2.0) + Math.cos(a) * rSpd,
-            vy: Math.sin(a) * (1.8 + Math.random() * 1.7) + 0.30,
-            vz: (Math.random() - 0.5) * 2.2 - 0.6,
+            vx: Math.cos(a) * rSpd,
+            vy: Math.sin(a) * (2.1 + Math.random() * 1.7),
+            vz: (Math.random() - 0.5) * 2.2 - 0.4,
             rotSpeed: (Math.random() - 0.5) * 2.6,
           });
         }
       } else {
-        const seedCount = isMobile ? 30 : 42;
+        const seedCount = isMobile ? 32 : 46;
         for (let i = 0; i < seedCount; i++) {
-          const a = (i / seedCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.4;
-          const rSpd = 2.5 + Math.random() * 2.3;
+          const a = (i / seedCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+          const rSpd = 3.1 + Math.random() * 2.5;
           spawnSceneSprite(dandelionTex, i % 2 === 0 ? 0xfff8dc : 0xbaf2ff, flowerCenter, {
             kind: 'seed',
             life: 3.3 + Math.random() * 0.9,
             sx: 0.72 + Math.random() * 0.3,
             sy: 0.92 + Math.random() * 0.3,
-            vx: swipeDir * (1.8 + Math.random() * 2.0) + Math.cos(a) * rSpd,
-            vy: Math.sin(a) * (1.8 + Math.random() * 1.7) + 0.30,
-            vz: (Math.random() - 0.5) * 2.1 - 0.5,
+            vx: Math.cos(a) * rSpd,
+            vy: Math.sin(a) * (2.1 + Math.random() * 1.7),
+            vz: (Math.random() - 0.5) * 2.1 - 0.4,
             rotSpeed: (Math.random() - 0.5) * 1.2,
           });
         }
       }
-      const spCount = isMobile ? 105 : 155;
+      const spCount = isMobile ? 110 : 165;
       for (let i = 0; i < spCount; i++) {
         const th = Math.random() * Math.PI * 2;
         const ph = Math.acos(2 * Math.random() - 1);
         const rad = Math.random() * 1.2;
-        const spd = 2.6 + Math.random() * 4.4;
+        const spd = 3.0 + Math.random() * 4.8;
         const gold = i % 3 !== 0;
         spawnSpark(
           Math.sin(ph) * Math.cos(th) * rad,
           1.25 + Math.cos(ph) * rad,
           Math.sin(ph) * Math.sin(th) * rad,
-          swipeDir * (1.6 + Math.random() * 2.2) + Math.sin(ph) * Math.cos(th) * spd * 0.95,
-          Math.cos(ph) * spd * 0.78 + 0.25,
+          Math.sin(ph) * Math.cos(th) * spd * 1.15,
+          Math.cos(ph) * spd * 0.72 + 0.10,
           Math.sin(ph) * Math.sin(th) * spd * 0.85,
           fromRose ? (gold ? 1.0 : 0.96) : (gold ? 1.0 : 0.58),
           fromRose ? (gold ? 0.42 : 0.78) : (gold ? 0.92 : 0.94),
           fromRose ? (gold ? 0.58 : 0.48) : (gold ? 0.56 : 1.0),
           1.75 + Math.random() * 0.9,
-          0.16, 0.15, 0, 1.25, 0, 0.45
+          0.14, 0.15, 0, 1.25, 0, 0.45
         );
       }
 
@@ -11447,8 +11553,7 @@
         pointerStrength = Math.max(pointerStrength, 0.48);
       }
 
-      if (started && !(expMode === 'rose_accept' && roseBlowReady) && (isIntentionalDrag || e.pointerType === 'mouse') && spd > 8) {
-        swipeDir = dx >= 0 ? 1 : -1;
+      if (started && expMode === 'main' && (isIntentionalDrag || e.pointerType === 'mouse') && spd > 8) {
         const blowGain = (activeShapeIdx === 0 || activeShapeIdx === 11) ? 0.55 : 0.75;
         swipeBlow = Math.min(0.85, swipeBlow + (spd / 75) * 0.25 * blowGain);
       }
@@ -11722,7 +11827,7 @@
       prevPhoenixBeat = 0;
       flowerAmbientPetalAcc = 0;
       flowerAmbientFireflyAcc = 0;
-      wishNextSpawnSec = startedPerfMs * 0.001 + 2.8;
+      wishNextSpawnSec = startedPerfMs * 0.001 + 20.0;
       if (wishHudEl) wishHudEl.classList.add('visible');
       syncWishHud();
 
@@ -12055,7 +12160,7 @@
       const rawBlow = swipeBlow;
       blowPeakHold = Math.max(rawBlow, blowPeakHold - dt * 0.42);
       pUniforms.uBlow.value += (blowPeakHold - pUniforms.uBlow.value) * Math.min(1, dt * 8);
-      _fxFwd.set(swipeDir, 0.22, -0.35);
+      _fxFwd.set(0, 0.15, -0.35);
       pUniforms.uWindDir.value.lerp(_fxFwd, Math.min(1, dt * 4.5));
 
       // Resolve shFrom / shTo / morphT / transType for the active expMode!
@@ -12650,7 +12755,7 @@
       stepFireRings(dt);
       stepLakeRipples(dt);
       stepRibbon(dt);
-      stepWishAndShower(dt, elapsed, camYaw, camLookY);
+      stepWishAndShower(dt, elapsed, camYaw, camLookY, songT);
       bgStars.rotation.y = simTime * 0.012;
       composer.render();
     }
@@ -12682,14 +12787,15 @@
         if (prologuePromptEl) prologuePromptEl.classList.remove('visible');
         if (wishHudEl) wishHudEl.classList.add('visible');
         showSecretCard();
-      } else if (testMode === 'forest' || testMode === 'lotus' || testMode === 'galaxy' || testMode === 'phoenix' || testMode === 'stag' || testMode === 'edge_slam' || testMode === 'couple_form') {
+      } else if (testMode === 'forest' || testMode === 'lotus' || testMode === 'galaxy' || testMode === 'phoenix' || testMode === 'stag' || testMode === 'edge_slam' || testMode === 'couple_form' || testMode === 'blow_scatter' || testMode === 'spot_each_other') {
         expMode = 'main';
         started = true;
         prologueActive = false;
-        const seekMap = { edge_slam: 10600, forest: 16500, lotus: 50000, galaxy: 74500, phoenix: 91500, stag: 107000, couple_form: 138200 };
+        const seekMap = { blow_scatter: 2000, edge_slam: 10600, forest: 16500, lotus: 50000, galaxy: 73000, spot_each_other: 74300, phoenix: 91500, stag: 107000, couple_form: 138200 };
         const seekMs = seekMap[testMode] || 16500;
         cycleStartPerfMs = nowMs - seekMs;
-        stepMainStoryWisps(1.0, seekMs * 0.001, seekMs * 0.001, true, 0, true);
+        if (testMode === 'blow_scatter') swipeBlow = 1.0;
+        stepMainStoryWisps(1.0, seekMs * 0.001, seekMs * 0.001, true, 0, testMode !== 'spot_each_other');
         if (testMode === 'stag') {
           kodamaSpirits.forEach((k) => { k.curOp = 1; });
           spawnLakeRipple(-1.16, -0.24);
