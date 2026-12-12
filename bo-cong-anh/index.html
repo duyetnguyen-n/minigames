@@ -17,7 +17,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet" />
   <script>
     (() => {
-      const APP_VER = '20261211-cb24';
+      const APP_VER = '20261211-cb25';
       if (location.protocol === 'file:') return;
       fetch('./version.json?_t=' + Date.now(), { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : null))
@@ -850,7 +850,7 @@
     let roseBlowReady = false;
     let roseTouchBurstDone = false;
     let roseLanternAcc = 0;
-    let micState = 'idle'; // 'idle' | 'requesting' | 'listening' | 'denied'
+    let micState = 'idle'; // 'idle' | 'requesting' | 'listening' | 'busy' | 'denied'
     let htmlAudioUnlocked = false;
     let micStream = null;
     let micSource = null;
@@ -893,6 +893,10 @@
           : '🌬️ Thổi nhẹ vào mic để mở khu rừng hoa ✨ (vuốt xoay 360°)';
       } else if (micState === 'requesting') {
         msg = '🎙️ Đang xin quyền Mic... (bấm Cho phép)';
+      } else if (micState === 'busy') {
+        msg = roseModeUnlocked
+          ? '🎙️ Mic đang bận · Chạm để thử bật lại mic 🌹'
+          : '🎙️ Mic đang bận · Chạm để thử bật lại mic ✨';
       } else if (micState === 'denied') {
         msg = roseModeUnlocked
           ? '🌬️ Không có mic · Chạm vào đây để thổi hoa hồng 🌹'
@@ -7917,6 +7921,39 @@
       };
     });
 
+    // Phương án B — Twin Story Wisps ("Hai Ánh Sáng Đi Tìm Nhau"): Cyan (Anh) & Rose-Gold (Em)
+    const storyWisps = [
+      { coreHex: 0x7dd3fc, haloHex: 0x0ea5e9, outerHex: 0x38bdf8, trailHex: 0x38bdf8, sparkRgb: [0.32, 0.88, 1.0], phase: 0.0 },
+      { coreHex: 0xfda4af, haloHex: 0xf43f5e, outerHex: 0xfb7185, trailHex: 0xf472b6, sparkRgb: [1.0, 0.45, 0.72], phase: 2.35 }
+    ].map((cfg) => {
+      const coreMat = new THREE.SpriteMaterial({
+        map: fireflyGlowTex, color: cfg.coreHex,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const haloMat = new THREE.SpriteMaterial({
+        map: fireflyGlowTex, color: cfg.haloHex,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const outerMat = new THREE.SpriteMaterial({
+        map: fireflyGlowTex, color: cfg.outerHex,
+        transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const core = new THREE.Sprite(coreMat);
+      const halo = new THREE.Sprite(haloMat);
+      const outerHalo = new THREE.Sprite(outerMat);
+      core.visible = false; halo.visible = false; outerHalo.visible = false;
+      scene.add(outerHalo); scene.add(halo); scene.add(core);
+      const trail = createBillboardRibbonMesh(18, cfg.trailHex);
+      return {
+        core, coreMat, halo, haloMat, outerHalo, outerMat, trail,
+        sparkRgb: cfg.sparkRgb, phase: cfg.phase, curOp: 0
+      };
+    });
+    let storyNearMiss1Done = false;
+    let storyNearMiss2Done = false;
+    let storyReunionBurstDone = false;
+    let storyArriveBurstDone = false;
+
     const MEADOW_FF_COUNT = isMobile ? 16 : 24;
     const meadowFFRnd = makeSeededRand(7474);
     const meadowFireflies = [];
@@ -8385,6 +8422,240 @@
         m.sp.position.set(lx * cY + lz * sY, ly, -lx * sY + lz * cY);
         m.sp.scale.setScalar(m.baseS * (0.8 + 0.3 * Math.sin(elapsedSec * 4.5 + m.phase)));
         m.mat.opacity = m.curOp;
+      }
+    }
+
+    const _storyPos = new THREE.Vector3();
+    const _storyTrailTmp = new THREE.Vector3();
+    const _storyP1 = new THREE.Vector3();
+    const _storyP2 = new THREE.Vector3();
+    function evalStoryWispSegment(seg, idx, t, elapsedSec, out) {
+      const sign = idx === 0 ? -1.0 : 1.0;
+      const ph = idx === 0 ? 0.0 : 2.35;
+      if (seg === 0) {
+        // 0: Opening Dandelion scatter (0 -> 4.4s) — two wisps emerge from flower core & part into the forest
+        const u = THREE.MathUtils.clamp(t / 4.4, 0, 1);
+        const arc = THREE.MathUtils.smoothstep(u, 0.08, 1.0);
+        return out.set(
+          sign * arc * (2.6 + 0.5 * Math.sin(u * Math.PI)),
+          1.20 + Math.sin(u * Math.PI) * 1.15 - arc * 0.45,
+          arc * (sign * 0.8 + Math.sin(t * 1.2 + ph) * 0.5)
+        );
+      }
+      if (seg === 1) {
+        // 1: Flower Forest (4.4 -> 18.0s) — searching opposite sides, drifting close gently near 11.5s then parting
+        const closePull = 1.0 - 0.56 * Math.exp(-Math.pow((t - 11.6) / 2.2, 2));
+        return out.set(
+          sign * (2.95 * closePull) + Math.sin(t * 0.65 + ph) * 0.72,
+          0.35 + Math.sin(t * 0.95 + ph) * 0.75 + (idx === 1 ? 0.28 : -0.15),
+          Math.cos(t * 0.58 + ph) * 1.65
+        );
+      }
+      if (seg === 2) {
+        // 2: Butterfly (18.0 -> 34.0s) — orbiting opposite wings cleanly without occluding wingbeat
+        const ang = t * 0.62 + (idx === 0 ? 0.0 : Math.PI);
+        const briefNear = 1.0 - 0.42 * Math.exp(-Math.pow((t - 26.8) / 2.0, 2));
+        return out.set(
+          sign * 2.55 * briefNear + Math.cos(ang) * 1.05,
+          0.45 + Math.sin(ang * 1.5 + ph) * 0.85,
+          Math.sin(ang) * 1.55 + sign * 0.45
+        );
+      }
+      if (seg === 3) {
+        // 3: Jellyfish (34.0 -> 46.0s) — drifting in deep luminescence at opposite depths
+        return out.set(
+          sign * 2.45 + Math.sin(t * 0.55 + ph) * 0.75,
+          (idx === 0 ? -0.55 : 0.75) + Math.cos(t * 0.80 + ph) * 0.55,
+          1.05 * Math.sin(t * 0.48 + ph) - sign * 0.55
+        );
+      }
+      if (seg === 4) {
+        // 4: Sacred Lotus + Koi (46.0 -> 58.0s) — NEAR-MISS #1 at 52.8s arcing cleanly above the lotus tips!
+        const nearEnv = Math.exp(-Math.pow((t - 52.8) / 2.6, 2));
+        const sep = THREE.MathUtils.lerp(3.65, 0.68, nearEnv);
+        return out.set(
+          sign * sep * Math.cos((t - 52.8) * 0.30) + Math.sin(t * 0.85 + ph) * 0.25,
+          THREE.MathUtils.lerp(2.15, 1.78, nearEnv) + Math.sin(t * 1.1 + ph) * 0.28,
+          THREE.MathUtils.lerp(sign * 1.15, 0.85, nearEnv) + Math.sin(t * 0.7 + ph) * 0.40
+        );
+      }
+      if (seg === 5) {
+        // 5: Whale (58.0 -> 73.0s) — flank & crest glide -> NEAR-MISS #2 launch skyward during 69.5..73.0s breach!
+        const breachRise = THREE.MathUtils.smoothstep(t, 68.5, 73.0);
+        const sep = THREE.MathUtils.lerp(3.1, 1.35, breachRise);
+        return out.set(
+          sign * sep + Math.sin(t * 0.75 + ph) * 0.65,
+          THREE.MathUtils.lerp(idx === 0 ? -0.45 : 1.05, 1.85, breachRise) + Math.cos(t * 0.9 + ph) * 0.45,
+          Math.sin(t * 0.65 + ph) * 1.65 + breachRise * 0.65
+        );
+      }
+      if (seg === 6) {
+        // 6: Galaxy -> Hatching Egg (73.0 -> 85.5s) — tightening cosmic spiral converging to TOUCH at 85.5s!
+        const conv = THREE.MathUtils.smoothstep(t, 73.2, 85.4);
+        const r = THREE.MathUtils.lerp(3.85, 0.14, Math.pow(conv, 0.85));
+        const ang = t * 1.35 + (idx === 0 ? 0.0 : Math.PI);
+        return out.set(
+          Math.cos(ang) * r,
+          THREE.MathUtils.lerp(0.55, 0.15, conv) + Math.sin(ang * 2.0) * 0.45 * (1.0 - conv),
+          Math.sin(ang) * r * 0.85 + conv * 0.28
+        );
+      }
+      if (seg === 7) {
+        // 7: Imperial Phoenix (85.5 -> 101.0s) — REUNITED! Joyful twin double-helix flying closely around the Phoenix
+        const helixAng = t * 2.15 + (idx === 0 ? 0.0 : Math.PI);
+        const orbitAng = (t - 85.5) * 0.48;
+        const cx = Math.sin(orbitAng) * 3.15;
+        const cy = 0.85 + Math.cos(orbitAng * 1.4) * 0.75;
+        const cz = 1.15 + Math.cos(orbitAng) * 1.45;
+        return out.set(
+          cx + Math.cos(helixAng) * 0.42,
+          cy + Math.sin(helixAng) * 0.36,
+          cz + Math.sin(helixAng * 0.7) * 0.32
+        );
+      }
+      if (seg === 8) {
+        // 8: Crystal Stag & Kodama (101.0 -> 116.0s) — braided twin glide clearly framed in open sky around the Spirit Stag
+        const driftAng = (t - 101.0) * 0.42;
+        const braid = t * 1.65 + (idx === 0 ? 0.0 : Math.PI);
+        const cx = Math.cos(driftAng) * 3.65;
+        const cy = 1.75 + Math.cos(driftAng * 1.15) * 0.55;
+        const cz = 1.65 + Math.sin(driftAng) * 1.10;
+        return out.set(
+          cx + Math.cos(braid) * 0.46,
+          cy + Math.sin(braid) * 0.34,
+          cz + Math.sin(braid * 0.8) * 0.32
+        );
+      }
+      if (seg === 9) {
+        // 9: Tree of Light & Lanterns (116.0 -> 131.5s) — spiraling gracefully down toward the hillside lanterns
+        const u = THREE.MathUtils.clamp((t - 116.0) / 15.5, 0, 1);
+        const ang = u * Math.PI * 3.2;
+        const cx = Math.sin(ang) * THREE.MathUtils.lerp(2.7, 0.35, u);
+        const cy = THREE.MathUtils.lerp(2.35, 1.05, u) + Math.sin(t * 1.1) * 0.25;
+        const cz = THREE.MathUtils.lerp(-0.2, 0.65, u) + Math.cos(ang) * 0.95;
+        const braid = t * 1.6 + (idx === 0 ? 0.0 : Math.PI);
+        return out.set(
+          cx + Math.cos(braid) * 0.34,
+          cy + Math.sin(braid) * 0.24,
+          cz + Math.sin(braid) * 0.24
+        );
+      }
+      // 10: Moonlit Hilltop Couple (131.5 -> 136.8s) — descending softly into Boy (-1.26) & Girl (+1.26) silhouettes
+      const arrive = THREE.MathUtils.smoothstep(t, 131.5, 135.2);
+      const targetX = idx === 0 ? -1.26 : 1.26;
+      const targetY = idx === 0 ? 0.96 : 0.92;
+      const targetZ = 0.14;
+      const startX = sign * 0.36;
+      const arcY = 1.15 + Math.sin(arrive * Math.PI) * 0.55;
+      return out.set(
+        THREE.MathUtils.lerp(startX, targetX, arrive),
+        THREE.MathUtils.lerp(arcY, targetY, arrive),
+        THREE.MathUtils.lerp(0.65, targetZ, arrive)
+      );
+    }
+
+    const STORY_SEG_BOUNDS = [4.4, 18.0, 34.0, 46.0, 58.0, 73.0, 85.5, 101.0, 116.0, 131.5];
+    function evalStoryWispLocal(idx, songT, elapsedSec, out) {
+      let seg = STORY_SEG_BOUNDS.length;
+      for (let i = 0; i < STORY_SEG_BOUNDS.length; i++) {
+        if (songT < STORY_SEG_BOUNDS[i]) { seg = i; break; }
+      }
+      evalStoryWispSegment(seg, idx, songT, elapsedSec, _storyP1);
+      // Smooth 2.4s blend across chapter boundaries so motion is 100% seamless
+      if (seg > 0) {
+        const bStart = STORY_SEG_BOUNDS[seg - 1];
+        const bWin = seg === 6 ? 1.8 : 2.4;
+        if (songT < bStart + bWin) {
+          const w = THREE.MathUtils.smoothstep(songT, bStart, bStart + bWin);
+          evalStoryWispSegment(seg - 1, idx, songT, elapsedSec, _storyP2);
+          return out.copy(_storyP2).lerp(_storyP1, w);
+        }
+      }
+      return out.copy(_storyP1);
+    }
+
+    function stepMainStoryWisps(dt, elapsedSec, songT, active, worldYaw, suppressSparks) {
+      const cY = Math.cos(worldYaw), sY = Math.sin(worldYaw);
+      let targetOp = 0;
+      if (active && songT >= 0.15 && songT < 137.0) {
+        const wIn = THREE.MathUtils.smoothstep(songT, 0.25, 1.35);
+        const wOut = 1.0 - THREE.MathUtils.smoothstep(songT, 134.8, 136.8);
+        targetOp = wIn * wOut;
+      }
+
+      if (!suppressSparks && active) {
+        if (!storyNearMiss1Done && songT >= 52.7) {
+          storyNearMiss1Done = true;
+          pUniforms.uRippleOrigin.value.set(0, 0.88, 0.95);
+          pUniforms.uRippleColor.value.setHex(0xfda4af);
+          rippleRadius = 0.08;
+          rippleAmp = 1.35;
+        }
+        if (!storyNearMiss2Done && songT >= 69.8) {
+          storyNearMiss2Done = true;
+        }
+        if (!storyReunionBurstDone && songT >= 85.45) {
+          storyReunionBurstDone = true;
+          pUniforms.uRippleOrigin.value.set(0, 0.15, 0.28);
+          pUniforms.uRippleColor.value.setHex(0xfde047);
+          rippleRadius = 0.08;
+          rippleAmp = 1.75;
+        }
+        if (!storyArriveBurstDone && songT >= 134.6) {
+          storyArriveBurstDone = true;
+          triggerRoseBloomBurst(facingYawA);
+        }
+      }
+
+      const reunionBoost = (songT >= 84.5 && songT <= 88.5)
+        ? 1.0 + 0.45 * Math.sin(THREE.MathUtils.clamp((songT - 84.5) / 4.0, 0, 1) * Math.PI)
+        : 1.0;
+
+      for (let i = 0; i < storyWisps.length; i++) {
+        const w = storyWisps[i];
+        const tr = w.trail;
+        w.curOp += (targetOp - w.curOp) * Math.min(1, dt * 6.0);
+        if (w.curOp < 0.01) {
+          w.core.visible = false; w.halo.visible = false; w.outerHalo.visible = false;
+          tr.mesh.visible = false; tr.mat.opacity = 0;
+          continue;
+        }
+        w.core.visible = true; w.halo.visible = true; w.outerHalo.visible = true;
+        evalStoryWispLocal(i, songT, elapsedSec, _storyPos);
+        const wx = _storyPos.x * cY + _storyPos.z * sY;
+        const wz = -_storyPos.x * sY + _storyPos.z * cY;
+        w.core.position.set(wx, _storyPos.y, wz);
+        w.halo.position.set(wx, _storyPos.y, wz);
+        w.outerHalo.position.set(wx, _storyPos.y, wz);
+
+        const pulse = (0.90 + 0.16 * Math.sin(elapsedSec * 4.8 + w.phase)) * reunionBoost;
+        w.core.scale.setScalar(0.56 * pulse * w.curOp);
+        w.halo.scale.setScalar(1.62 * pulse * w.curOp);
+        w.outerHalo.scale.setScalar(2.75 * pulse * w.curOp);
+        w.coreMat.opacity = 0.96 * w.curOp;
+        w.haloMat.opacity = 0.68 * w.curOp;
+        w.outerMat.opacity = 0.30 * w.curOp;
+
+        tr.mesh.visible = true;
+        tr.mat.opacity = 0.62 * w.curOp;
+        for (let k = 0; k < tr.segCount; k++) {
+          const u = k / (tr.segCount - 1);
+          const dtBack = k * 0.048;
+          evalStoryWispLocal(i, Math.max(0.0, songT - dtBack), elapsedSec - dtBack, _storyTrailTmp);
+          tr.pts[k].set(_storyTrailTmp.x * cY + _storyTrailTmp.z * sY, _storyTrailTmp.y, -_storyTrailTmp.x * sY + _storyTrailTmp.z * cY);
+          tr.widths[k] = THREE.MathUtils.lerp(0.15, 0.008, u) * Math.pow(1.0 - u, 0.72) * THREE.MathUtils.smoothstep(u, 0.0, 0.06);
+        }
+        updateBillboardRibbonMesh(tr, camera.position);
+
+        if (!suppressSparks && w.curOp > 0.35 && Math.random() < (isMobile ? 0.22 : 0.36)) {
+          spawnSpark(
+            wx + (Math.random() - 0.5) * 0.14,
+            _storyPos.y + (Math.random() - 0.5) * 0.14,
+            wz + (Math.random() - 0.5) * 0.14,
+            (Math.random() - 0.5) * 0.24, -0.06 + (Math.random() - 0.5) * 0.16, (Math.random() - 0.5) * 0.24,
+            w.sparkRgb[0], w.sparkRgb[1], w.sparkRgb[2], 0.92
+          );
+        }
       }
     }
 
@@ -9338,11 +9609,16 @@
 
     function ensureAudio() {
       try {
+        if (audioCtx && audioCtx.state === 'closed') {
+          audioCtx = null;
+          climaxCompressor = null;
+          climaxWetInput = null;
+        }
         if (!audioCtx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
           if (Ctx) audioCtx = new Ctx();
         }
-        if (audioCtx && audioCtx.state === 'suspended') {
+        if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
           audioCtx.resume().catch(() => {});
         }
         if (audioCtx) buildClimaxBus(audioCtx);
@@ -10259,7 +10535,7 @@
         // Track was ended while still in listening UI — clean up and re-arm cleanly
         disarmMicrophone();
       }
-      if (micState === 'requesting' && (performance.now() - micRequestStartMs) < 12000) return;
+      if (micState === 'requesting' && (performance.now() - micRequestStartMs) < 20000) return;
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         micState = 'denied';
@@ -10267,12 +10543,17 @@
         return;
       }
 
-      // Guarantee silence before arming microphone so speakers never self-trigger the blow detector
+      // Guarantee silence before arming microphone; never call bgm.play() right before getUserMedia()
       stopAllBgm();
-      // Synchronously inside tap gesture (exact 7912445 single-AudioContext flow):
-      // NO second AudioContext, NO navigator.audioSession switch, NO await before getUserMedia()
-      unlockAllHtmlAudioSync();
-      if (audioCtx && audioCtx.state !== 'running') {
+      // Unlock iOS Safari recording path BEFORE calling getUserMedia() if audioSession was left in 'playback'
+      try {
+        if ('audioSession' in navigator) {
+          try { navigator.audioSession.type = 'play-and-record'; }
+          catch (_) { navigator.audioSession.type = 'auto'; }
+        }
+      } catch (_) {}
+
+      if (audioCtx && audioCtx.state !== 'running' && audioCtx.state !== 'closed') {
         audioCtx.resume().catch(() => {});
       }
 
@@ -10284,17 +10565,29 @@
           micStream = await requestMicStreamWithTimeout({
             audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
             video: false,
-          }, 12000);
+          }, 20000);
         } catch (err) {
           const name = err && err.name ? err.name : '';
-          if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'MicTimeout') throw err;
-          micStream = await requestMicStreamWithTimeout({ audio: true, video: false }, 8000);
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'NotFoundError' || name === 'MicTimeout') throw err;
+          // Transient iOS CoreAudio contention (AbortError / NotReadableError / OverconstrainedError): wait 280ms & retry simple constraints
+          await new Promise((r) => setTimeout(r, 280));
+          try { if ('audioSession' in navigator) navigator.audioSession.type = 'auto'; } catch (_) {}
+          micStream = await requestMicStreamWithTimeout({ audio: true, video: false }, 12000);
         }
         ensureAudio();
         if (audioCtx && audioCtx.state !== 'running') {
           audioCtx.resume().catch(() => {});
         }
-        wireMicGraphToStream(audioCtx, micStream);
+        try {
+          wireMicGraphToStream(audioCtx, micStream);
+        } catch (wireErr) {
+          try { if (audioCtx) audioCtx.close(); } catch (_) {}
+          audioCtx = null;
+          climaxCompressor = null;
+          climaxWetInput = null;
+          ensureAudio();
+          wireMicGraphToStream(audioCtx, micStream);
+        }
 
         micNoiseFloor = 24;
         micBlowCharge = 0;
@@ -10302,9 +10595,12 @@
         micRequestStartMs = 0;
         micListeningSinceMs = performance.now();
         micState = 'listening';
-      } catch (_) {
+      } catch (err) {
+        const errName = err && err.name ? err.name : '';
         disarmMicrophone();
-        micState = 'denied';
+        micState = (errName === 'NotAllowedError' || errName === 'PermissionDeniedError' || errName === 'NotFoundError')
+          ? 'denied'
+          : 'busy';
       }
       updateProloguePromptUI();
     }
@@ -10464,6 +10760,10 @@
       prevPhoenixBeat = 0;
       flowerAmbientPetalAcc = 0;
       flowerAmbientFireflyAcc = 0;
+      storyNearMiss1Done = false;
+      storyNearMiss2Done = false;
+      storyReunionBurstDone = false;
+      storyArriveBurstDone = false;
       wishNextSpawnSec = startedPerfMs * 0.001 + 3.2;
 
       startBgmAndSensors(false);
@@ -10714,7 +11014,7 @@
         [bgm, bgmRose, bgmReject].forEach((el) => {
           try { if (el && !el.paused) el.pause(); } catch (_) {}
         });
-        if (micState === 'listening' || micState === 'requesting') {
+        if (micState === 'listening') {
           disarmMicrophone();
           updateProloguePromptUI();
         }
@@ -10730,7 +11030,7 @@
         e.stopPropagation();
         const readyToBlow = (prologueActive && !started) || (expMode === 'rose_accept' && roseBlowReady);
         if (!readyToBlow) return;
-        if (micState === 'idle' || micState === 'listening' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 12000)) {
+        if (micState === 'idle' || micState === 'busy' || micState === 'listening' || (micState === 'requesting' && (performance.now() - micRequestStartMs) >= 20000)) {
           armMicrophoneAndAudio();
         } else if (micState === 'denied') {
           triggerPrologueAwaken(1);
@@ -12030,6 +12330,8 @@
       }
       stepAmbientButterflies(dt, elapsed, bflyTargetCount, bflyTargetOp, camYaw);
       stepAcceptStorySprites(dt, simTime, roseAcceptElapsed, expMode === 'rose_accept', facingYawA, isStaticTestSnapshot);
+      const wispYaw = facingYawA + shortestAngleDiff(facingYawA, facingYawB) * morphT;
+      stepMainStoryWisps(dt, simTime, songT, expMode === 'main' && started, wispYaw, isStaticTestSnapshot);
 
       updateMeteor(expMode === 'main' ? songT : -1, elapsed, camYaw);
       if (prologueActive && !started) {
@@ -12090,7 +12392,9 @@
         started = true;
         prologueActive = false;
         const seekMap = { forest: 8500, lotus: 50000, galaxy: 74500, phoenix: 91500, stag: 107000 };
-        cycleStartPerfMs = nowMs - (seekMap[testMode] || 8500);
+        const seekMs = seekMap[testMode] || 8500;
+        cycleStartPerfMs = nowMs - seekMs;
+        stepMainStoryWisps(1.0, seekMs * 0.001, seekMs * 0.001, true, 0, true);
         if (testMode === 'stag') {
           kodamaSpirits.forEach((k) => { k.curOp = 1; });
           spawnLakeRipple(-1.16, -0.24);
